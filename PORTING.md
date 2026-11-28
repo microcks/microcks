@@ -236,6 +236,11 @@ New or different in 2.0:
   operation (the app sends `requestMediaTypes` per operation to the minion); with several or none the step fails
   without a call, the specification being silent.
 - **Robustness.** An unexpected minion error ends the run as `FAILURE` ("Unexpected error in the Arazzo minion: …").
+  A run without report for `workflow.runs.report-timeout` (`WORKFLOW_RUNS_REPORT_TIMEOUT`, 600 s) ends as `FAILURE`
+  ("The Arazzo minion stopped reporting"). Reports are written only while the run is in progress: 409 for an ended
+  run, 400 for a missing, unknown or `IN_PROGRESS` outcome. Unique indexes on `workflowResult (documentId, number)`,
+  `workflowDocument (title, version)` and the main `workflowResource` of a document guard concurrent runs and imports.
+  The state of a session for the mocks is keyed `workflow-session:<session>:<step>` and deleted with its document.
 - **Sessions.** `GET /api/workflows/sessions?documentId=&workflowId=` and `GET /api/workflows/sessions/{id}` (live call
   count, `state`, `verificationRunId`) were added for the Sessions tab.
 - **Storage.** Like an API: `workflowDocument` is the deduced model (workflows, steps with their operation,
