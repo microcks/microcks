@@ -1,33 +1,32 @@
-import { error } from '@sveltejs/kit';
-import { streamCall, TRACE_TICK_MS } from '#lib/server/observe.js';
+import { orBackendError } from '#lib/server/backend-errors.js';
+import { openTraceCalls } from '#lib/server/observe.js';
 
-/** Server-sent events: one `call` event every 3.2 s (about 19 calls per minute). Placeholder traffic. */
-export const GET = ({ request }) => {
-  if (!streamCall(0)) error(404, 'No REST service in the catalogue to trace.');
+/**
+ * Server-sent events: one `call` event for each call Microcks records on its mocks, relayed from
+ * GET /api/traces/operations/stream as it happens; 503 when Microcks is unreachable.
+ */
+export const GET = async ({ request, locals }) => {
+  const upstream = new AbortController();
+  request.signal.addEventListener('abort', () => upstream.abort());
+  const calls = await orBackendError(() => openTraceCalls(locals.token, upstream.signal));
   const encoder = new TextEncoder();
-  let timer: ReturnType<typeof setInterval> | undefined;
-  const stream = new ReadableStream({
-    start(controller) {
-      let tick = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
       controller.enqueue(encoder.encode('retry: 3000\n\n'));
-      timer = setInterval(() => {
-        const call = streamCall(tick++);
-        if (call) controller.enqueue(encoder.encode(`event: call\ndata: ${JSON.stringify(call)}\n\n`));
-      }, TRACE_TICK_MS);
-      request.signal.addEventListener('abort', () => {
-        clearInterval(timer);
-        try {
-          controller.close();
-        } catch {
-          // already closed
-        }
-      });
+      try {
+        for await (const call of calls) controller.enqueue(encoder.encode(`event: call\ndata: ${JSON.stringify(call)}\n\n`));
+      } catch {
+        // Microcks closed the stream or the client left: the browser reconnects on its own.
+      }
+      try {
+        controller.close();
+      } catch {
+        // already closed
+      }
     },
     cancel() {
-      clearInterval(timer);
+      upstream.abort();
     }
   });
-  return new Response(stream, {
-    headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }
-  });
+  return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' } });
 };

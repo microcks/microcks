@@ -837,3 +837,53 @@ export async function verifyWorkflowSession(sessionId: string, token?: string): 
     throw e;
   }
 }
+
+/* ------------------------------------------------------------------------------------------------ traces */
+
+/** A span as Microcks stores it (OpenTelemetry SpanData, the fields Live traces read). */
+export interface BackendSpan {
+  name: string;
+  kind: string;
+  spanContext: { traceId: string; spanId: string };
+  parentSpanContext?: { spanId: string; valid?: boolean };
+  startEpochNanos: number;
+  endEpochNanos: number;
+  attributes: Record<string, unknown>;
+  /** Each event carries its attributes as `data`: a flat list alternating an attribute key and its value. */
+  events?: { name: string; epochNanos: number; attributes?: { data?: unknown[] } }[];
+}
+
+/** The ids of the traces Microcks keeps in memory (GET /api/traces). */
+export async function fetchTraceIds(token?: string): Promise<string[]> {
+  const res = await call('/api/traces', token, { headers: { accept: 'application/json' } });
+  return (await res.json()) as string[];
+}
+
+/** The spans of one trace; undefined when Microcks no longer keeps it. */
+export async function fetchTraceSpans(traceId: string, token?: string): Promise<BackendSpan[] | undefined> {
+  try {
+    const res = await call(`/api/traces/${encodeURIComponent(traceId)}/spans`, token, { headers: { accept: 'application/json' } });
+    return (await res.json()) as BackendSpan[];
+  } catch (e) {
+    if (e instanceof BackendError && e.status === 404) return undefined;
+    throw e;
+  }
+}
+
+/**
+ * The server-sent events of the traces Microcks records from now on (GET /api/traces/operations/stream, every service,
+ * operation and client): a `trace` event carries the spans of one call, a `heartbeat` keeps the connection open.
+ */
+export async function openTraceStream(token: string | undefined, signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {
+  const headers = new Headers({ accept: 'text/event-stream' });
+  if (token) headers.set('authorization', `Bearer ${token}`);
+  const query = new URLSearchParams({ serviceName: '.*', operationName: '.*', clientAddress: '.*' });
+  let res: Response;
+  try {
+    res = await fetch(`${MICROCKS_API_URL}/api/traces/operations/stream?${query}`, { headers, signal });
+  } catch {
+    throw new BackendError('The Microcks backend is unreachable.', 503);
+  }
+  if (!res.ok || !res.body) throw new BackendError(`Backend answered ${res.status}`, res.status);
+  return res.body;
+}

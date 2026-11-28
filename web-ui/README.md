@@ -32,12 +32,12 @@ The UI server asks the backend (`MICROCKS_API_URL`, default `http://localhost:80
 
 | Route | Page | Data |
 |---|---|---|
-| `/` | Cockpit | real counts from the store; tests, conformance, traffic = placeholders |
+| `/` | Cockpit | real counts from the store; live traces from `/api/traces`; tests, conformance = placeholders |
 | `/services/:id/:tab?`, `/services/:id/operations/:op`, `/services/:id/copilot` | Service, operation behavior, AI Copilot | real services, operations and contract examples, "Used in N workflows" from the imported Arazzo documents; Copilot generation = placeholder |
 | `/workflows`, `/workflows/:doc/:wf/:tab?`, `.../run`, `/workflows/runs/:id` | Workflows, Loom, run setup, run | everything from `/api/workflows`: Arazzo documents, workflows, steps, data threads, source, links, runs (executed by the Arazzo minion), sessions and examples. Nothing is simulated: an empty Microcks shows empty screens, an unreachable one an error |
 | `/tests` (redirect), `/tests/service/:id`, `/tests/runner/:id`, `/tests/agent/:id?` | Test history, test run, Agent test | demo history + simulated runs |
 | `/metrics/:id?` | Usage & conformance | generated placeholder series |
-| `/traces` | Live traces (SSE) | placeholders |
+| `/traces` | Live traces (SSE) | the calls Microcks recorded on its mocks (`/api/traces`, spans of each trace) and, live, the ones it records (`/api/traces/operations/stream`); empty until a mock is called |
 | `/hub/:pkg?` | Hub catalogue and install | read directly by the browser from the Hub (`/mocks`, endpoint from the `microcks-hub` feature); each API version installs through `/api/hub/install` (importers or one-shot download) |
 | `/map`, any other | Screen map, 404 | routes really present |
 

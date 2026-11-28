@@ -1,61 +1,77 @@
-import { listServices } from '#lib/server/store.js';
+import { callOfSpans, topologyOf, type ServiceLookup, type SpanInput } from '#lib/components/observe/span-mapping.js';
 import type { TraceCall, TraceTopology } from '#lib/components/observe/traces.js';
-import { buildTopology, historyCalls, HISTORY_LENGTH, makeCall, TRACE_TICK_MS, type TraceContext } from '#lib/placeholders/observe.js';
+import { fetchTraceIds, fetchTraceSpans, openTraceStream } from './backend';
+import { listServices, refreshServices } from './store';
 
-export { HISTORY_LENGTH, TRACE_TICK_MS };
-
-/**
- * Resolves the real services the placeholder traffic refers to: a Pastry-like REST service (GET list, GET item,
- * PATCH item) and, when present, the first event service of the store.
+/*
+ * Live traces BFF: the calls Microcks recorded on its mocks (GET /api/traces, the spans of each trace) and the ones it
+ * records from now on (GET /api/traces/operations/stream). Nothing is generated: no call, no trace.
  */
-export function traceContext(): TraceContext | undefined {
+
+/** How many of the most recent traces the page opens with (Microcks keeps up to 500). */
+export const HISTORY_LENGTH = 60;
+
+let seq = 0;
+
+/** Finds the service of the catalogue a call answered for, by name and version. */
+function serviceLookup(): ServiceLookup {
   const services = listServices();
-  const rest =
-    services.find((s) => s.protocol === 'REST' && /pastry/i.test(s.name) && s.operations.some((o) => o.method === 'PATCH')) ??
-    services.find((s) => s.protocol === 'REST' && /pastr/i.test(s.name)) ??
-    services.find((s) => s.protocol === 'REST' && s.operations.length >= 2);
-  if (!rest) return undefined;
-  const ops = rest.operations.filter((o) => o.resource);
-  const itemOp = ops.find((o) => o.method === 'GET' && o.resource!.includes('{')) ?? ops[0];
-  const listOp = ops.find((o) => o.method === 'GET' && o !== itemOp && !o.resource!.includes('{')) ?? ops[0];
-  const event = services.find((s) => s.protocol === 'EVENT');
-  const base = rest.mockUrl.startsWith('/') ? rest.mockUrl : (rest.mockUrl.match(/\/rest\/.*/)?.[0] ?? `/rest/${rest.name}/${rest.version}`);
-  const eventOp = event?.operations[0];
-  return {
-    restServiceId: rest.id,
-    restServiceName: `${rest.name} ${rest.version}`,
-    restBase: base,
-    mcpPath: base.replace('/rest/', '/mcp/'),
-    listResource: listOp.resource!,
-    itemResource: itemOp.resource!.includes('{') ? itemOp.resource! : `${itemOp.resource}/{name}`,
-    eventServiceId: event?.id,
-    eventServiceName: event ? `${event.name} ${event.version}` : undefined,
-    topic: event ? `${event.name.replace(/\s+/g, '')}-${event.version}-${(eventOp?.resource ?? 'events').replace(/\//g, '-')}` : undefined,
-    eventLabel: eventOp?.resource ?? eventOp?.name
+  return (name, version) => {
+    const s = services.find((x) => x.name === name && x.version === version);
+    return s ? { id: s.id, protocol: s.protocol } : undefined;
   };
 }
 
-export function getTopology(): TraceTopology | undefined {
-  const ctx = traceContext();
-  if (!ctx) return undefined;
-  return { ...buildTopology(ctx), history: historyCalls(ctx) };
+/** The recent calls and the graph they draw; empty when Microcks recorded none. */
+export async function getTopology(token?: string): Promise<TraceTopology> {
+  await refreshServices(token);
+  const ids = (await fetchTraceIds(token)).slice(-HISTORY_LENGTH);
+  const traces = await Promise.all(ids.map((id) => fetchTraceSpans(id, token)));
+  const lookup = serviceLookup();
+  const calls = traces.flatMap((spans) => {
+    const call = spans ? callOfSpans(spans as SpanInput[], ++seq, lookup) : undefined;
+    return call ? [call] : [];
+  });
+  return topologyOf(calls);
 }
 
-let replays = 0;
-
-/** A replayed call is the same traffic stamped now, in its own number range. */
-export function replayCall(callId: string): TraceCall | undefined {
-  const ctx = traceContext();
-  const original = /^call-(\d+)$/.exec(callId)?.[1];
-  if (!ctx || !original) return undefined;
-  replays += 1;
-  const seq = 1000 + replays;
-  return { ...makeCall(Number(original), ctx, new Date()), seq, callId: `call-${seq}` };
+/**
+ * Connects to the trace stream of Microcks (throws a BackendError when it is unreachable), then gives the calls it
+ * records from now on, as they come: each `trace` event carries the spans of one call. Ends when `signal` aborts or
+ * Microcks closes the stream.
+ */
+export async function openTraceCalls(token: string | undefined, signal: AbortSignal): Promise<AsyncGenerator<TraceCall>> {
+  return callsOf(await openTraceStream(token, signal));
 }
 
-/** Next streamed call: numbers continue after the history. */
-export function streamCall(tick: number): TraceCall | undefined {
-  const ctx = traceContext();
-  return ctx ? makeCall(HISTORY_LENGTH + tick + 1, ctx, new Date()) : undefined;
+async function* callsOf(body: ReadableStream<Uint8Array>): AsyncGenerator<TraceCall> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      buffer += decoder.decode(value, { stream: true });
+      let end: number;
+      while ((end = buffer.search(/\r?\n\r?\n/)) >= 0) {
+        const block = buffer.slice(0, end);
+        buffer = buffer.slice(end).replace(/^\r?\n\r?\n/, '');
+        const lines = block.split(/\r?\n/);
+        const event = lines.find((l) => l.startsWith('event:'))?.slice(6).trim();
+        const data = lines.filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trimStart()).join('\n');
+        if (event !== 'trace' || !data) continue;
+        let spans: SpanInput[];
+        try {
+          spans = JSON.parse(data) as SpanInput[];
+        } catch {
+          continue;
+        }
+        const call = callOfSpans(spans, ++seq, serviceLookup());
+        if (call) yield call;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
-
