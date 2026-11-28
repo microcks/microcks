@@ -19,21 +19,23 @@ import io.microcks.domain.Header;
 import io.microcks.domain.Request;
 import io.microcks.domain.Response;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.domain.workflow.WorkflowSession;
-import io.microcks.domain.workflow.WorkflowSessionRecordedCall;
 import io.microcks.domain.workflow.WorkflowParameterValue;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowRunOrigin;
 import io.microcks.domain.workflow.WorkflowRunStatus;
-import io.microcks.service.arazzo.view.WorkflowRunSummary;
+import io.microcks.domain.workflow.WorkflowSession;
 import io.microcks.domain.workflow.WorkflowSessionCall;
+import io.microcks.domain.workflow.WorkflowSessionRecordedCall;
 import io.microcks.domain.workflow.WorkflowStepResult;
 import io.microcks.repository.RequestRepository;
 import io.microcks.repository.ResponseRepository;
-import io.microcks.repository.workflow.WorkflowSessionRepository;
 import io.microcks.repository.workflow.WorkflowRunFilter;
+import io.microcks.repository.workflow.WorkflowSessionRepository;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
+import io.microcks.service.workflow.WorkflowRunHistoryService;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
+import io.microcks.service.workflow.view.WorkflowRunSummary;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -81,7 +83,7 @@ class ArazzoSessionVerificationTest {
    private ArazzoDocumentService arazzoDocumentService;
 
    @Inject
-   private ArazzoRunHistoryService arazzoRunHistoryService;
+   private WorkflowRunHistoryService workflowRunHistoryService;
 
    @Inject
    private ServiceService serviceService;
@@ -117,7 +119,7 @@ class ArazzoSessionVerificationTest {
             + createOrder.status() + " " + createOrder.statusCode());
       assertEquals(List.of(new WorkflowSessionCall(0, "Order API", "1.0.0", "POST", "/orders", "createOrder")),
             verification.getSession().calls());
-      List<WorkflowRunSummary> history = arazzoRunHistoryService.getRuns(saga.getId(),
+      List<WorkflowRunSummary> history = workflowRunHistoryService.getRuns(saga.getId(),
             new WorkflowRunFilter(null, null, null), 0, 20);
       assertEquals(List.of(verification.getId() + " " + WorkflowRunOrigin.SESSION),
             history.stream().map(run -> run.id() + " " + run.origin()).toList());
@@ -283,7 +285,7 @@ class ArazzoSessionVerificationTest {
       Map<String, Object> given = new ObjectMapper().readValue(inputs, new TypeReference<Map<String, Object>>() {
       });
 
-      assertEquals(reason, assertThrows(ArazzoRunRefusedException.class,
+      assertEquals(reason, assertThrows(WorkflowRunRefusedException.class,
             () -> arazzoSessionService.openSession(saga.getId(), SAGA, given)).getMessage());
       assertEquals(0, workflowSessionRepository.count());
    }
@@ -401,7 +403,7 @@ class ArazzoSessionVerificationTest {
       WorkflowDocument saga = orderSagaIsImportedAndLinked();
 
       assertEquals(Optional.empty(), arazzoSessionService.openSession("unknown", SAGA));
-      assertEquals("Unknown workflow: cancelSaga", assertThrows(ArazzoRunRefusedException.class,
+      assertEquals("Unknown workflow: cancelSaga", assertThrows(WorkflowRunRefusedException.class,
             () -> arazzoSessionService.openSession(saga.getId(), "cancelSaga")).getMessage());
    }
 
@@ -412,7 +414,7 @@ class ArazzoSessionVerificationTest {
             "order-saga"));
 
       assertEquals("Workflow placeOrderSaga cannot be verified: no API name and version for this source",
-            assertThrows(ArazzoRunRefusedException.class, () -> arazzoSessionService.openSession(saga.getId(), SAGA))
+            assertThrows(WorkflowRunRefusedException.class, () -> arazzoSessionService.openSession(saga.getId(), SAGA))
                   .getMessage());
    }
 

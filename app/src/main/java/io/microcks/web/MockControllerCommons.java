@@ -28,8 +28,8 @@ import io.microcks.util.dispatcher.ProxyFallbackSpecification;
 import io.microcks.util.el.EvaluableRequest;
 import io.microcks.util.el.TemplateEngine;
 import io.microcks.util.el.TemplateEngineFactory;
-import io.microcks.util.tracing.ArazzoSessionCarrier;
-import io.microcks.util.tracing.ArazzoTraceAttributes;
+import io.microcks.util.tracing.WorkflowSessionCarrier;
+import io.microcks.util.tracing.WorkflowTraceAttributes;
 import io.microcks.util.tracing.TraceUtil;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
@@ -421,27 +421,27 @@ public class MockControllerCommons {
    }
 
    /**
-    * The span and event attributes telling Live Traces that a mock invocation comes from an Arazzo workflow, as the W3C
+    * The span and event attributes telling Live Traces that a mock invocation comes from a workflow, as the W3C
     * baggage of its request names it. Read here, as the mock controllers record an invocation, so that other ways an
-    * Arazzo workflow reaches the mocks can be told the same way.
+    * workflow reaches the mocks can be told the same way.
     * @param request The request of the mock invocation
-    * @return The attributes, empty when the invocation does not come from an Arazzo workflow
+    * @return The attributes, empty when the invocation does not come from a workflow
     */
-   public static Attributes getArazzoAttributes(HttpServletRequest request) {
-      Enumeration<String> baggage = request.getHeaders(ArazzoTraceAttributes.BAGGAGE_HEADER);
-      return ArazzoTraceAttributes.fromBaggage(baggage == null ? List.of() : Collections.list(baggage))
+   public static Attributes getWorkflowAttributes(HttpServletRequest request) {
+      Enumeration<String> baggage = request.getHeaders(WorkflowTraceAttributes.BAGGAGE_HEADER);
+      return WorkflowTraceAttributes.fromBaggage(baggage == null ? List.of() : Collections.list(baggage))
             .orElse(Attributes.empty());
    }
 
    /**
-    * The Arazzo verification session a mock invocation names, in which the mocks record it: its x-microcks-session
+    * The verification session a mock invocation names, in which the mocks record it: its x-microcks-session
     * header, else the microcks-session entry of its W3C baggage.
     * @param request The request of the mock invocation
     * @return The id of the session, empty when the invocation names none
     */
-   public static Optional<String> getArazzoSessionId(HttpServletRequest request) {
-      Enumeration<String> baggage = request.getHeaders(ArazzoTraceAttributes.BAGGAGE_HEADER);
-      return ArazzoSessionCarrier.sessionId(request.getHeader(ArazzoSessionCarrier.SESSION_HEADER),
+   public static Optional<String> getWorkflowSessionId(HttpServletRequest request) {
+      Enumeration<String> baggage = request.getHeaders(WorkflowTraceAttributes.BAGGAGE_HEADER);
+      return WorkflowSessionCarrier.sessionId(request.getHeader(WorkflowSessionCarrier.SESSION_HEADER),
             baggage == null ? List.of() : Collections.list(baggage));
    }
 }

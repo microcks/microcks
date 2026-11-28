@@ -54,7 +54,7 @@ import io.microcks.util.tracing.CommonAttributes;
 import io.microcks.util.tracing.CommonEvents;
 import io.microcks.service.OpenTelemetryResolverService;
 import io.microcks.util.tracing.TraceUtil;
-import io.microcks.web.arazzo.ArazzoSessionResponder;
+import io.microcks.web.workflow.WorkflowSessionResponder;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
@@ -106,7 +106,7 @@ public class RestInvocationProcessor {
    private final Event<CallbackTriggerEvent> callbackTriggerEvents;
    private final Event<AsyncAPITriggerEvent> asyncTriggerEvents;
    private final ProxyService proxyService;
-   private final ArazzoSessionResponder arazzoSessionResponder;
+   private final WorkflowSessionResponder workflowSessionResponder;
 
    private final ScriptEngine scriptEngine;
    private final OpenTelemetryResolverService opentelemetryResolverService;
@@ -129,13 +129,13 @@ public class RestInvocationProcessor {
     * @param asyncTriggerEvents           The publisher of AsyncAPI trigger events
     * @param proxyService                 The proxy to external URLs or services
     * @param opentelemetryResolverService The opentelemetry resolver
-    * @param arazzoSessionResponder       The responder of the invocations naming an Arazzo verification session
+    * @param workflowSessionResponder       The responder of the invocations naming a verification session
     */
    @Inject
    public RestInvocationProcessor(ServiceStateRepository serviceStateRepository, ResponseRepository responseRepository,
          Event<MockInvocationEvent> mockInvocationEvents, Event<CallbackTriggerEvent> callbackTriggerEvents,
          Event<AsyncAPITriggerEvent> asyncTriggerEvents, ProxyService proxyService,
-         OpenTelemetryResolverService opentelemetryResolverService, ArazzoSessionResponder arazzoSessionResponder) {
+         OpenTelemetryResolverService opentelemetryResolverService, WorkflowSessionResponder workflowSessionResponder) {
       this.serviceStateRepository = serviceStateRepository;
       this.responseRepository = responseRepository;
       this.mockInvocationEvents = mockInvocationEvents;
@@ -144,7 +144,7 @@ public class RestInvocationProcessor {
       this.proxyService = proxyService;
       this.scriptEngine = new ScriptEngineManager().getEngineByExtension("groovy");
       this.opentelemetryResolverService = opentelemetryResolverService;
-      this.arazzoSessionResponder = arazzoSessionResponder;
+      this.workflowSessionResponder = workflowSessionResponder;
    }
 
    /**
@@ -199,8 +199,8 @@ public class RestInvocationProcessor {
          response = getResponseByMediaType(responses, request);
       }
 
-      // Inside an Arazzo verification session, the session decides the answer of the step the invocation matches.
-      response = arazzoSessionResponder.respond(ic, request, body, response);
+      // Inside a verification session, the session decides the answer of the step the invocation matches.
+      response = workflowSessionResponder.respond(ic, request, body, response);
 
       // Setting delay to default one if not set.
       if (delay == null && ic.operation().getDefaultDelay() != null) {

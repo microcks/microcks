@@ -60,8 +60,8 @@ class ArazzoSessionStorageTest {
 
       @Override
       public Map<String, String> getConfigOverrides() {
-         return Map.of("arazzo.sessions.max-open-duration", "120", "arazzo.sessions.retention", "60",
-               "arazzo.sessions.max-calls", "2");
+         return Map.of("workflow.sessions.max-open-duration", "120", "workflow.sessions.retention", "60",
+               "workflow.sessions.max-calls", "2");
       }
    }
 

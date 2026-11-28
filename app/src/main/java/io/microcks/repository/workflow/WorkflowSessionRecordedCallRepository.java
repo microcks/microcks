@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Repository for the calls the mocks received in the verification sessions of Arazzo workflows, kept in their own
+ * Repository for the calls the mocks received in the verification sessions of workflows, kept in their own
  * collection. Calls expire at their {@code expireAt} date.
  * @author SebastienDegodez
  */

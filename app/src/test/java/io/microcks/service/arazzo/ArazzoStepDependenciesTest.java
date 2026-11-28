@@ -15,9 +15,8 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.artifact.MockRepositoryImportException;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.service.arazzo.view.ArazzoImportAnalysis;
-import io.microcks.service.arazzo.view.ArazzoWorkflowDetail;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowRunStatus;
 import io.microcks.domain.workflow.WorkflowStepOperation;
@@ -27,7 +26,9 @@ import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
-import io.microcks.artifact.MockRepositoryImportException;
+import io.microcks.service.workflow.WorkflowMockUrlService;
+import io.microcks.service.workflow.view.WorkflowDetail;
+import io.microcks.service.workflow.view.WorkflowImportAnalysis;
 
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -79,7 +80,7 @@ class ArazzoStepDependenciesTest {
    private ArazzoRunService arazzoRunService;
 
    @Inject
-   private ArazzoMockUrlService arazzoMockUrlService;
+   private WorkflowMockUrlService workflowMockUrlService;
 
    @Inject
    private ServiceService serviceService;
@@ -102,7 +103,7 @@ class ArazzoStepDependenciesTest {
    void aWorkflowWhoseStepsDeclareDependsOnIsImportedAndCanRun() throws Exception {
       WorkflowDocument document = pastryTastingIsImportedAndLinked();
 
-      ArazzoWorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), WORKFLOW).orElseThrow();
+      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), WORKFLOW).orElseThrow();
 
       assertEquals("Pastry tasting 1.0.0 1.1.0 [tasteThenReprice]", document.getTitle() + " " + document.getVersion()
             + " " + document.getFormatVersion() + " " + document.workflowIds());
@@ -126,7 +127,7 @@ class ArazzoStepDependenciesTest {
    void aDependsOnThatCannotBeSatisfiedIsRefusedWholeWithItsReason(String example, String reason) throws Exception {
       String content = exampleOf(REFUSED, example);
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
             () -> arazzoImportService.importArazzoDocument(content, example + ".arazzo.yaml", Map.of()));
 
@@ -143,7 +144,7 @@ class ArazzoStepDependenciesTest {
    void theWorkflowPageGivesWhatEachStepDependsOnAndMustComeAfter() throws Exception {
       WorkflowDocument document = pastryTastingIsImportedAndLinked();
 
-      ArazzoWorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), WORKFLOW).orElseThrow();
+      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), WORKFLOW).orElseThrow();
 
       assertEquals(
             List.of("readMenu [] after []", "tasteEclair [readMenu] after [readMenu]",
@@ -173,7 +174,7 @@ class ArazzoStepDependenciesTest {
          case "UI" -> arazzoRunService.launchRun(document.getId(), WORKFLOW, inputs, null);
          case "CI API" -> arazzoRunService.launchRun("Pastry tasting:1.0.0", WORKFLOW, inputs, null);
          default -> assertEquals(200,
-               arazzoMockUrlService.play("Pastry tasting", "1.0.0", WORKFLOW, "{\"newPrice\": 2.6}").status());
+               workflowMockUrlService.play("Pastry tasting", "1.0.0", WORKFLOW, "{\"newPrice\": 2.6}").status());
       }
 
       WorkflowResult run = workflowResultRepository.listAll().get(0);
@@ -189,7 +190,7 @@ class ArazzoStepDependenciesTest {
     */
    @Test
    void aDependsOnBetweenSynchronousStepsIsWarnedBeforeImport() throws Exception {
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(fixture("pastry-tasting.arazzo.yaml"),
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(fixture("pastry-tasting.arazzo.yaml"),
             null);
 
       assertNull(analysis.refusal());

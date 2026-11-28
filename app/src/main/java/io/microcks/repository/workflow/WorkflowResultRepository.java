@@ -26,14 +26,14 @@ import org.bson.Document;
 import java.util.List;
 
 /**
- * Repository for the runs of Arazzo workflows.
+ * Repository for the runs of workflows.
  * @author SebastienDegodez
  */
 @ApplicationScoped
 public class WorkflowResultRepository implements ObjectIdRepository<WorkflowResult> {
 
    /**
-    * @param documentId The id of an Arazzo document
+    * @param documentId The id of a document
     * @return The run of the workflows of that document with the highest number; null when none ran
     */
    public WorkflowResult findTopByDocumentIdOrderByNumberDesc(String documentId) {
@@ -41,7 +41,7 @@ public class WorkflowResultRepository implements ObjectIdRepository<WorkflowResu
    }
 
    /**
-    * @param documentId The id of an Arazzo document
+    * @param documentId The id of a document
     * @param filter     The filters the runs match
     * @param page       The index of the page of runs to find, newest run first
     * @param size       The size of the page
@@ -53,7 +53,7 @@ public class WorkflowResultRepository implements ObjectIdRepository<WorkflowResu
    }
 
    /**
-    * @param documentId The id of an Arazzo document
+    * @param documentId The id of a document
     * @param filter     The filters the runs match
     * @return How many runs of the workflows of that document match the filters
     */

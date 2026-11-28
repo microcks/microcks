@@ -15,22 +15,23 @@
  */
 package io.microcks.service.arazzo;
 
-import io.microcks.domain.workflow.WorkflowStepOperation;
-import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.domain.workflow.WorkflowDocumentRef;
-import io.microcks.service.arazzo.view.ArazzoDocumentSummary;
-import io.microcks.service.arazzo.view.ArazzoImportAnalysis;
-import io.microcks.service.arazzo.view.ArazzoSourceLink;
-import io.microcks.domain.workflow.WorkflowStep;
-import io.microcks.domain.ServiceRef;
-import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.ServiceRepository;
-import io.microcks.service.arazzo.ArazzoDocumentService.ResolvedSource;
 import io.microcks.artifact.MockRepositoryImportException;
-import io.microcks.util.ReferenceResolver;
 import io.microcks.artifact.arazzo.ArazzoDocumentReader;
 import io.microcks.artifact.arazzo.ArazzoStepOrder;
 import io.microcks.artifact.arazzo.ArazzoWorkflowReader;
+import io.microcks.domain.ServiceRef;
+import io.microcks.domain.workflow.WorkflowDocument;
+import io.microcks.domain.workflow.WorkflowDocumentRef;
+import io.microcks.domain.workflow.WorkflowStep;
+import io.microcks.domain.workflow.WorkflowStepOperation;
+import io.microcks.repository.ServiceRepository;
+import io.microcks.repository.workflow.WorkflowDocumentRepository;
+import io.microcks.service.arazzo.ArazzoDocumentService.ResolvedSource;
+import io.microcks.service.workflow.WorkflowSourceMatcher;
+import io.microcks.service.workflow.view.WorkflowDocumentSummary;
+import io.microcks.service.workflow.view.WorkflowImportAnalysis;
+import io.microcks.service.workflow.view.WorkflowSourceLink;
+import io.microcks.util.ReferenceResolver;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -58,22 +59,22 @@ public class ArazzoImportService {
    private static final String NOT_AN_ARAZZO_DOCUMENT = "Not an Arazzo document: it declares no arazzo version";
 
    private final ArazzoDocumentService arazzoDocumentService;
-   private final ArazzoSourceMatcher arazzoSourceMatcher;
+   private final WorkflowSourceMatcher workflowSourceMatcher;
    private final ServiceRepository serviceRepository;
    private final WorkflowDocumentRepository workflowDocumentRepository;
 
    /**
     * Build a new ArazzoImportService with its required dependencies.
     * @param arazzoDocumentService    The service that imports Arazzo documents and resolves their source descriptions
-    * @param arazzoSourceMatcher      The matcher of a source description to the API of its declared contract
+    * @param workflowSourceMatcher      The matcher of a source description to the API of its declared contract
     * @param serviceRepository        The repository of the APIs a source can be linked to
     * @param workflowDocumentRepository The repository of the imported Arazzo documents
     */
    @Inject
-   public ArazzoImportService(ArazzoDocumentService arazzoDocumentService, ArazzoSourceMatcher arazzoSourceMatcher,
+   public ArazzoImportService(ArazzoDocumentService arazzoDocumentService, WorkflowSourceMatcher workflowSourceMatcher,
          ServiceRepository serviceRepository, WorkflowDocumentRepository workflowDocumentRepository) {
       this.arazzoDocumentService = arazzoDocumentService;
-      this.arazzoSourceMatcher = arazzoSourceMatcher;
+      this.workflowSourceMatcher = workflowSourceMatcher;
       this.serviceRepository = serviceRepository;
       this.workflowDocumentRepository = workflowDocumentRepository;
    }
@@ -86,15 +87,15 @@ public class ArazzoImportService {
     *                being not linked; null to link each source to the API it is matched to
     * @return The analysis of the document
     */
-   public ArazzoImportAnalysis analyseArazzoDocument(String content, Map<String, ServiceRef> links) {
+   public WorkflowImportAnalysis analyseArazzoDocument(String content, Map<String, ServiceRef> links) {
       Candidate candidate;
       try {
          candidate = read(content);
       } catch (MockRepositoryImportException mrie) {
-         return ArazzoImportAnalysis.refused(mrie.getMessage(), apis());
+         return WorkflowImportAnalysis.refused(mrie.getMessage(), apis());
       }
-      Map<String, ArazzoImportAnalysis.Match> matches = new LinkedHashMap<>();
-      candidate.declaredUrls().forEach((sourceName, url) -> matches.put(sourceName, arazzoSourceMatcher.match(url)));
+      Map<String, WorkflowImportAnalysis.Match> matches = new LinkedHashMap<>();
+      candidate.declaredUrls().forEach((sourceName, url) -> matches.put(sourceName, workflowSourceMatcher.match(url)));
       return analyse(candidate, matches, links == null ? matchedLinks(matches) : links);
    }
 
@@ -107,7 +108,7 @@ public class ArazzoImportService {
     * @return The analysis of the document; null when no document has this identifier
     * @throws MockRepositoryImportException if the stored document cannot be read anymore
     */
-   public ArazzoImportAnalysis analyseImportedDocument(String documentId, Map<String, ServiceRef> links)
+   public WorkflowImportAnalysis analyseImportedDocument(String documentId, Map<String, ServiceRef> links)
          throws MockRepositoryImportException {
       WorkflowDocument document = workflowDocumentRepository.findByIdOptional(documentId).orElse(null);
       if (document == null) {
@@ -116,10 +117,10 @@ public class ArazzoImportService {
       String content = arazzoDocumentService.contentOf(document);
       Candidate candidate = new Candidate(document, content,
             ArazzoDocumentReader.sourceDescriptionUrls(ArazzoDocumentService.parse(content)));
-      Map<String, ArazzoImportAnalysis.Match> matches = new LinkedHashMap<>();
+      Map<String, WorkflowImportAnalysis.Match> matches = new LinkedHashMap<>();
       // The url resolved when the document was imported from a repository, else the url the document declares.
       candidate.declaredUrls().forEach((sourceName, url) -> matches.put(sourceName,
-            arazzoSourceMatcher.match(document.urlOf(sourceName) == null ? url : document.urlOf(sourceName))));
+            workflowSourceMatcher.match(document.urlOf(sourceName) == null ? url : document.urlOf(sourceName))));
       Map<String, ServiceRef> chosenLinks = links;
       if (chosenLinks == null) {
          chosenLinks = matchedLinks(matches);
@@ -137,7 +138,7 @@ public class ArazzoImportService {
     * @return The summary of the document; null when no document has this identifier
     * @throws MockRepositoryImportException if one of the links is refused: nothing is stored then
     */
-   public ArazzoDocumentSummary relinkSources(String documentId, Map<String, ServiceRef> links)
+   public WorkflowDocumentSummary relinkSources(String documentId, Map<String, ServiceRef> links)
          throws MockRepositoryImportException {
       WorkflowDocument document = workflowDocumentRepository.findByIdOptional(documentId).orElse(null);
       if (document == null) {
@@ -160,12 +161,12 @@ public class ArazzoImportService {
    public WorkflowDocumentRef importArazzoDocument(String content, String fileName, ReferenceResolver repository)
          throws MockRepositoryImportException {
       Candidate candidate = read(content);
-      Map<String, ArazzoImportAnalysis.Match> matches = new LinkedHashMap<>();
+      Map<String, WorkflowImportAnalysis.Match> matches = new LinkedHashMap<>();
       Map<String, String> sourceUrls = new LinkedHashMap<>();
       try {
          candidate.declaredUrls().forEach((sourceName, url) -> {
-            sourceUrls.put(sourceName, ArazzoSourceMatcher.resolve(url, repository));
-            matches.put(sourceName, arazzoSourceMatcher.match(url, repository));
+            sourceUrls.put(sourceName, WorkflowSourceMatcher.resolve(url, repository));
+            matches.put(sourceName, workflowSourceMatcher.match(url, repository));
          });
       } finally {
          repository.cleanResolvedReferences();
@@ -211,7 +212,7 @@ public class ArazzoImportService {
          return new WorkflowDocumentRef(null, title, version, List.of());
       }
       List<String> unlinkedSources = arazzoDocumentService.getSourceLinks(title, version).stream()
-            .filter(link -> !link.linked()).map(ArazzoSourceLink::sourceName).toList();
+            .filter(link -> !link.linked()).map(WorkflowSourceLink::sourceName).toList();
       return new WorkflowDocumentRef(document.getId(), title, version, unlinkedSources);
    }
 
@@ -225,19 +226,19 @@ public class ArazzoImportService {
             .map(api -> new ServiceRef(api.getId(), api.getName(), api.getVersion())).toList();
    }
 
-   private ArazzoImportAnalysis analyse(Candidate candidate, Map<String, ArazzoImportAnalysis.Match> matches,
+   private WorkflowImportAnalysis analyse(Candidate candidate, Map<String, WorkflowImportAnalysis.Match> matches,
          Map<String, ServiceRef> links) {
       WorkflowDocument document = candidate.document();
       Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document.sourceNames(), links);
       List<WorkflowStepOperation> calls = document.getWorkflows().stream()
             .flatMap(workflow -> workflow.steps().stream().map(WorkflowStep::operation)).toList();
-      List<ArazzoImportAnalysis.Source> sourceAnalyses = document.sourceNames().stream()
+      List<WorkflowImportAnalysis.Source> sourceAnalyses = document.sourceNames().stream()
             .map(sourceName -> analyse(sources.get(sourceName), candidate.declaredUrls().get(sourceName),
                   matches.get(sourceName), calls, sources))
             .toList();
-      List<ArazzoImportAnalysis.WorkflowCheck> checks = document.workflowIds().stream()
+      List<WorkflowImportAnalysis.WorkflowCheck> checks = document.workflowIds().stream()
             .map(workflowId -> check(workflowId, document.calls(workflowId), sources)).toList();
-      return new ArazzoImportAnalysis(null, document.getFormat(), document.getFormatVersion(),
+      return new WorkflowImportAnalysis(null, document.getFormat(), document.getFormatVersion(),
             document.getTitle(), document.getVersion(), document.workflowIds(), sourceAnalyses, checks, apis(),
             warnings(document, candidate.content()));
    }
@@ -274,7 +275,7 @@ public class ArazzoImportService {
     * @return The summary of the imported document
     * @throws MockRepositoryImportException if the document or one of its links is refused: nothing is stored then
     */
-   public ArazzoDocumentSummary importArazzoDocument(String content, String fileName, Map<String, ServiceRef> links)
+   public WorkflowDocumentSummary importArazzoDocument(String content, String fileName, Map<String, ServiceRef> links)
          throws MockRepositoryImportException {
       WorkflowDocument document = read(content).document();
       Map<String, ServiceRef> linkedSources = linkedSources(document, links);
@@ -314,10 +315,10 @@ public class ArazzoImportService {
    }
 
    /** Each source matched to a Microcks API is linked to it. */
-   private static Map<String, ServiceRef> matchedLinks(Map<String, ArazzoImportAnalysis.Match> matches) {
+   private static Map<String, ServiceRef> matchedLinks(Map<String, WorkflowImportAnalysis.Match> matches) {
       Map<String, ServiceRef> links = new HashMap<>();
       matches.forEach((sourceName, match) -> {
-         if (match.status() == ArazzoImportAnalysis.Match.Status.MATCHED) {
+         if (match.status() == WorkflowImportAnalysis.Match.Status.MATCHED) {
             links.put(sourceName, new ServiceRef(null, match.contractTitle(), match.contractVersion()));
          }
       });
@@ -328,8 +329,8 @@ public class ArazzoImportService {
     * The distinct operations or channels the steps call on a source, how many of them the linked API defines, and how
     * many steps call an operation or a channel of this source that is not found.
     */
-   private static ArazzoImportAnalysis.Source analyse(ResolvedSource source, String declaredUrl,
-         ArazzoImportAnalysis.Match match, List<WorkflowStepOperation> calls, Map<String, ResolvedSource> sources) {
+   private static WorkflowImportAnalysis.Source analyse(ResolvedSource source, String declaredUrl,
+         WorkflowImportAnalysis.Match match, List<WorkflowStepOperation> calls, Map<String, ResolvedSource> sources) {
       String sourceName = source.link().sourceName();
       Set<String> operations = new LinkedHashSet<>();
       Set<String> foundOperations = new LinkedHashSet<>();
@@ -345,7 +346,7 @@ public class ArazzoImportService {
             }
          }
       }
-      return new ArazzoImportAnalysis.Source(sourceName, declaredUrl, match, source.link(), operations.size(),
+      return new WorkflowImportAnalysis.Source(sourceName, declaredUrl, match, source.link(), operations.size(),
             foundOperations.size(), unresolvedSteps);
    }
 
@@ -353,7 +354,7 @@ public class ArazzoImportService {
     * A workflow is ready to run when each of its steps calls an operation found in a linked API; else it waits for the
     * sources its steps call to be linked, or for the operations not found in the linked APIs.
     */
-   private static ArazzoImportAnalysis.WorkflowCheck check(String workflowId, List<WorkflowStepOperation> calls,
+   private static WorkflowImportAnalysis.WorkflowCheck check(String workflowId, List<WorkflowStepOperation> calls,
          Map<String, ResolvedSource> sources) {
       Set<String> apiNames = new LinkedHashSet<>();
       Set<String> unlinkedSources = new LinkedHashSet<>();
@@ -370,7 +371,7 @@ public class ArazzoImportService {
             }
          }
       }
-      return new ArazzoImportAnalysis.WorkflowCheck(workflowId, unlinkedSources.isEmpty() && reasons.isEmpty(),
+      return new WorkflowImportAnalysis.WorkflowCheck(workflowId, unlinkedSources.isEmpty() && reasons.isEmpty(),
             List.copyOf(apiNames), List.copyOf(unlinkedSources), List.copyOf(reasons));
    }
 }

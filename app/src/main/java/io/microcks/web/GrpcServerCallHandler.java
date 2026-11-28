@@ -21,7 +21,7 @@ import io.microcks.domain.ResourceType;
 import io.microcks.domain.Service;
 import io.microcks.repository.ResourceRepository;
 import io.microcks.repository.ServiceRepository;
-import io.microcks.web.arazzo.ArazzoSessionRecorder;
+import io.microcks.web.workflow.WorkflowSessionRecorder;
 
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.DynamicMessage;
@@ -68,7 +68,7 @@ public class GrpcServerCallHandler {
 
    private final GrpcInvocationProcessor invocationProcessor;
    private final OpenTelemetryResolverService opentelemetryResolverService;
-   private final ArazzoSessionRecorder arazzoSessionRecorder;
+   private final WorkflowSessionRecorder workflowSessionRecorder;
 
    /**
     * Build a new GrpcServerCallHandler with all the repositories it needs and application context.
@@ -76,17 +76,17 @@ public class GrpcServerCallHandler {
     * @param resourceRepository           Repository for getting service resources definitions
     * @param invocationProcessor          The invocation processor to apply gRPC mocks dispatching logic
     * @param opentelemetryResolverService The opentelemetry resolver
-    * @param arazzoSessionRecorder        The recorder of the invocations naming an Arazzo verification session
+    * @param workflowSessionRecorder        The recorder of the invocations naming a verification session
     */
    @Inject
    public GrpcServerCallHandler(ServiceRepository serviceRepository, ResourceRepository resourceRepository,
          GrpcInvocationProcessor invocationProcessor, OpenTelemetryResolverService opentelemetryResolverService,
-         ArazzoSessionRecorder arazzoSessionRecorder) {
+         WorkflowSessionRecorder workflowSessionRecorder) {
       this.serviceRepository = serviceRepository;
       this.resourceRepository = resourceRepository;
       this.invocationProcessor = invocationProcessor;
       this.opentelemetryResolverService = opentelemetryResolverService;
-      this.arazzoSessionRecorder = arazzoSessionRecorder;
+      this.workflowSessionRecorder = workflowSessionRecorder;
    }
 
    /**
@@ -224,8 +224,8 @@ public class GrpcServerCallHandler {
 
                MockInvocationContext ic = new MockInvocationContext(service, grpcOperation, null);
                GrpcResponseResult response = invocationProcessor.processInvocation(ic, startTime, jsonBody);
-               // Record the invocation in the Arazzo verification session its metadata names, if any.
-               arazzoSessionRecorder.recordGrpc(ic, metadata, jsonBody, response);
+               // Record the invocation in the verification session its metadata names, if any.
+               workflowSessionRecorder.recordGrpc(ic, metadata, jsonBody, response);
 
                if (!response.isError()) {
                   // Use a builder for out type with a Json parser to merge content and build outMsg.

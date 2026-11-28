@@ -15,18 +15,19 @@
  */
 package io.microcks.service.arazzo;
 
-import io.microcks.domain.workflow.WorkflowStepOperation;
-import io.microcks.service.ArtifactInfo;
-import io.microcks.service.ServiceService;
-import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.service.arazzo.view.ArazzoDocumentSummary;
-import io.microcks.service.arazzo.view.ArazzoImportAnalysis;
-import io.microcks.service.arazzo.view.ArazzoWorkflowDetail;
-import io.microcks.service.arazzo.view.ArazzoWorkflowStatus;
+import io.microcks.artifact.MockRepositoryImportException;
 import io.microcks.domain.ServiceRef;
+import io.microcks.domain.workflow.WorkflowDocument;
+import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
-import io.microcks.artifact.MockRepositoryImportException;
+import io.microcks.service.ArtifactInfo;
+import io.microcks.service.ServiceService;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
+import io.microcks.service.workflow.view.WorkflowDetail;
+import io.microcks.service.workflow.view.WorkflowDocumentSummary;
+import io.microcks.service.workflow.view.WorkflowImportAnalysis;
+import io.microcks.service.workflow.view.WorkflowStatus;
 
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -123,8 +124,8 @@ class ArazzoAsyncStepsTest {
       apisAreImported("order-api", "order-events");
       String content = document("order-events");
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
-      ArazzoDocumentSummary imported = arazzoImportService.importArazzoDocument(content, "order-events.arazzo.yaml",
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
+      WorkflowDocumentSummary imported = arazzoImportService.importArazzoDocument(content, "order-events.arazzo.yaml",
             linksOf(analysis));
 
       assertEquals("ARAZZO 1.1.0, refused: null",
@@ -154,7 +155,7 @@ class ArazzoAsyncStepsTest {
          throws Exception {
       WorkflowDocument document = importedAndLinked(example);
 
-      ArazzoWorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId)
+      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId)
             .orElseThrow();
 
       assertEquals(steps, String.join(" | ", workflow.steps().stream().map(ArazzoAsyncStepsTest::describe).toList()));
@@ -164,7 +165,7 @@ class ArazzoAsyncStepsTest {
    void theCorrelationIdOfAReceiveStepShowsTheDataItIsGiven() throws Exception {
       WorkflowDocument document = importedAndLinked("order-events");
 
-      ArazzoWorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), "placeThenConfirm")
+      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), "placeThenConfirm")
             .orElseThrow();
 
       assertEquals(
@@ -190,7 +191,7 @@ class ArazzoAsyncStepsTest {
          throws Exception {
       String content = document(example);
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
             () -> arazzoImportService.importArazzoDocument(content, example + ".arazzo.yaml", Map.of()));
 
@@ -205,7 +206,7 @@ class ArazzoAsyncStepsTest {
    void aRunOfAWorkflowWithAsyncStepsIsRefusedWithoutCreatingARun() throws Exception {
       WorkflowDocument document = importedAndLinked("order-events");
 
-      ArazzoRunRefusedException refusal = assertThrows(ArazzoRunRefusedException.class, () -> arazzoRunService
+      WorkflowRunRefusedException refusal = assertThrows(WorkflowRunRefusedException.class, () -> arazzoRunService
             .launchRun(document.getId(), "placeThenConfirm", Map.of("customer", "laurent"), null));
 
       assertEquals("Async steps cannot be run yet: requestShipping, confirmOrder", refusal.getMessage());
@@ -221,11 +222,11 @@ class ArazzoAsyncStepsTest {
    void theWorkflowPagesTellThatAWorkflowWithAsyncStepsCannotRunYet(String workflowId, String status) throws Exception {
       WorkflowDocument document = importedAndLinked("order-events");
 
-      ArazzoWorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId)
+      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId)
             .orElseThrow();
-      ArazzoWorkflowStatus listed = arazzoDocumentService.getDocumentSummaries(null).get(0).workflows().stream()
-            .map(ArazzoDocumentSummary.Workflow::status).filter(candidate -> candidate.workflowId().equals(workflowId))
-            .findFirst().orElseThrow();
+      WorkflowStatus listed = arazzoDocumentService.getDocumentSummaries(null).get(0).workflows().stream()
+            .map(WorkflowDocumentSummary.Workflow::status)
+            .filter(candidate -> candidate.workflowId().equals(workflowId)).findFirst().orElseThrow();
 
       assertEquals(status,
             (workflow.status().runnable() ? "runnable " : "not runnable ") + workflow.status().reasons());
@@ -251,22 +252,22 @@ class ArazzoAsyncStepsTest {
    }
 
    /** Each source linked to the API its declared contract matches. */
-   private static Map<String, ServiceRef> linksOf(ArazzoImportAnalysis analysis) {
+   private static Map<String, ServiceRef> linksOf(WorkflowImportAnalysis analysis) {
       Map<String, ServiceRef> links = new HashMap<>();
       analysis.sources().forEach(source -> links.put(source.sourceName(),
             new ServiceRef(null, source.match().contractTitle(), source.match().contractVersion())));
       return links;
    }
 
-   private static String describe(ArazzoImportAnalysis.Source source) {
+   private static String describe(WorkflowImportAnalysis.Source source) {
       return source.sourceName() + ": " + source.match().status() + " " + source.match().contractTitle() + " "
             + source.match().contractVersion() + ", " + source.foundOperationCount() + " of " + source.operationCount()
             + " called found";
    }
 
-   private static String describe(ArazzoWorkflowDetail.Step step) {
+   private static String describe(WorkflowDetail.Step step) {
       WorkflowStepOperation operation = step.operation();
-      ArazzoWorkflowDetail.Messaging messaging = step.messaging();
+      WorkflowDetail.Messaging messaging = step.messaging();
       if (messaging == null) {
          return step.stepId() + " calls " + operation.method() + " " + operation.path() + " (" + operation.operationId()
                + ")";

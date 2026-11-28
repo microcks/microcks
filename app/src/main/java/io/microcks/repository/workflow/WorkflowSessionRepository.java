@@ -35,7 +35,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Repository for the verification sessions of Arazzo workflows. Sessions expire at their {@code expireAt} date.
+ * Repository for the verification sessions of workflows. Sessions expire at their {@code expireAt} date.
  * @author SebastienDegodez
  */
 @ApplicationScoped
@@ -100,7 +100,7 @@ public class WorkflowSessionRepository implements ObjectIdRepository<WorkflowSes
    }
 
    /**
-    * @param documentId The id of an Arazzo document
+    * @param documentId The id of a document
     * @param workflowId The id of one of its workflows
     * @param now        The current date: the sessions that expired are not returned, even if not yet purged
     * @return The sessions opened on that workflow, open or closed, the latest opened first

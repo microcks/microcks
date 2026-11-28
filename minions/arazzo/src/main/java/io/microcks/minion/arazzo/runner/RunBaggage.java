@@ -21,8 +21,8 @@ import java.util.Map;
 
 /**
  * The W3C baggage a call to the Microcks mocks carries, telling Live Traces which run, workflow, step and attempt it
- * comes from: {@code microcks-arazzo-run}, {@code microcks-arazzo-workflow}, {@code microcks-arazzo-step} and
- * {@code microcks-arazzo-attempt}. Each call keeps its own trace: the baggage marks it, it does not link the calls.
+ * comes from: {@code microcks-workflow-run}, {@code microcks-workflow-id}, {@code microcks-workflow-step} and
+ * {@code microcks-workflow-attempt}. Each call keeps its own trace: the baggage marks it, it does not link the calls.
  * @author SebastienDegodez
  */
 final class RunBaggage {
@@ -43,8 +43,8 @@ final class RunBaggage {
     * @param attempt    Which call of the step this is, from 1; a retried step is called again
     */
    static void mark(Map<String, String> headers, String runId, String workflowId, String stepId, int attempt) {
-      String entries = "microcks-arazzo-run=" + encode(runId) + ",microcks-arazzo-workflow=" + encode(workflowId)
-            + ",microcks-arazzo-step=" + encode(stepId) + ",microcks-arazzo-attempt=" + attempt;
+      String entries = "microcks-workflow-run=" + encode(runId) + ",microcks-workflow-id=" + encode(workflowId)
+            + ",microcks-workflow-step=" + encode(stepId) + ",microcks-workflow-attempt=" + attempt;
       String name = headers.keySet().stream().filter(HEADER::equalsIgnoreCase).findFirst().orElse(HEADER);
       headers.merge(name, entries, (own, run) -> own + "," + run);
    }

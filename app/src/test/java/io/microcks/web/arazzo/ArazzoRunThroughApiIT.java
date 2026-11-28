@@ -66,7 +66,7 @@ class ArazzoRunThroughApiIT extends AbstractBaseIT {
    @Inject
    private WorkflowResultRepository workflowResultRepository;
 
-   /** The runs are handed to the minion at its URL, as configured with arazzo-minion.url. */
+   /** The runs are handed to the minion at its URL, as configured with workflow-minion.url. */
    @BeforeEach
    void handTheRunsToTheMinionAtItsUrl() {
       QuarkusMock.installMockForType(new HttpArazzoMinionClient(MINION.url()), ArazzoMinionClient.class);

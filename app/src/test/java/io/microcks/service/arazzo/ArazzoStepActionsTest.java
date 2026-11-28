@@ -23,7 +23,7 @@ import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.service.arazzo.view.ArazzoWorkflowDetail;
+import io.microcks.service.workflow.view.WorkflowDetail;
 import io.microcks.domain.Request;
 import io.microcks.domain.RequestResponsePair;
 import io.microcks.domain.Response;
@@ -33,6 +33,7 @@ import io.microcks.domain.workflow.WorkflowRunStatus;
 import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowStepResult;
 import io.microcks.domain.workflow.WorkflowStepStatus;
+import io.microcks.service.workflow.WorkflowRunHistoryService;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -72,7 +73,7 @@ class ArazzoStepActionsTest {
    private ArazzoRunService arazzoRunService;
 
    @Inject
-   private ArazzoRunHistoryService arazzoRunHistoryService;
+   private WorkflowRunHistoryService workflowRunHistoryService;
 
    @Inject
    private ServiceService serviceService;
@@ -112,7 +113,7 @@ class ArazzoStepActionsTest {
    void eachStepShowsWhatItDoesOnSuccessAndOnFailure(String workflowId, String steps) throws Exception {
       WorkflowDocument document = orderTrackingIsImportedAndLinked();
 
-      ArazzoWorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId)
+      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId)
             .orElseThrow();
 
       assertEquals(steps, String.join(", ", workflow.steps().stream().map(ArazzoStepActionsTest::actions).toList()));
@@ -164,7 +165,7 @@ class ArazzoStepActionsTest {
       assertEquals(
             List.of("#3 waitUntilReady FAILURE at pollStatus", "#2 giveUpQuickly FAILURE at pollStatus",
                   "#1 waitUntilReady SUCCESS at null"),
-            arazzoRunHistoryService.getRuns(document.getId(), WorkflowRunFilter.ALL, 0, 20).stream().map(
+            workflowRunHistoryService.getRuns(document.getId(), WorkflowRunFilter.ALL, 0, 20).stream().map(
                   run -> "#" + run.number() + " " + run.workflowId() + " " + run.status() + " at " + run.failedStepId())
                   .toList());
    }
@@ -209,7 +210,7 @@ class ArazzoStepActionsTest {
       return response;
    }
 
-   private static String actions(ArazzoWorkflowDetail.Step step) {
+   private static String actions(WorkflowDetail.Step step) {
       List<String> parts = new ArrayList<>();
       parts.add(step.stepId());
       step.onSuccess().forEach(action -> parts.add("onSuccess " + describe(action)));
@@ -217,7 +218,7 @@ class ArazzoStepActionsTest {
       return String.join(" | ", parts);
    }
 
-   private static String describe(ArazzoWorkflowDetail.Action action) {
+   private static String describe(WorkflowDetail.Action action) {
       String retry = action.retryAfter() == null ? ""
             : " after " + action.retryAfter() + " s up to " + action.retryLimit() + " times";
       String criteria = String.join(", ", action.criteria().stream().map(criterion -> criterion.condition()).toList());

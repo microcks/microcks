@@ -21,25 +21,26 @@ import io.microcks.artifact.openapi.OpenAPISchemaValidator;
 import io.microcks.domain.Request;
 import io.microcks.domain.Response;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.domain.workflow.WorkflowSession;
-import io.microcks.domain.workflow.WorkflowSessionRecordedCall;
-import io.microcks.service.arazzo.view.ArazzoWorkflowStatus;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowRunOrigin;
 import io.microcks.domain.workflow.WorkflowRunStatus;
 import io.microcks.domain.workflow.WorkflowRunTarget;
+import io.microcks.domain.workflow.WorkflowSession;
 import io.microcks.domain.workflow.WorkflowSessionCall;
 import io.microcks.domain.workflow.WorkflowSessionCheck;
+import io.microcks.domain.workflow.WorkflowSessionRecordedCall;
 import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowStepResult;
 import io.microcks.domain.workflow.WorkflowStepStatus;
+import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.repository.workflow.WorkflowSessionRecordedCallRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
-import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.arazzo.ArazzoDocumentService.ResolvedSource;
 import io.microcks.service.arazzo.ArazzoSessionVerifier.ExpectedStep;
 import io.microcks.service.arazzo.ArazzoSessionVerifier.LinkedApi;
 import io.microcks.service.arazzo.ArazzoSessionVerifier.StepVerdict;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
+import io.microcks.service.workflow.view.WorkflowStatus;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -77,15 +78,15 @@ public class ArazzoSessionService {
    String validationResourceUrl;
 
    /** How long an open session records calls, in seconds, before it expires with them. */
-   @ConfigProperty(name = "arazzo.sessions.max-open-duration", defaultValue = "3600")
+   @ConfigProperty(name = "workflow.sessions.max-open-duration", defaultValue = "3600")
    long maxOpenDuration;
 
    /** How long a closed session is kept with its calls, in seconds, before it expires. */
-   @ConfigProperty(name = "arazzo.sessions.retention", defaultValue = "600")
+   @ConfigProperty(name = "workflow.sessions.retention", defaultValue = "600")
    long retention;
 
    /** How many calls a session records at most; the next ones are not recorded. */
-   @ConfigProperty(name = "arazzo.sessions.max-calls", defaultValue = "1000")
+   @ConfigProperty(name = "workflow.sessions.max-calls", defaultValue = "1000")
    long maxCalls;
 
    /**
@@ -118,10 +119,11 @@ public class ArazzoSessionService {
     * @param documentId The id of the Arazzo document, or its title and version as {@code <title>:<version>}
     * @param workflowId The id of the workflow in that document
     * @return The session, open; empty if the document does not exist
-    * @throws ArazzoRunRefusedException if the workflow is unknown, or if one of its steps calls no operation of a
-    *                                   linked API
+    * @throws WorkflowRunRefusedException if the workflow is unknown, or if one of its steps calls no operation of a
+    *                                     linked API
     */
-   public Optional<WorkflowSession> openSession(String documentId, String workflowId) throws ArazzoRunRefusedException {
+   public Optional<WorkflowSession> openSession(String documentId, String workflowId)
+         throws WorkflowRunRefusedException {
       return openSession(documentId, workflowId, null);
    }
 
@@ -131,11 +133,11 @@ public class ArazzoSessionService {
     * @param workflowId The id of the workflow in that document
     * @param inputs     The inputs of the workflow, by name; null to check no value coming from them
     * @return The session, open; empty if the document does not exist
-    * @throws ArazzoRunRefusedException if the workflow is unknown, if one of its steps calls no operation of a linked
-    *                                   API, or if an input is unknown, invalid or missing
+    * @throws WorkflowRunRefusedException if the workflow is unknown, if one of its steps calls no operation of a linked
+    *                                     API, or if an input is unknown, invalid or missing
     */
    public Optional<WorkflowSession> openSession(String documentId, String workflowId, Map<String, Object> inputs)
-         throws ArazzoRunRefusedException {
+         throws WorkflowRunRefusedException {
       return openSession(documentId, workflowId, inputs, Map.of());
    }
 
@@ -148,30 +150,30 @@ public class ArazzoSessionService {
     * @param failures   The steps set to fail in the session, by step id, with the name of the existing example of their
     *                   operation the mocks answer them with
     * @return The session, open; empty if the document does not exist
-    * @throws ArazzoRunRefusedException if the workflow is unknown, if one of its steps calls no operation of a linked
-    *                                   API, if an input is unknown, invalid or missing, or if a failure names a step or
-    *                                   an example that does not exist
+    * @throws WorkflowRunRefusedException if the workflow is unknown, if one of its steps calls no operation of a linked
+    *                                     API, if an input is unknown, invalid or missing, or if a failure names a step
+    *                                     or an example that does not exist
     */
    public Optional<WorkflowSession> openSession(String documentId, String workflowId, Map<String, Object> inputs,
-         Map<String, String> failures) throws ArazzoRunRefusedException {
+         Map<String, String> failures) throws WorkflowRunRefusedException {
       Optional<WorkflowDocument> found = arazzoDocumentService.getDocument(documentId);
       if (found.isEmpty()) {
          return Optional.empty();
       }
       WorkflowDocument document = found.get();
       if (!document.workflowIds().contains(workflowId)) {
-         throw new ArazzoRunRefusedException("Unknown workflow: " + workflowId);
+         throw new WorkflowRunRefusedException("Unknown workflow: " + workflowId);
       }
       Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
-      ArazzoWorkflowStatus status = ArazzoDocumentService.status(workflowId, document.calls(workflowId), sources);
+      WorkflowStatus status = ArazzoDocumentService.status(workflowId, document.calls(workflowId), sources);
       if (!status.runnable()) {
-         throw new ArazzoRunRefusedException(
+         throw new WorkflowRunRefusedException(
                "Workflow " + workflowId + " cannot be verified: " + String.join(", ", status.reasons()));
       }
       if (inputs != null) {
          Optional<String> refusal = ArazzoSessionInputs.refusal(workflowOf(document, workflowId), inputs);
          if (refusal.isPresent()) {
-            throw new ArazzoRunRefusedException(refusal.get());
+            throw new WorkflowRunRefusedException(refusal.get());
          }
       }
       Date now = new Date();

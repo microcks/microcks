@@ -24,7 +24,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 
 /**
- * Repository for the Arazzo documents imported into Microcks.
+ * Repository for the workflow document imported into Microcks.
  * @author SebastienDegodez
  */
 @ApplicationScoped

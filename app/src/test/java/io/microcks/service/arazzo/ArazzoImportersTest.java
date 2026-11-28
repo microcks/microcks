@@ -22,8 +22,8 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.workflow.WorkflowDocumentRef;
-import io.microcks.service.arazzo.view.ArazzoDocumentSummary;
-import io.microcks.service.arazzo.view.ArazzoImportAnalysis;
+import io.microcks.service.workflow.view.WorkflowDocumentSummary;
+import io.microcks.service.workflow.view.WorkflowImportAnalysis;
 import io.microcks.domain.workflow.WorkflowExample;
 import io.microcks.domain.ImportJob;
 import io.microcks.domain.Secret;
@@ -422,7 +422,7 @@ class ArazzoImportersTest {
       jobService.doImportJob(job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true));
       apiIsImported("journeys/order-api.openapi.yaml");
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), null);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), null);
 
       assertEquals(List.of("customerApi ../contracts/customers.yaml -> Customer API 1.0.0 [matched Customer API 1.0.0]",
             "orderApi ./order-api.openapi.yaml -> Order API 1.0.0 [matched Order API 1.0.0]"), sources(analysis));
@@ -436,7 +436,7 @@ class ArazzoImportersTest {
       jobService.doImportJob(job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true));
       arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), null);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), null);
 
       assertEquals("orderApi ./order-api.openapi.yaml -> Customer API 1.0.0 [matched Order API 1.0.0]",
             sources(analysis).get(1));
@@ -454,7 +454,7 @@ class ArazzoImportersTest {
       links.put("customerApi", null);
       links.put("orderApi", api("Order API", "1.0.0"));
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), links);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), links);
 
       assertEquals(List.of("customerApi ../contracts/customers.yaml -> not linked [matched Customer API 1.0.0]",
             "orderApi ./order-api.openapi.yaml -> Order API 1.0.0 [matched Order API 1.0.0]"), sources(analysis));
@@ -465,7 +465,7 @@ class ArazzoImportersTest {
       apiIsImported("contracts/customers.yaml");
       arazzoImportService.importArazzoDocument(exampleOf(ARAZZO, DOCUMENT), "place-order.arazzo.yaml", Map.of());
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), null);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), null);
 
       assertEquals(List.of("customerApi ../contracts/customers.yaml -> not linked [unreadable]",
             "orderApi ./order-api.openapi.yaml -> not linked [unreadable]"), sources(analysis));
@@ -482,7 +482,7 @@ class ArazzoImportersTest {
       links.put("customerApi", null);
       links.put("orderApi", api("Order API", "1.0.0"));
 
-      ArazzoDocumentSummary summary = arazzoImportService.relinkSources(documentId(), links);
+      WorkflowDocumentSummary summary = arazzoImportService.relinkSources(documentId(), links);
 
       assertEquals(List.of("Order fulfilment 1.0.0: {orderApi=Order API 1.0.0}"), overlays());
       assertEquals(documentId, documentId());
@@ -549,12 +549,12 @@ class ArazzoImportersTest {
             + document.workflowIds();
    }
 
-   private static List<String> sources(ArazzoImportAnalysis analysis) {
+   private static List<String> sources(WorkflowImportAnalysis analysis) {
       return analysis.sources().stream().map(ArazzoImportersTest::describe).toList();
    }
 
-   private static String describe(ArazzoImportAnalysis.Source source) {
-      ArazzoImportAnalysis.Match match = source.match();
+   private static String describe(WorkflowImportAnalysis.Source source) {
+      WorkflowImportAnalysis.Match match = source.match();
       String matched = switch (match.status()) {
          case MATCHED -> "matched " + match.contractTitle() + " " + match.contractVersion();
          case NO_API -> "no API titled " + match.contractTitle() + " " + match.contractVersion();
@@ -581,7 +581,7 @@ class ArazzoImportersTest {
 
    private List<String> workflowsOnTheWorkflowsPage() {
       return arazzoDocumentService.getDocumentSummaries(null).get(0).workflows().stream()
-            .map(ArazzoDocumentSummary.Workflow::status).map(status -> status.workflowId() + ": "
+            .map(WorkflowDocumentSummary.Workflow::status).map(status -> status.workflowId() + ": "
                   + (status.runnable() ? "runnable" : "not runnable " + status.reasons()))
             .toList();
    }

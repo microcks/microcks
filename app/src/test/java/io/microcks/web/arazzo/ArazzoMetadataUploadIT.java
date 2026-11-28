@@ -20,8 +20,8 @@ import io.microcks.testsupport.http.ResponseEntity;
 import io.restassured.RestAssured;
 import io.microcks.testsupport.http.HttpStatus;
 import io.microcks.testsupport.http.HttpHeaders;
-import io.microcks.service.arazzo.view.ArazzoSourceLink;
-import io.microcks.service.arazzo.view.ArazzoWorkflowStatus;
+import io.microcks.service.workflow.view.WorkflowSourceLink;
+import io.microcks.service.workflow.view.WorkflowStatus;
 import io.microcks.domain.Service;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowExampleRepository;
@@ -126,12 +126,12 @@ class ArazzoMetadataUploadIT extends AbstractBaseIT {
       return new ResponseEntity<>(new HttpStatus(response.statusCode()), new HttpHeaders(), response.asString());
    }
 
-   private static String describe(ArazzoSourceLink link) {
+   private static String describe(WorkflowSourceLink link) {
       return link.sourceName() + " -> " + link.apiName() + " " + link.apiVersion() + ": "
             + (link.linked() ? "linked" : "not linked");
    }
 
-   private static String describe(ArazzoWorkflowStatus status) {
+   private static String describe(WorkflowStatus status) {
       return status.workflowId() + ": " + (status.runnable() ? "runnable" : "not runnable " + status.reasons());
    }
 }

@@ -29,13 +29,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * status code.
  * @author SebastienDegodez
  */
-final class StubArazzoMinion {
+public final class StubArazzoMinion {
 
    private final HttpServer server;
    private final List<String> runRequests = new CopyOnWriteArrayList<>();
    private volatile int status = 202;
 
-   StubArazzoMinion() {
+   public StubArazzoMinion() {
       try {
          server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
       } catch (IOException ioe) {
@@ -49,19 +49,19 @@ final class StubArazzoMinion {
       server.start();
    }
 
-   String url() {
+   public String url() {
       return "http://localhost:" + server.getAddress().getPort();
    }
 
-   List<String> runRequests() {
+   public List<String> runRequests() {
       return runRequests;
    }
 
-   void answer(int status) {
+   public void answer(int status) {
       this.status = status;
    }
 
-   void stop() {
+   public void stop() {
       server.stop(0);
    }
 }

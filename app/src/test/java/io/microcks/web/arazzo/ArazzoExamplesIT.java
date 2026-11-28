@@ -58,7 +58,7 @@ class ArazzoExamplesIT extends AbstractBaseIT {
          + "/examples/runs";
    private static final String RUN = "/workflows/runs/{runId}";
 
-   /** The runs are handed to the minion at its URL, as configured with arazzo-minion.url. */
+   /** The runs are handed to the minion at its URL, as configured with workflow-minion.url. */
    @BeforeEach
    void handTheRunsToTheMinionAtItsUrl() {
       QuarkusMock.installMockForType(new HttpArazzoMinionClient(MINION.url()), ArazzoMinionClient.class);

@@ -60,12 +60,12 @@ class WorkflowRunnerLiveTracesTest {
 
       new WorkflowRunner(mocks, clock, duration -> clock.advance(duration.toMillis())).run(run, reporter);
 
-      String marks = "microcks-arazzo-run=6719f0c2a1b2c3d4e5f60718,microcks-arazzo-workflow=waitUntilReady,";
+      String marks = "microcks-workflow-run=6719f0c2a1b2c3d4e5f60718,microcks-workflow-id=waitUntilReady,";
       assertEquals(
-            List.of(marks + "microcks-arazzo-step=pollStatus,microcks-arazzo-attempt=1",
-                  marks + "microcks-arazzo-step=pollStatus,microcks-arazzo-attempt=2",
-                  marks + "microcks-arazzo-step=pollStatus,microcks-arazzo-attempt=3",
-                  marks + "microcks-arazzo-step=readOrder,microcks-arazzo-attempt=1"),
+            List.of(marks + "microcks-workflow-step=pollStatus,microcks-workflow-attempt=1",
+                  marks + "microcks-workflow-step=pollStatus,microcks-workflow-attempt=2",
+                  marks + "microcks-workflow-step=pollStatus,microcks-workflow-attempt=3",
+                  marks + "microcks-workflow-step=readOrder,microcks-workflow-attempt=1"),
             mocks.calls().stream().map(call -> call.headers().get("baggage")).toList());
    }
 
@@ -78,8 +78,8 @@ class WorkflowRunnerLiveTracesTest {
             Map.of("pastry", "Eclair Cafe", "newPrice", 2.6)), reporter);
 
       assertEquals(Map.of("Accept", "application/json", "baggage",
-            "microcks-arazzo-run=run-1,microcks-arazzo-workflow=readThenReprice,microcks-arazzo-step=readPastry,"
-                  + "microcks-arazzo-attempt=1"),
+            "microcks-workflow-run=run-1,microcks-workflow-id=readThenReprice,microcks-workflow-step=readPastry,"
+                  + "microcks-workflow-attempt=1"),
             reporter.step("readPastry").request().headers());
       assertEquals(mocks.calls(), reporter.steps().stream().map(StepResult::request).toList());
    }
@@ -108,12 +108,12 @@ class WorkflowRunnerLiveTracesTest {
     */
    @ParameterizedTest
    @CsvSource(delimiter = '|', value = {
-         "run-1   | own-baggage  | readWithItsOwnBaggage | Baggage | tenant=bakery,microcks-arazzo-run=run-1,"
-               + "microcks-arazzo-workflow=readWithItsOwnBaggage,microcks-arazzo-step=readPastry,"
-               + "microcks-arazzo-attempt=1",
-         "'run 1' | unusual-ids  | 'read pastry;fast'    | baggage | microcks-arazzo-run=run%201,"
-               + "microcks-arazzo-workflow=read%20pastry%3Bfast,microcks-arazzo-step=read%2Conce,"
-               + "microcks-arazzo-attempt=1" })
+         "run-1   | own-baggage  | readWithItsOwnBaggage | Baggage | tenant=bakery,microcks-workflow-run=run-1,"
+               + "microcks-workflow-id=readWithItsOwnBaggage,microcks-workflow-step=readPastry,"
+               + "microcks-workflow-attempt=1",
+         "'run 1' | unusual-ids  | 'read pastry;fast'    | baggage | microcks-workflow-run=run%201,"
+               + "microcks-workflow-id=read%20pastry%3Bfast,microcks-workflow-step=read%2Conce,"
+               + "microcks-workflow-attempt=1" })
    void theBaggageOfTheRunIsAddedToTheOneOfTheStepAndEncoded(String runId, String example, String workflowId,
          String header, String baggage) throws IOException {
       PastryMocks mocks = new PastryMocks(clock);

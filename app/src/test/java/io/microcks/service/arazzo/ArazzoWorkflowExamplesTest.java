@@ -18,7 +18,7 @@ package io.microcks.service.arazzo;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.service.arazzo.view.ArazzoWorkflowDetail;
+import io.microcks.service.workflow.view.WorkflowDetail;
 import io.microcks.domain.workflow.WorkflowStepExpectation;
 import io.microcks.domain.workflow.WorkflowExample;
 import io.microcks.domain.ServiceRef;
@@ -217,7 +217,7 @@ class ArazzoWorkflowExamplesTest {
 
    private List<String> exampleNames(WorkflowDocument document, String workflowId) {
       return arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId).orElseThrow().examples().stream()
-            .map(ArazzoWorkflowDetail.Example::name).toList();
+            .map(WorkflowDetail.Example::name).toList();
    }
 
    /** The examples of a document, by workflow in the order of the document. */

@@ -28,7 +28,7 @@ public class ArazzoMinionClientProducer {
 
    @Produces
    @ApplicationScoped
-   ArazzoMinionClient arazzoMinionClient(@ConfigProperty(name = "arazzo-minion.url") String arazzoMinionUrl) {
+   ArazzoMinionClient arazzoMinionClient(@ConfigProperty(name = "workflow-minion.url") String arazzoMinionUrl) {
       return new HttpArazzoMinionClient(arazzoMinionUrl);
    }
 }

@@ -20,8 +20,8 @@ import io.microcks.service.ServiceService;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.service.arazzo.view.ArazzoDocumentSummary;
-import io.microcks.service.arazzo.view.ArazzoImportAnalysis;
+import io.microcks.service.workflow.view.WorkflowDocumentSummary;
+import io.microcks.service.workflow.view.WorkflowImportAnalysis;
 import io.microcks.domain.ServiceRef;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.ServiceRepository;
@@ -104,7 +104,7 @@ class ArazzoImportDialogTest {
 
    @Test
    void theDroppedDocumentIsValidatedBeforeImport() throws Exception {
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
 
       assertEquals("Valid ARAZZO 1.0.1 · title \"Order fulfilment\" 1.0.0 · 2 workflows · 2 source descriptions",
             validation(analysis));
@@ -120,7 +120,7 @@ class ArazzoImportDialogTest {
          throws Exception {
       String content = document(example);
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
             () -> arazzoImportService.importArazzoDocument(content, example + ".arazzo.yaml", Map.of()));
 
@@ -135,7 +135,7 @@ class ArazzoImportDialogTest {
    void aSourceIsMatchedOnTheTitleAndVersionOfTheContractItDeclares() throws Exception {
       apiIsImported("customer-api");
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
 
       assertEquals("customerApi -> Customer API 1.0.0 [matched Customer API 1.0.0]: 2 of 2 found",
             sources(analysis).get(0));
@@ -146,7 +146,7 @@ class ArazzoImportDialogTest {
       apiIsImported("order-api");
       apiIsImported("customer-api");
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
 
       assertEquals(List.of("Customer API 1.0.0", "Order API 1.0.0"), apis(analysis));
    }
@@ -158,7 +158,7 @@ class ArazzoImportDialogTest {
       apiIsImported("customer-api");
       apiIsImported("order-api");
 
-      ArazzoImportAnalysis analysis = arazzoImportService
+      WorkflowImportAnalysis analysis = arazzoImportService
             .analyseArazzoDocument(oneSourceDeclaring(contractUrl(declaredPath)), null);
 
       assertEquals(List.of("customerApi -> Customer API 1.0.0 [matched Customer API 1.0.0]: 2 of 2 found"),
@@ -171,7 +171,7 @@ class ArazzoImportDialogTest {
       apiIsImported("loyalty-api");
       String version = serviceRepository.findByNameLike("Loyalty API").get(0).getVersion();
 
-      ArazzoImportAnalysis analysis = arazzoImportService
+      WorkflowImportAnalysis analysis = arazzoImportService
             .analyseArazzoDocument(oneSourceDeclaring(contractUrl("/loyalty.yaml?example=loyalty-api")), null);
 
       assertEquals("1.1", version);
@@ -184,7 +184,7 @@ class ArazzoImportDialogTest {
    void aSourceWhoseApiIsMissingSaysSoAndStaysUnlinked() throws Exception {
       apiIsImported("customer-api");
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
 
       assertEquals(List.of("customerApi -> Customer API 1.0.0 [matched Customer API 1.0.0]: 2 of 2 found",
             "orderApi -> not linked [no API titled Order API 1.0.0]: 2 steps unresolved"), sources(analysis));
@@ -204,7 +204,7 @@ class ArazzoImportDialogTest {
    void aDeclaredUrlThatCannotBeReadLeavesTheApiToBePicked(String declaredUrl) throws Exception {
       apiIsImported("customer-api");
 
-      ArazzoImportAnalysis analysis = arazzoImportService
+      WorkflowImportAnalysis analysis = arazzoImportService
             .analyseArazzoDocument(oneSourceDeclaring(declaredUrl.replace("CONTRACTS", contractUrl(""))), null);
 
       assertEquals(List.of("customerApi -> not linked [unreadable]: 2 steps unresolved"), sources(analysis));
@@ -218,7 +218,7 @@ class ArazzoImportDialogTest {
       Map<String, ServiceRef> links = Map.of("customerApi", api("Customer API", "1.0.0"), "orderApi",
             api("Customer API", "1.0.0"));
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), links);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), links);
 
       assertEquals("orderApi -> Customer API 1.0.0 [no API titled Order API 1.0.0]: 0 of 2 found",
             sources(analysis).get(1));
@@ -234,7 +234,7 @@ class ArazzoImportDialogTest {
       links.put("customerApi", null);
       links.put("orderApi", api("Order API", "1.0.0"));
 
-      ArazzoImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), links);
+      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), links);
 
       assertEquals(List.of("customerApi -> not linked [matched Customer API 1.0.0]: 2 steps unresolved",
             "orderApi -> Order API 1.0.0 [matched Order API 1.0.0]: 2 of 2 found"), sources(analysis));
@@ -250,7 +250,7 @@ class ArazzoImportDialogTest {
       arazzoDocumentService.importArazzoDocument(document("place-order"));
       arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
 
-      ArazzoDocumentSummary summary = arazzoImportService.importArazzoDocument(document("place-order"),
+      WorkflowDocumentSummary summary = arazzoImportService.importArazzoDocument(document("place-order"),
             "place-order.arazzo.yaml", Map.of("customerApi", api("Customer API", "1.0.0")));
 
       WorkflowDocument imported = workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0");
@@ -279,7 +279,7 @@ class ArazzoImportDialogTest {
             workflowDocumentRepository.listAll().stream().map(ArazzoImportDialogTest::describe).toList());
    }
 
-   private static String validation(ArazzoImportAnalysis analysis) {
+   private static String validation(WorkflowImportAnalysis analysis) {
       if (analysis.refusal() != null) {
          return "Refused: " + analysis.refusal();
       }
@@ -289,12 +289,12 @@ class ArazzoImportDialogTest {
             + " source descriptions";
    }
 
-   private static List<String> sources(ArazzoImportAnalysis analysis) {
+   private static List<String> sources(WorkflowImportAnalysis analysis) {
       return analysis.sources().stream().map(ArazzoImportDialogTest::describe).toList();
    }
 
-   private static String describe(ArazzoImportAnalysis.Source source) {
-      ArazzoImportAnalysis.Match match = source.match();
+   private static String describe(WorkflowImportAnalysis.Source source) {
+      WorkflowImportAnalysis.Match match = source.match();
       String matched = switch (match.status()) {
          case MATCHED -> "matched " + match.contractTitle() + " " + match.contractVersion();
          case NO_API -> "no API titled " + match.contractTitle() + " " + match.contractVersion();
@@ -306,22 +306,22 @@ class ArazzoImportDialogTest {
       return source.sourceName() + " -> " + linkOf(source) + " [" + matched + "]: " + operations;
    }
 
-   private static String linkOf(ArazzoImportAnalysis.Source source) {
+   private static String linkOf(WorkflowImportAnalysis.Source source) {
       return source.link().linked() ? source.link().apiName() + " " + source.link().apiVersion() : "not linked";
    }
 
-   private static List<String> checks(ArazzoImportAnalysis analysis) {
+   private static List<String> checks(WorkflowImportAnalysis analysis) {
       return analysis.checks().stream().map(ArazzoImportDialogTest::describe).toList();
    }
 
-   private static String describe(ArazzoImportAnalysis.WorkflowCheck check) {
+   private static String describe(WorkflowImportAnalysis.WorkflowCheck check) {
       if (check.runnable()) {
          return check.workflowId() + ": ready to run, all its operations are in " + check.apiNames();
       }
       return check.workflowId() + ": cannot run until " + check.unlinkedSources() + " linked, " + check.reasons();
    }
 
-   private static List<String> apis(ArazzoImportAnalysis analysis) {
+   private static List<String> apis(WorkflowImportAnalysis analysis) {
       return analysis.apis().stream().map(api -> api.getName() + " " + api.getVersion()).toList();
    }
 
@@ -337,7 +337,7 @@ class ArazzoImportDialogTest {
 
    private List<String> workflowsOnTheWorkflowsPage() {
       return arazzoDocumentService.getDocumentSummaries(null).get(0).workflows().stream()
-            .map(ArazzoDocumentSummary.Workflow::status).map(status -> status.workflowId() + ": "
+            .map(WorkflowDocumentSummary.Workflow::status).map(status -> status.workflowId() + ": "
                   + (status.runnable() ? "runnable" : "not runnable " + status.reasons()))
             .toList();
    }

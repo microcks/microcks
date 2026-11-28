@@ -15,16 +15,17 @@
  */
 package io.microcks.service.arazzo;
 
-import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.artifact.arazzo.ArazzoStep;
 import io.microcks.artifact.arazzo.ArazzoWorkflow;
 import io.microcks.domain.Operation;
 import io.microcks.domain.Response;
 import io.microcks.domain.Service;
 import io.microcks.domain.workflow.WorkflowInjectedFailure;
+import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.repository.ResponseRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
 import io.microcks.service.arazzo.ArazzoDocumentService.ResolvedSource;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
 import io.microcks.util.IdBuilder;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -65,10 +66,10 @@ public class ArazzoSessionFailures {
     * @param workflow The workflow of the session
     * @param sources  The sources of its document, each with the API it is linked to
     * @return The failures to inject in the session, in the order they were set
-    * @throws ArazzoRunRefusedException if a step is not in the workflow, or if its operation has no such example
+    * @throws WorkflowRunRefusedException if a step is not in the workflow, or if its operation has no such example
     */
    List<WorkflowInjectedFailure> resolve(Map<String, String> failures, ArazzoWorkflow workflow,
-         Map<String, ResolvedSource> sources) throws ArazzoRunRefusedException {
+         Map<String, ResolvedSource> sources) throws WorkflowRunRefusedException {
       List<WorkflowInjectedFailure> injected = new ArrayList<>();
       for (Map.Entry<String, String> failure : failures.entrySet()) {
          String stepId = failure.getKey();
@@ -129,7 +130,7 @@ public class ArazzoSessionFailures {
                   .findFirst());
    }
 
-   private static ArazzoRunRefusedException refused(String stepId, String reason) {
-      return new ArazzoRunRefusedException("Cannot make step `" + stepId + "` fail: " + reason);
+   private static WorkflowRunRefusedException refused(String stepId, String reason) {
+      return new WorkflowRunRefusedException("Cannot make step `" + stepId + "` fail: " + reason);
    }
 }

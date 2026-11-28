@@ -28,6 +28,8 @@ import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowStepResult;
 import io.microcks.domain.workflow.WorkflowStepStatus;
 import io.microcks.repository.workflow.WorkflowResultRepository;
+import io.microcks.service.workflow.WorkflowRunImplementations;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -136,9 +138,9 @@ class ArazzoRunThroughApiTest {
    /** AC-03: an unknown workflow is refused without creating a run. */
    @Test
    void anUnknownWorkflowIsRefusedWithoutCreatingARun() {
-      ArazzoRunRefusedException refused = assertThrows(ArazzoRunRefusedException.class,
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
             () -> arazzoRunService.launchRun(PASTRY_SCENARIOS, "deleteAll", Map.of(), null,
-                  new ArazzoRunImplementations(Map.of("pastryApi", PASTRY_APP), null), false));
+                  new WorkflowRunImplementations(Map.of("pastryApi", PASTRY_APP), null), false));
 
       assertEquals("Unknown workflow: deleteAll", refused.getMessage());
       assertEquals(0, workflowResultRepository.count());
@@ -167,10 +169,10 @@ class ArazzoRunThroughApiTest {
       assertEquals(found ? 1 : 0, minion.requests().size());
    }
 
-   private WorkflowResult launchReadThenRepriceAgainstPastryApp() throws ArazzoRunRefusedException {
+   private WorkflowResult launchReadThenRepriceAgainstPastryApp() throws WorkflowRunRefusedException {
       return arazzoRunService
             .launchRun(PASTRY_SCENARIOS, "readThenReprice", values("pastry", "Eclair Cafe", "newPrice", 2.6), null,
-                  new ArazzoRunImplementations(Map.of("pastryApi", PASTRY_APP), null), false)
+                  new WorkflowRunImplementations(Map.of("pastryApi", PASTRY_APP), null), false)
             .orElseThrow();
    }
 

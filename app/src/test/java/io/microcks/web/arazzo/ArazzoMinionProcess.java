@@ -32,7 +32,7 @@ import java.util.List;
  * webapp. Package it first with {@code mvn package -DskipTests -pl minions/arazzo -am}.
  * @author SebastienDegodez
  */
-final class ArazzoMinionProcess {
+public final class ArazzoMinionProcess {
 
    private static final Path QUARKUS_RUN = Path.of("..", "minions", "arazzo", "target", "quarkus-app",
          "quarkus-run.jar");
@@ -41,15 +41,15 @@ final class ArazzoMinionProcess {
    private final int port;
    private Process process;
 
-   ArazzoMinionProcess() {
+   public ArazzoMinionProcess() {
       this.port = freePort();
    }
 
-   String url() {
+   public String url() {
       return "http://localhost:" + port;
    }
 
-   boolean isStarted() {
+   public boolean isStarted() {
       return process != null && process.isAlive();
    }
 
@@ -57,7 +57,7 @@ final class ArazzoMinionProcess {
     * Start the minion, reporting runs to and calling the mocks of the Microcks instance at microcksUrl.
     * @param microcksUrl The base URL of the webapp under test
     */
-   void start(String microcksUrl) throws IOException, InterruptedException {
+   public void start(String microcksUrl) throws IOException, InterruptedException {
       if (!Files.exists(QUARKUS_RUN)) {
          throw new IllegalStateException(
                "The Arazzo minion is not packaged: run mvn package -DskipTests -pl minions/arazzo -am first");
@@ -69,7 +69,7 @@ final class ArazzoMinionProcess {
       awaitReadiness();
    }
 
-   void stop() {
+   public void stop() {
       if (process != null) {
          process.destroy();
       }

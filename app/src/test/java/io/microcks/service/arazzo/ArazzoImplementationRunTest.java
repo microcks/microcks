@@ -19,7 +19,6 @@ import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import jakarta.inject.Inject;
 import io.quarkus.test.junit.QuarkusTest;
-import io.microcks.service.arazzo.ArazzoMinionClient;
 import org.junit.jupiter.api.BeforeEach;
 import io.quarkus.test.junit.QuarkusMock;
 import io.microcks.domain.workflow.WorkflowDocument;
@@ -30,6 +29,8 @@ import io.microcks.domain.workflow.WorkflowSourceTarget;
 import io.microcks.repository.SecretRepository;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
+import io.microcks.service.workflow.WorkflowRunImplementations;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -95,7 +96,7 @@ class ArazzoImplementationRunTest {
       WorkflowDocument document = orderFulfilmentIsImportedAndLinked();
 
       WorkflowResult run = launch(document, "placeOrder",
-            new ArazzoRunImplementations(baseUrls("customerApi", CUSTOMERS, "orderApi", ORDERS), null));
+            new WorkflowRunImplementations(baseUrls("customerApi", CUSTOMERS, "orderApi", ORDERS), null));
 
       assertEquals(
             Map.of("customerApi",
@@ -117,7 +118,7 @@ class ArazzoImplementationRunTest {
       Secret secret = secretIsDefined("pastry-staging-token", "s3cr3t-t0k3n", "X-Pastry-Token");
 
       WorkflowResult run = launch(document, "readThenReprice",
-            new ArazzoRunImplementations(Map.of("pastryApi", PASTRY_IMPLEMENTATION), "pastry-staging-token"));
+            new WorkflowRunImplementations(Map.of("pastryApi", PASTRY_IMPLEMENTATION), "pastry-staging-token"));
 
       assertEquals(new ArazzoRunRequest.Secret("pastry-staging-token", null, null, "s3cr3t-t0k3n", "X-Pastry-Token"),
             minion.requests().get(0).secret());
@@ -137,7 +138,7 @@ class ArazzoImplementationRunTest {
       secretRepository.save(secret);
 
       launch(document, "readThenReprice",
-            new ArazzoRunImplementations(Map.of("pastryApi", PASTRY_IMPLEMENTATION), "pastry-staging-basic"));
+            new WorkflowRunImplementations(Map.of("pastryApi", PASTRY_IMPLEMENTATION), "pastry-staging-basic"));
 
       assertEquals(new ArazzoRunRequest.Secret("pastry-staging-basic", "baker", "croissant", null, null),
             minion.requests().get(0).secret());
@@ -148,7 +149,7 @@ class ArazzoImplementationRunTest {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked();
 
       WorkflowResult run = launch(document, "readThenReprice",
-            new ArazzoRunImplementations(Map.of("pastryApi", PASTRY_IMPLEMENTATION), null));
+            new WorkflowRunImplementations(Map.of("pastryApi", PASTRY_IMPLEMENTATION), null));
 
       WorkflowResult opened = arazzoRunService.getRun(run.getId()).orElseThrow();
       String serviceId = serviceRepository.findByNameAndVersion("API Pastry - 2.0", "2.0.0").getId();
@@ -165,7 +166,7 @@ class ArazzoImplementationRunTest {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked();
 
       WorkflowResult run = launch(document, "readThenReprice",
-            new ArazzoRunImplementations(Map.of("pastryApi", " http://localhost:8080/api// "), null));
+            new WorkflowRunImplementations(Map.of("pastryApi", " http://localhost:8080/api// "), null));
 
       assertEquals("http://localhost:8080/api", run.getSources().get(0).baseUrl());
       assertEquals("http://localhost:8080/api", minion.requests().get(0).sources().get("pastryApi").baseUrl());
@@ -189,9 +190,9 @@ class ArazzoImplementationRunTest {
       WorkflowDocument document = orderFulfilmentIsImportedAndLinked();
       Map<String, String> baseUrls = baseUrls(sourceName, baseUrl, "orderApi", ORDERS);
 
-      ArazzoRunRefusedException refused = assertThrows(ArazzoRunRefusedException.class,
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
             () -> arazzoRunService.launchRun(document.getId(), "placeOrder", INPUTS.get("placeOrder"), 10000L,
-                  new ArazzoRunImplementations(baseUrls, secretName)));
+                  new WorkflowRunImplementations(baseUrls, secretName)));
 
       assertEquals(reason, refused.getMessage());
       assertEquals(List.of(), workflowResultRepository.listAll());
@@ -202,8 +203,8 @@ class ArazzoImplementationRunTest {
    void aRunAgainstImplementationsWithoutBaseUrlsIsRefused() throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked();
 
-      ArazzoRunRefusedException refused = assertThrows(ArazzoRunRefusedException.class,
-            () -> launch(document, "readThenReprice", new ArazzoRunImplementations(null, null)));
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
+            () -> launch(document, "readThenReprice", new WorkflowRunImplementations(null, null)));
 
       assertEquals("Workflow readThenReprice cannot run against implementations: no base URL for source pastryApi",
             refused.getMessage());
@@ -219,8 +220,8 @@ class ArazzoImplementationRunTest {
       assertEquals("/rest/API+Pastry+-+2.0/2.0.0", minion.requests().get(0).sources().get("pastryApi").baseUrl());
    }
 
-   private WorkflowResult launch(WorkflowDocument document, String workflowId, ArazzoRunImplementations implementations)
-         throws ArazzoRunRefusedException {
+   private WorkflowResult launch(WorkflowDocument document, String workflowId,
+         WorkflowRunImplementations implementations) throws WorkflowRunRefusedException {
       return arazzoRunService.launchRun(document.getId(), workflowId, INPUTS.get(workflowId), 10000L, implementations)
             .orElseThrow();
    }

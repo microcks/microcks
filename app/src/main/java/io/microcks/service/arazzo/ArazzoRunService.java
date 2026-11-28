@@ -17,9 +17,9 @@ package io.microcks.service.arazzo;
 
 import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.service.arazzo.view.ArazzoExampleLaunch;
+import io.microcks.service.workflow.view.WorkflowExampleLaunch;
 import io.microcks.domain.workflow.WorkflowExample;
-import io.microcks.service.arazzo.view.ArazzoWorkflowStatus;
+import io.microcks.service.workflow.view.WorkflowStatus;
 import io.microcks.domain.Request;
 import io.microcks.domain.Resource;
 import io.microcks.domain.ResourceType;
@@ -44,6 +44,11 @@ import io.microcks.artifact.arazzo.ArazzoWorkflow;
 import io.microcks.artifact.arazzo.ArazzoWorkflowReader;
 
 import io.microcks.util.ObjectMapperFactory;
+import io.microcks.service.workflow.WorkflowRunImplementations;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
+import io.microcks.service.workflow.WorkflowRequestMediaTypes;
+import io.microcks.service.workflow.WorkflowMockCoherenceService;
+import io.microcks.service.workflow.WorkflowExampleJudge;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -85,7 +90,7 @@ public class ArazzoRunService {
    private final ResponseRepository responseRepository;
    private final ArazzoMinionClient arazzoMinionClient;
    private final SecretRepository secretRepository;
-   private final ArazzoMockCoherenceService arazzoMockCoherenceService;
+   private final WorkflowMockCoherenceService workflowMockCoherenceService;
    private final ResourceRepository resourceRepository;
 
    /** The URL the relative references of the stored contracts resolve against, as for OpenAPI contract tests. */
@@ -108,7 +113,7 @@ public class ArazzoRunService {
    public ArazzoRunService(ArazzoDocumentService arazzoDocumentService,
          WorkflowResultRepository workflowResultRepository, RequestRepository requestRepository,
          ResponseRepository responseRepository, ArazzoMinionClient arazzoMinionClient,
-         SecretRepository secretRepository, ArazzoMockCoherenceService arazzoMockCoherence,
+         SecretRepository secretRepository, WorkflowMockCoherenceService arazzoMockCoherence,
          ResourceRepository resourceRepository) {
       this.arazzoDocumentService = arazzoDocumentService;
       this.workflowResultRepository = workflowResultRepository;
@@ -116,7 +121,7 @@ public class ArazzoRunService {
       this.responseRepository = responseRepository;
       this.arazzoMinionClient = arazzoMinionClient;
       this.secretRepository = secretRepository;
-      this.arazzoMockCoherenceService = arazzoMockCoherence;
+      this.workflowMockCoherenceService = arazzoMockCoherence;
       this.resourceRepository = resourceRepository;
    }
 
@@ -127,10 +132,10 @@ public class ArazzoRunService {
     * @param inputs     The inputs of the workflow, by name; null for none
     * @param timeout    How long a step waits for its response, in milliseconds; null for 10 seconds
     * @return The run, in progress; empty if the document does not exist
-    * @throws ArazzoRunRefusedException if the workflow is unknown or cannot run, or if an input it needs is missing
+    * @throws WorkflowRunRefusedException if the workflow is unknown or cannot run, or if an input it needs is missing
     */
    public Optional<WorkflowResult> launchRun(String documentId, String workflowId, Map<String, Object> inputs,
-         Long timeout) throws ArazzoRunRefusedException {
+         Long timeout) throws WorkflowRunRefusedException {
       return launchRun(documentId, workflowId, inputs, timeout, null, false);
    }
 
@@ -144,10 +149,10 @@ public class ArazzoRunService {
     * @param implementations The base URL of each source sent to its implementation, the secret of the calls to the
     *                        implementations, and where each source goes in a mixed run; null for the mocks
     * @return The run, in progress; empty if the document does not exist
-    * @throws ArazzoRunRefusedException if the workflow is unknown or cannot run, or cannot reach the implementations
+    * @throws WorkflowRunRefusedException if the workflow is unknown or cannot run, or cannot reach the implementations
     */
    public Optional<WorkflowResult> launchRun(String documentId, String workflowId, Map<String, Object> inputs,
-         Long timeout, ArazzoRunImplementations implementations) throws ArazzoRunRefusedException {
+         Long timeout, WorkflowRunImplementations implementations) throws WorkflowRunRefusedException {
       return launchRun(documentId, workflowId, inputs, timeout, implementations, false);
    }
 
@@ -159,10 +164,10 @@ public class ArazzoRunService {
     * @param timeout        How long a step waits for its response, in milliseconds; null for 10 seconds
     * @param validateSchema Whether each response is validated against the OpenAPI schema of its operation
     * @return The run, in progress; empty if the document does not exist
-    * @throws ArazzoRunRefusedException if the workflow is unknown or cannot run
+    * @throws WorkflowRunRefusedException if the workflow is unknown or cannot run
     */
    public Optional<WorkflowResult> launchRun(String documentId, String workflowId, Map<String, Object> inputs,
-         Long timeout, boolean validateSchema) throws ArazzoRunRefusedException {
+         Long timeout, boolean validateSchema) throws WorkflowRunRefusedException {
       return launchRun(documentId, workflowId, inputs, timeout, null, validateSchema);
    }
 
@@ -176,12 +181,12 @@ public class ArazzoRunService {
     * @param implementations The base URL of each linked source and the secret of the calls; null for the mocks
     * @param validateSchema  Whether each response is validated against the OpenAPI schema of its operation
     * @return The run, in progress; empty if the document does not exist
-    * @throws ArazzoRunRefusedException if the workflow is unknown or cannot run, if an input it needs is missing, or if
-    *                                   it cannot reach the implementations
+    * @throws WorkflowRunRefusedException if the workflow is unknown or cannot run, if an input it needs is missing, or
+    *                                      if it cannot reach the implementations
     */
    public Optional<WorkflowResult> launchRun(String documentId, String workflowId, Map<String, Object> inputs,
-         Long timeout, ArazzoRunImplementations implementations, boolean validateSchema)
-         throws ArazzoRunRefusedException {
+         Long timeout, WorkflowRunImplementations implementations, boolean validateSchema)
+         throws WorkflowRunRefusedException {
       Optional<WorkflowDocument> found = documentWith(documentId, workflowId);
       if (found.isEmpty()) {
          return Optional.empty();
@@ -196,10 +201,10 @@ public class ArazzoRunService {
     * @param workflowId The id of the workflow in that document
     * @param inputs     The inputs of the workflow, by name
     * @return The run, in progress; empty if the document does not exist
-    * @throws ArazzoRunRefusedException if the workflow is unknown or cannot run, or if an input it needs is missing
+    * @throws WorkflowRunRefusedException if the workflow is unknown or cannot run, or if an input it needs is missing
     */
    public Optional<WorkflowResult> launchMockUrlRun(String documentId, String workflowId, Map<String, Object> inputs)
-         throws ArazzoRunRefusedException {
+         throws WorkflowRunRefusedException {
       Optional<WorkflowDocument> found = documentWith(documentId, workflowId);
       if (found.isEmpty()) {
          return Optional.empty();
@@ -217,21 +222,21 @@ public class ArazzoRunService {
     * @param implementations The base URL of each linked source and the secret of the calls; null for the mocks
     * @param validateSchema  Whether each response is validated against the OpenAPI schema of its operation
     * @return The run, in progress; empty if the document does not exist
-    * @throws ArazzoRunRefusedException if the workflow is unknown, has no such example, cannot run, if an input it
-    *                                   needs is missing from the example, or if it cannot reach the implementations
+    * @throws WorkflowRunRefusedException if the workflow is unknown, has no such example, cannot run, if an input it
+    *                                     needs is missing from the example, or if it cannot reach the implementations
     */
    public Optional<WorkflowResult> launchExampleRun(String documentId, String workflowId, String exampleName,
-         Long timeout, ArazzoRunImplementations implementations, boolean validateSchema)
-         throws ArazzoRunRefusedException {
+         Long timeout, WorkflowRunImplementations implementations, boolean validateSchema)
+         throws WorkflowRunRefusedException {
       Optional<WorkflowDocument> found = documentWith(documentId, workflowId);
       if (found.isEmpty()) {
          return Optional.empty();
       }
       WorkflowExample example = arazzoDocumentService.getExamples(found.get(), workflowId).stream()
             .filter(candidate -> candidate.getName().equals(exampleName)).findFirst().orElseThrow(
-                  () -> new ArazzoRunRefusedException("Workflow " + workflowId + " has no example " + exampleName));
+                  () -> new WorkflowRunRefusedException("Workflow " + workflowId + " has no example " + exampleName));
       return Optional.of(launch(found.get(), workflowId, example.getInputs(), timeout, implementations, validateSchema,
-            ArazzoExampleJudge.expecting(example)));
+            WorkflowExampleJudge.expecting(example)));
    }
 
    /**
@@ -244,22 +249,22 @@ public class ArazzoRunService {
     * @param validateSchema  Whether each response is validated against the OpenAPI schema of its operation
     * @return How the run of each example was launched, in the order of the examples; empty if the document does not
     *         exist
-    * @throws ArazzoRunRefusedException if the workflow is unknown
+    * @throws WorkflowRunRefusedException if the workflow is unknown
     */
-   public Optional<List<ArazzoExampleLaunch>> launchExampleRuns(String documentId, String workflowId, Long timeout,
-         ArazzoRunImplementations implementations, boolean validateSchema) throws ArazzoRunRefusedException {
+   public Optional<List<WorkflowExampleLaunch>> launchExampleRuns(String documentId, String workflowId, Long timeout,
+         WorkflowRunImplementations implementations, boolean validateSchema) throws WorkflowRunRefusedException {
       Optional<WorkflowDocument> found = documentWith(documentId, workflowId);
       if (found.isEmpty()) {
          return Optional.empty();
       }
-      List<ArazzoExampleLaunch> launches = new ArrayList<>();
+      List<WorkflowExampleLaunch> launches = new ArrayList<>();
       for (WorkflowExample example : arazzoDocumentService.getExamples(found.get(), workflowId)) {
          try {
             WorkflowResult run = launch(found.get(), workflowId, example.getInputs(), timeout, implementations,
-                  validateSchema, ArazzoExampleJudge.expecting(example));
-            launches.add(new ArazzoExampleLaunch(example.getName(), run.getId(), run.getNumber(), null));
-         } catch (ArazzoRunRefusedException arre) {
-            launches.add(new ArazzoExampleLaunch(example.getName(), null, null, arre.getMessage()));
+                  validateSchema, WorkflowExampleJudge.expecting(example));
+            launches.add(new WorkflowExampleLaunch(example.getName(), run.getId(), run.getNumber(), null));
+         } catch (WorkflowRunRefusedException arre) {
+            launches.add(new WorkflowExampleLaunch(example.getName(), null, null, arre.getMessage()));
          }
       }
       return Optional.of(launches);
@@ -267,39 +272,39 @@ public class ArazzoRunService {
 
    /** The Arazzo document, empty if it does not exist; refused when it has no such workflow. */
    private Optional<WorkflowDocument> documentWith(String documentId, String workflowId)
-         throws ArazzoRunRefusedException {
+         throws WorkflowRunRefusedException {
       Optional<WorkflowDocument> found = arazzoDocumentService.getDocument(documentId);
       if (found.isPresent() && !found.get().workflowIds().contains(workflowId)) {
-         throw new ArazzoRunRefusedException("Unknown workflow: " + workflowId);
+         throw new WorkflowRunRefusedException("Unknown workflow: " + workflowId);
       }
       return found;
    }
 
    private WorkflowResult launch(WorkflowDocument document, String workflowId, Map<String, Object> inputs, Long timeout,
-         ArazzoRunImplementations implementations, boolean validateSchema, WorkflowExampleCheck example)
-         throws ArazzoRunRefusedException {
+         WorkflowRunImplementations implementations, boolean validateSchema, WorkflowExampleCheck example)
+         throws WorkflowRunRefusedException {
       return launch(document, workflowId, inputs, timeout, implementations, validateSchema, example, null);
    }
 
    private WorkflowResult launch(WorkflowDocument document, String workflowId, Map<String, Object> inputs, Long timeout,
-         ArazzoRunImplementations implementations, boolean validateSchema, WorkflowExampleCheck example,
-         WorkflowRunOrigin origin) throws ArazzoRunRefusedException {
+         WorkflowRunImplementations implementations, boolean validateSchema, WorkflowExampleCheck example,
+         WorkflowRunOrigin origin) throws WorkflowRunRefusedException {
       List<String> asyncStepIds = workflowOf(document, workflowId).map(ArazzoDocumentService::asyncStepIds)
             .orElse(List.of());
       if (!asyncStepIds.isEmpty()) {
-         throw new ArazzoRunRefusedException(ArazzoDocumentService.asyncStepsReason(asyncStepIds));
+         throw new WorkflowRunRefusedException(ArazzoDocumentService.asyncStepsReason(asyncStepIds));
       }
       Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
-      ArazzoWorkflowStatus status = ArazzoDocumentService.status(workflowId,
+      WorkflowStatus status = ArazzoDocumentService.status(workflowId,
             document.calls(workflowId), sources);
       if (!status.runnable()) {
-         throw new ArazzoRunRefusedException(
+         throw new WorkflowRunRefusedException(
                "Workflow " + workflowId + " cannot run: " + String.join(", ", status.reasons()));
       }
       Map<String, Object> givenInputs = inputs == null ? Map.of() : inputs;
       List<String> missingInputs = missingInputs(document, workflowId, givenInputs);
       if (!missingInputs.isEmpty()) {
-         throw new ArazzoRunRefusedException(
+         throw new WorkflowRunRefusedException(
                (missingInputs.size() == 1 ? "Missing input: " : "Missing inputs: ") + String.join(", ", missingInputs));
       }
       List<ResolvedSource> linked = sources.values().stream().filter(source -> source.api() != null).toList();
@@ -371,7 +376,7 @@ public class ArazzoRunService {
 
    /** Where each linked source is called: its mocks, or the base URL of its implementation. */
    private static Map<String, String> baseUrlsOf(WorkflowDocument document, String workflowId,
-         List<ResolvedSource> linked, ArazzoRunImplementations implementations) throws ArazzoRunRefusedException {
+         List<ResolvedSource> linked, WorkflowRunImplementations implementations) throws WorkflowRunRefusedException {
       if (implementations != null && implementations.mixed()) {
          requireClearTargets(document, workflowId, linked, implementations);
       }
@@ -385,12 +390,12 @@ public class ArazzoRunService {
    }
 
    /** A source goes to its mocks in a run on the mocks, and in a mixed run unless it is sent to its implementation. */
-   private static boolean onMocks(String sourceName, ArazzoRunImplementations implementations) {
+   private static boolean onMocks(String sourceName, WorkflowRunImplementations implementations) {
       if (implementations == null) {
          return true;
       }
-      return implementations.mixed() && !ArazzoRunImplementations.IMPLEMENTATION
-            .equals(implementations.perSource().getOrDefault(sourceName, ArazzoRunImplementations.MOCK));
+      return implementations.mixed() && !WorkflowRunImplementations.IMPLEMENTATION
+            .equals(implementations.perSource().getOrDefault(sourceName, WorkflowRunImplementations.MOCK));
    }
 
    /**
@@ -398,31 +403,31 @@ public class ArazzoRunService {
     * {@code implementation}, and no base URL for a source sent to its mocks.
     */
    private static void requireClearTargets(WorkflowDocument document, String workflowId, List<ResolvedSource> linked,
-         ArazzoRunImplementations implementations) throws ArazzoRunRefusedException {
+         WorkflowRunImplementations implementations) throws WorkflowRunRefusedException {
       String refusal = "Workflow " + workflowId + " cannot run: ";
       List<String> linkedNames = linked.stream().map(source -> source.link().sourceName()).toList();
       // The names first, those of perSource then those given a base URL, so that the refusal does not depend on order.
       for (String sourceName : concat(implementations.perSource().keySet(), implementations.baseUrls().keySet())) {
          if (!linkedNames.contains(sourceName)) {
-            throw new ArazzoRunRefusedException(refusal + sourceName + " is not a linked source of "
+            throw new WorkflowRunRefusedException(refusal + sourceName + " is not a linked source of "
                   + document.getTitle() + " " + document.getVersion());
          }
       }
       for (Map.Entry<String, String> target : implementations.perSource().entrySet()) {
          if (target.getValue() == null) {
-            throw new ArazzoRunRefusedException(refusal + "source " + target.getKey() + " is sent nowhere, say "
-                  + ArazzoRunImplementations.MOCK + " or " + ArazzoRunImplementations.IMPLEMENTATION);
+            throw new WorkflowRunRefusedException(refusal + "source " + target.getKey() + " is sent nowhere, say "
+                  + WorkflowRunImplementations.MOCK + " or " + WorkflowRunImplementations.IMPLEMENTATION);
          }
-         if (!ArazzoRunImplementations.MOCK.equals(target.getValue())
-               && !ArazzoRunImplementations.IMPLEMENTATION.equals(target.getValue())) {
-            throw new ArazzoRunRefusedException(refusal + "source " + target.getKey() + " is sent to "
-                  + target.getValue() + ", not to " + ArazzoRunImplementations.MOCK + " or "
-                  + ArazzoRunImplementations.IMPLEMENTATION);
+         if (!WorkflowRunImplementations.MOCK.equals(target.getValue())
+               && !WorkflowRunImplementations.IMPLEMENTATION.equals(target.getValue())) {
+            throw new WorkflowRunRefusedException(refusal + "source " + target.getKey() + " is sent to "
+                  + target.getValue() + ", not to " + WorkflowRunImplementations.MOCK + " or "
+                  + WorkflowRunImplementations.IMPLEMENTATION);
          }
       }
       for (String sourceName : linkedNames) {
          if (onMocks(sourceName, implementations) && implementations.baseUrls().containsKey(sourceName)) {
-            throw new ArazzoRunRefusedException(refusal + "source " + sourceName
+            throw new WorkflowRunRefusedException(refusal + "source " + sourceName
                   + " is sent to its mocks and given the base URL of an implementation");
          }
       }
@@ -436,7 +441,7 @@ public class ArazzoRunService {
    }
 
    /** How the steps of a run reach their APIs. */
-   private static WorkflowRunTarget targetOf(ArazzoRunImplementations implementations) {
+   private static WorkflowRunTarget targetOf(WorkflowRunImplementations implementations) {
       if (implementations == null) {
          return WorkflowRunTarget.MOCKS;
       }
@@ -445,28 +450,28 @@ public class ArazzoRunService {
 
    /** The base URL set for the implementation of a source, without its trailing slashes. */
    private static String implementationOf(String workflowId, String sourceName, String baseUrl)
-         throws ArazzoRunRefusedException {
+         throws WorkflowRunRefusedException {
       String refusal = "Workflow " + workflowId + " cannot run against implementations: ";
       if (baseUrl == null || baseUrl.isBlank()) {
-         throw new ArazzoRunRefusedException(refusal + "no base URL for source " + sourceName);
+         throw new WorkflowRunRefusedException(refusal + "no base URL for source " + sourceName);
       }
       String implementation = baseUrl.strip().replaceAll("/+$", "");
       if (!ABSOLUTE_HTTP_URL.matcher(implementation).matches()) {
-         throw new ArazzoRunRefusedException(refusal + "the base URL of source " + sourceName
+         throw new WorkflowRunRefusedException(refusal + "the base URL of source " + sourceName
                + " is not an absolute http or https URL: " + implementation);
       }
       return implementation;
    }
 
    /** The secret chosen for the calls of a run, looked up by its name as contract tests do; null for none. */
-   private Secret secretOf(ArazzoRunImplementations implementations) throws ArazzoRunRefusedException {
+   private Secret secretOf(WorkflowRunImplementations implementations) throws WorkflowRunRefusedException {
       if (implementations == null || implementations.secretName() == null) {
          return null;
       }
       String secretName = implementations.secretName();
       List<Secret> secrets = secretRepository.findByName(secretName);
       if (secrets.isEmpty()) {
-         throw new ArazzoRunRefusedException(String.format(
+         throw new WorkflowRunRefusedException(String.format(
                "Secret '%s' not found. Please ensure the secret exists before running the workflow.", secretName));
       }
       return secrets.get(0);
@@ -488,7 +493,7 @@ public class ArazzoRunService {
          Map<String, ArazzoRunRequest.Operation> operations = new LinkedHashMap<>();
          for (WorkflowStepOperation operation : source.operations().values()) {
             operations.put(operation.operationId(), new ArazzoRunRequest.Operation(operation.method(),
-                  operation.path(), ArazzoRequestMediaTypes.of(parsed, operation.method(), operation.path())));
+                  operation.path(), WorkflowRequestMediaTypes.of(parsed, operation.method(), operation.path())));
          }
          // The contract is sent only when the minion validates the responses against it, with the URL its relative
          // references resolve against.
@@ -549,7 +554,7 @@ public class ArazzoRunService {
                step.requestUrl(), step.parameters(), step.outputOrigins()));
          steps.sort(Comparator.comparingInt(WorkflowStepResult::index));
          run.setSteps(steps);
-         arazzoMockCoherenceService.missingExample(run, step).ifPresent(run::setMissingExample);
+         workflowMockCoherenceService.missingExample(run, step).ifPresent(run::setMissingExample);
          return workflowResultRepository.save(run);
       });
    }
@@ -591,7 +596,7 @@ public class ArazzoRunService {
    /** Once a run ended, the example it plays is judged on it; the run keeps its own result. */
    private static void judgeExample(WorkflowResult run) {
       if (run.getExample() != null) {
-         run.setExample(ArazzoExampleJudge.judge(run.getExample(), run));
+         run.setExample(WorkflowExampleJudge.judge(run.getExample(), run));
       }
    }
 }

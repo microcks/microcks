@@ -1426,7 +1426,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ArazzoSession'
+                  $ref: '#/components/schemas/WorkflowSession'
           description: The sessions opened on the workflow that are still kept,
             the latest opened first. Empty when the document does not exist
         "400":
@@ -1438,7 +1438,7 @@ paths:
       security:
       - jwt-bearer:
         - user
-      operationId: ListArazzoSessions
+      operationId: ListWorkflowSessions
       summary: List the verification sessions of a workflow
       description: "List the sessions opened on a workflow: the open ones, and the\
         \ closed ones that are still kept for their retention delay. Each tells\
@@ -1448,7 +1448,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ArazzoSessionRequest'
+              $ref: '#/components/schemas/WorkflowSessionRequest'
         required: true
       tags:
       - workflow
@@ -1456,14 +1456,14 @@ paths:
         "201":
           headers:
             Location:
-              description: URL of the created ArazzoSession
+              description: URL of the created WorkflowSession
               schema:
                 type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArazzoSession'
-          description: Created ArazzoSession, open. The mocks record the calls
+                $ref: '#/components/schemas/WorkflowSession'
+          description: Created WorkflowSession, open. The mocks record the calls
             naming its identifier
         "400":
           content:
@@ -1483,7 +1483,7 @@ paths:
       security:
       - jwt-bearer:
         - user
-      operationId: OpenArazzoSession
+      operationId: OpenWorkflowSession
       summary: Open a verification session on a workflow
       description: "Open a session to verify that an application follows a workflow\
         \ of an Arazzo document against the Microcks mocks. The application names\
@@ -1504,15 +1504,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArazzoSession'
-          description: The ArazzoSession, with the number of calls it recorded
+                $ref: '#/components/schemas/WorkflowSession'
+          description: The WorkflowSession, with the number of calls it recorded
             so far
         "404":
-          description: No ArazzoSession has this identifier, or it expired
+          description: No WorkflowSession has this identifier, or it expired
       security:
       - jwt-bearer:
         - user
-      operationId: GetArazzoSession
+      operationId: GetWorkflowSession
       summary: Read a verification session
       description: Read a verification session, open or closed, without verifying
         it. Its callCount is up to date with the calls the mocks recorded.
@@ -1521,20 +1521,20 @@ paths:
       - workflow
       responses:
         "204":
-          description: The ArazzoSession is closed. It records no more calls, and
+          description: The WorkflowSession is closed. It records no more calls, and
             it is kept with its calls, to be verified, for a retention delay
         "404":
-          description: No ArazzoSession has this identifier
+          description: No WorkflowSession has this identifier
       security:
       - jwt-bearer:
         - user
-      operationId: CloseArazzoSession
+      operationId: CloseWorkflowSession
       summary: Close a verification session
       description: Close a verification session, so that the mocks record no more
         calls in it.
     parameters:
     - name: sessionId
-      description: Unique identifier of the ArazzoSession
+      description: Unique identifier of the WorkflowSession
       schema:
         type: string
       in: path
@@ -1555,17 +1555,17 @@ paths:
             \ A session that reached its maximum of calls fails, its message telling\
             \ how many calls it did not record."
         "404":
-          description: No ArazzoSession has this identifier
+          description: No WorkflowSession has this identifier
       security:
       - jwt-bearer:
         - user
-      operationId: VerifyArazzoSession
+      operationId: VerifyWorkflowSession
       summary: Verify that the calls of a session follow its workflow
       description: Verify that the calls the mocks recorded in a session follow
         the steps of its workflow.
     parameters:
     - name: sessionId
-      description: Unique identifier of the ArazzoSession
+      description: Unique identifier of the WorkflowSession
       schema:
         type: string
       in: path
@@ -2711,20 +2711,20 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ArazzoDocumentSummary'
+                  $ref: '#/components/schemas/WorkflowDocumentSummary'
           description: Imported Arazzo documents, with their linked APIs and the
             status of their workflows
       security:
       - jwt-bearer:
         - user
-      operationId: ListArazzoDocuments
+      operationId: ListWorkflowDocuments
       summary: List Arazzo documents
     post:
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ArazzoImportRequest'
+              $ref: '#/components/schemas/WorkflowImportRequest'
         required: true
       tags:
       - workflow
@@ -2733,7 +2733,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArazzoDocumentSummary'
+                $ref: '#/components/schemas/WorkflowDocumentSummary'
           description: Imported Arazzo document
         "400":
           content:
@@ -2745,7 +2745,7 @@ paths:
       - jwt-bearer:
         - manager
         - admin
-      operationId: ImportArazzoDocument
+      operationId: ImportWorkflowDocument
       summary: Import an Arazzo document
       description: Import an Arazzo document and link each of its source descriptions
         to an API of Microcks
@@ -2755,7 +2755,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ArazzoImportRequest'
+              $ref: '#/components/schemas/WorkflowImportRequest'
         required: true
       tags:
       - workflow
@@ -2764,14 +2764,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArazzoImportAnalysis'
+                $ref: '#/components/schemas/WorkflowImportAnalysis'
           description: What importing this document would give. A refused document
             is described by the refusal of the analysis
       security:
       - jwt-bearer:
         - manager
         - admin
-      operationId: AnalyseArazzoDocument
+      operationId: AnalyseWorkflowDocument
       summary: Analyse an Arazzo document before importing it
       description: Nothing is imported. The analysis tells which APIs match the
         source descriptions and which workflows could run.
@@ -2781,7 +2781,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ArazzoLinksRequest'
+              $ref: '#/components/schemas/WorkflowLinksRequest'
         required: true
       tags:
       - workflow
@@ -2790,7 +2790,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArazzoImportAnalysis'
+                $ref: '#/components/schemas/WorkflowImportAnalysis'
           description: What linking the source descriptions this way would give
         "404":
           description: No Arazzo document has this identifier
@@ -2798,7 +2798,7 @@ paths:
       - jwt-bearer:
         - manager
         - admin
-      operationId: AnalyseArazzoDocumentLinks
+      operationId: AnalyseWorkflowDocumentLinks
       summary: Analyse the links of an imported Arazzo document
     parameters:
     - name: documentId
@@ -2813,7 +2813,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ArazzoLinksRequest'
+              $ref: '#/components/schemas/WorkflowLinksRequest'
         required: true
       tags:
       - workflow
@@ -2822,7 +2822,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArazzoDocumentSummary'
+                $ref: '#/components/schemas/WorkflowDocumentSummary'
           description: The Arazzo document, with its source descriptions linked
             as requested
         "400":
@@ -2837,7 +2837,7 @@ paths:
       - jwt-bearer:
         - manager
         - admin
-      operationId: RelinkArazzoSources
+      operationId: RelinkWorkflowSources
       summary: Link the source descriptions of an Arazzo document to APIs
     parameters:
     - name: documentId
@@ -2860,7 +2860,7 @@ paths:
       - jwt-bearer:
         - manager
         - admin
-      operationId: DeleteArazzoDocument
+      operationId: DeleteWorkflowDocument
       summary: Delete an Arazzo document and everything kept for it
     parameters:
     - name: documentId
@@ -2888,7 +2888,7 @@ paths:
       security:
       - jwt-bearer:
         - user
-      operationId: GetArazzoDocumentSource
+      operationId: GetWorkflowDocumentSource
       summary: Get the source of an Arazzo document
     parameters:
     - name: documentId
@@ -2906,7 +2906,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArazzoWorkflowDetail'
+                $ref: '#/components/schemas/WorkflowDetail'
           description: The workflow, with its inputs, steps, outputs and recorded
             examples
         "404":
@@ -2914,7 +2914,7 @@ paths:
       security:
       - jwt-bearer:
         - user
-      operationId: GetArazzoWorkflow
+      operationId: GetWorkflow
       summary: Get the detail of a workflow of an Arazzo document
     parameters:
     - name: documentId
@@ -3040,12 +3040,12 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArazzoApiUsage'
+                $ref: '#/components/schemas/WorkflowApiUsage'
           description: The Arazzo documents and workflows that use the API
       security:
       - jwt-bearer:
         - user
-      operationId: GetArazzoApiUsage
+      operationId: GetWorkflowApiUsage
       summary: Get the workflows using an API
     parameters:
     - name: serviceId
@@ -4403,7 +4403,7 @@ components:
       - IMPLEMENTATIONS
       - MIXED
       type: string
-    ArazzoSessionRequest:
+    WorkflowSessionRequest:
       description: The workflow a verification session is opened on
       required:
       - documentId
@@ -4432,7 +4432,7 @@ components:
           type: object
           additionalProperties:
             type: string
-    ArazzoSession:
+    WorkflowSession:
       description: A verification session on a workflow of an Arazzo document. The
         mocks record the calls naming it, in their order of receipt.
       required:
@@ -4443,7 +4443,7 @@ components:
       - state
       properties:
         id:
-          description: Unique identifier of the ArazzoSession, which the calls to
+          description: Unique identifier of the WorkflowSession, which the calls to
             the mocks name
           type: string
         state:
@@ -4544,7 +4544,7 @@ components:
       - calls
       properties:
         sessionId:
-          description: Unique identifier of the ArazzoSession
+          description: Unique identifier of the WorkflowSession
           type: string
         calls:
           description: The calls the session recorded, in their order of receipt
@@ -5257,7 +5257,7 @@ components:
           items:
             type: object
             additionalProperties: {}
-    ArazzoImportRequest:
+    WorkflowImportRequest:
       description: Arazzo document to analyse or import
       required:
       - content
@@ -5275,7 +5275,7 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/ServiceRef'
-    ArazzoLinksRequest:
+    WorkflowLinksRequest:
       description: APIs the source descriptions of an Arazzo document are linked to
       type: object
       properties:
@@ -5284,7 +5284,7 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/ServiceRef'
-    ArazzoSourceLink:
+    WorkflowSourceLink:
       description: The API a source description of an Arazzo document is linked to
       type: object
       properties:
@@ -5297,12 +5297,12 @@ components:
         linked:
           description: Whether the source description is linked to an API
           type: boolean
-    ArazzoSourceInfo:
+    WorkflowSourceInfo:
       description: A source description of an imported Arazzo document
       type: object
       properties:
         link:
-          $ref: '#/components/schemas/ArazzoSourceLink'
+          $ref: '#/components/schemas/WorkflowSourceLink'
         apiId:
           description: Unique identifier of the linked Service or API
           type: string
@@ -5316,7 +5316,7 @@ components:
           - GRPC
           - GRAPHQL
           type: string
-    ArazzoLastResult:
+    WorkflowLastResult:
       description: Outcome of the last run of a workflow
       enum:
       - NEVER_RUN
@@ -5324,21 +5324,21 @@ components:
       - PASSED
       - FAILED
       type: string
-    ArazzoWorkflowSummary:
+    WorkflowSummary:
       description: A workflow of an imported Arazzo document, in a list
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/ArazzoWorkflowStatus'
+          $ref: '#/components/schemas/WorkflowStatus'
         description:
           type: string
         stepCount:
           type: integer
         lastResult:
-          $ref: '#/components/schemas/ArazzoLastResult'
+          $ref: '#/components/schemas/WorkflowLastResult'
         lastRun:
           $ref: '#/components/schemas/WorkflowRunSummary'
-    ArazzoWorkflowStatus:
+    WorkflowStatus:
       description: Whether a workflow can run, and why not
       type: object
       properties:
@@ -5351,7 +5351,7 @@ components:
           type: array
           items:
             type: string
-    ArazzoDocumentSummary:
+    WorkflowDocumentSummary:
       description: An imported Arazzo document
       type: object
       properties:
@@ -5378,12 +5378,12 @@ components:
         sources:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoSourceInfo'
+            $ref: '#/components/schemas/WorkflowSourceInfo'
         workflows:
           description: Summary of each workflow of the document
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoWorkflowSummary'
+            $ref: '#/components/schemas/WorkflowSummary'
     WorkflowRunSummary:
       description: A workflow run, in a list
       type: object
@@ -5431,7 +5431,7 @@ components:
         failed:
           format: int64
           type: integer
-    ArazzoSourceMatch:
+    WorkflowSourceMatch:
       description: How a source description matches an API of Microcks
       type: object
       properties:
@@ -5445,7 +5445,7 @@ components:
           type: string
         contractVersion:
           type: string
-    ArazzoSourceAnalysis:
+    WorkflowSourceAnalysis:
       description: Analysis of a source description of an Arazzo document
       type: object
       properties:
@@ -5455,9 +5455,9 @@ components:
           description: URL of the contract, as the document declares it
           type: string
         match:
-          $ref: '#/components/schemas/ArazzoSourceMatch'
+          $ref: '#/components/schemas/WorkflowSourceMatch'
         link:
-          $ref: '#/components/schemas/ArazzoSourceLink'
+          $ref: '#/components/schemas/WorkflowSourceLink'
         operationCount:
           description: Number of operations of the contract
           type: integer
@@ -5467,7 +5467,7 @@ components:
         unresolvedStepCount:
           description: Number of steps whose operation cannot be found
           type: integer
-    ArazzoWorkflowCheck:
+    WorkflowCheck:
       description: Whether a workflow of an Arazzo document could run
       type: object
       properties:
@@ -5487,7 +5487,7 @@ components:
           type: array
           items:
             type: string
-    ArazzoImportAnalysis:
+    WorkflowImportAnalysis:
       description: What importing an Arazzo document would give
       type: object
       properties:
@@ -5513,11 +5513,11 @@ components:
         sources:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoSourceAnalysis'
+            $ref: '#/components/schemas/WorkflowSourceAnalysis'
         checks:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoWorkflowCheck'
+            $ref: '#/components/schemas/WorkflowCheck'
         apis:
           description: APIs of Microcks a source description can be linked to
           type: array
@@ -5527,12 +5527,12 @@ components:
           type: array
           items:
             type: string
-    ArazzoSourceDescription:
+    WorkflowSourceDescription:
       description: A source description of an Arazzo document, with its API
       type: object
       properties:
         link:
-          $ref: '#/components/schemas/ArazzoSourceLink'
+          $ref: '#/components/schemas/WorkflowSourceLink'
         serviceId:
           type: string
         reason:
@@ -5544,7 +5544,7 @@ components:
         usedOperations:
           description: Number of operations the workflow uses
           type: integer
-    ArazzoExpressionUse:
+    WorkflowExpressionUse:
       description: Where an expression is used in a workflow
       type: object
       properties:
@@ -5555,7 +5555,7 @@ components:
           type: string
         target:
           type: string
-    ArazzoWorkflowInput:
+    WorkflowInput:
       description: An input of a workflow
       type: object
       properties:
@@ -5564,12 +5564,12 @@ components:
         usedBy:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoExpressionUse'
+            $ref: '#/components/schemas/WorkflowExpressionUse'
         type:
           type: string
         required:
           type: boolean
-    ArazzoStepOperation:
+    WorkflowStepDetailOperation:
       description: The operation a step calls
       type: object
       properties:
@@ -5587,7 +5587,7 @@ components:
         channel:
           description: Channel of an event step
           type: string
-    ArazzoStepParameter:
+    WorkflowStepParameter:
       description: A parameter a step sends
       type: object
       properties:
@@ -5597,7 +5597,7 @@ components:
           type: string
         value:
           type: string
-    ArazzoStepRequestBody:
+    WorkflowStepRequestBody:
       description: The request body of a step
       type: object
       properties:
@@ -5609,7 +5609,7 @@ components:
           type: object
           additionalProperties:
             type: string
-    ArazzoStepCriterion:
+    WorkflowStepCriterion:
       description: A criterion of a step
       type: object
       properties:
@@ -5619,7 +5619,7 @@ components:
           type: string
         type:
           type: string
-    ArazzoStepAction:
+    WorkflowStepAction:
       description: What a step does on success or failure
       type: object
       properties:
@@ -5635,8 +5635,8 @@ components:
         criteria:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoStepCriterion'
-    ArazzoStepMessaging:
+            $ref: '#/components/schemas/WorkflowStepCriterion'
+    WorkflowStepMessaging:
       description: Messaging settings of an event step
       type: object
       properties:
@@ -5647,7 +5647,7 @@ components:
         timeout:
           format: int64
           type: integer
-    ArazzoStepDetail:
+    WorkflowStepDetail:
       description: A step of a workflow
       type: object
       properties:
@@ -5656,17 +5656,17 @@ components:
         description:
           type: string
         operation:
-          $ref: '#/components/schemas/ArazzoStepOperation'
+          $ref: '#/components/schemas/WorkflowStepDetailOperation'
         parameters:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoStepParameter'
+            $ref: '#/components/schemas/WorkflowStepParameter'
         requestBody:
-          $ref: '#/components/schemas/ArazzoStepRequestBody'
+          $ref: '#/components/schemas/WorkflowStepRequestBody'
         successCriteria:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoStepCriterion'
+            $ref: '#/components/schemas/WorkflowStepCriterion'
         outputs:
           type: object
           additionalProperties:
@@ -5674,13 +5674,13 @@ components:
         onSuccess:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoStepAction'
+            $ref: '#/components/schemas/WorkflowStepAction'
         onFailure:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoStepAction'
+            $ref: '#/components/schemas/WorkflowStepAction'
         messaging:
-          $ref: '#/components/schemas/ArazzoStepMessaging'
+          $ref: '#/components/schemas/WorkflowStepMessaging'
         dependsOn:
           type: array
           items:
@@ -5689,7 +5689,7 @@ components:
           type: array
           items:
             type: string
-    ArazzoDataPassing:
+    WorkflowDataPassing:
       description: An output of a step that another step uses
       type: object
       properties:
@@ -5698,8 +5698,8 @@ components:
         outputName:
           type: string
         to:
-          $ref: '#/components/schemas/ArazzoExpressionUse'
-    ArazzoWorkflowExample:
+          $ref: '#/components/schemas/WorkflowExpressionUse'
+    WorkflowExample:
       description: A recorded example of a workflow
       type: object
       properties:
@@ -5720,7 +5720,7 @@ components:
         stopsAt:
           description: Identifier of the step the workflow is expected to stop at
           type: string
-    ArazzoWorkflowDetail:
+    WorkflowDetail:
       description: A workflow of an imported Arazzo document, with its document
       type: object
       properties:
@@ -5751,7 +5751,7 @@ components:
         sources:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoSourceDescription'
+            $ref: '#/components/schemas/WorkflowSourceDescription'
         workflowId:
           type: string
         summary:
@@ -5761,11 +5761,11 @@ components:
         inputs:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoWorkflowInput'
+            $ref: '#/components/schemas/WorkflowInput'
         steps:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoStepDetail'
+            $ref: '#/components/schemas/WorkflowStepDetail'
         outputs:
           type: object
           additionalProperties:
@@ -5773,14 +5773,14 @@ components:
         dataPassings:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoDataPassing'
+            $ref: '#/components/schemas/WorkflowDataPassing'
         status:
-          $ref: '#/components/schemas/ArazzoWorkflowStatus'
+          $ref: '#/components/schemas/WorkflowStatus'
         examples:
           type: array
           items:
-            $ref: '#/components/schemas/ArazzoWorkflowExample'
-    ArazzoApiUsage:
+            $ref: '#/components/schemas/WorkflowExample'
+    WorkflowApiUsage:
       description: The Arazzo workflows that use an API
       type: object
       properties:
@@ -5803,7 +5803,7 @@ components:
                     workflowId:
                       type: string
                     lastResult:
-                      $ref: '#/components/schemas/ArazzoLastResult'
+                      $ref: '#/components/schemas/WorkflowLastResult'
         operationWorkflowCounts:
           description: Number of workflows that use each operation of the API
           type: object

@@ -20,7 +20,6 @@ import io.microcks.service.MessageService;
 import io.microcks.service.ServiceService;
 import jakarta.inject.Inject;
 import io.quarkus.test.junit.QuarkusTest;
-import io.microcks.service.arazzo.ArazzoMinionClient;
 import org.junit.jupiter.api.BeforeEach;
 import io.quarkus.test.junit.QuarkusMock;
 import io.microcks.domain.workflow.WorkflowDocument;
@@ -40,6 +39,7 @@ import io.microcks.domain.workflow.WorkflowStepResult;
 import io.microcks.domain.workflow.WorkflowStepStatus;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -322,7 +322,7 @@ class ArazzoRunTest {
    void aWorkflowThatCannotRunIsRefusedWithItsReasonAndNotHandedToTheMinion() throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-delete.arazzo.yaml");
 
-      ArazzoRunRefusedException refused = assertThrows(ArazzoRunRefusedException.class,
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
             () -> arazzoRunService.launchRun(document.getId(), "readThenReprice", Map.of(), 10000L));
 
       assertEquals("Workflow readThenReprice cannot run: Operation DeletePastry not found in API Pastry - 2.0 2.0.0",
@@ -336,7 +336,7 @@ class ArazzoRunTest {
    void aRunMissingAnInputIsRefusedNamingItAndNoCallIsMadeToTheMocks() throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
 
-      ArazzoRunRefusedException refused = assertThrows(ArazzoRunRefusedException.class, () -> arazzoRunService
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class, () -> arazzoRunService
             .launchRun(document.getId(), "readThenReprice", Map.of("pastry", "Eclair Cafe"), 10000L));
 
       assertEquals("Missing input: newPrice", refused.getMessage());
@@ -359,7 +359,7 @@ class ArazzoRunTest {
          throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked(fixture);
 
-      ArazzoRunRefusedException refused = assertThrows(ArazzoRunRefusedException.class,
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
             () -> arazzoRunService.launchRun(document.getId(), workflowId, inputs(given), 10000L));
 
       assertEquals(reason, refused.getMessage());
@@ -392,7 +392,7 @@ class ArazzoRunTest {
    void anUnknownWorkflowIsRefusedNamingIt() throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
 
-      ArazzoRunRefusedException refused = assertThrows(ArazzoRunRefusedException.class,
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
             () -> arazzoRunService.launchRun(document.getId(), "unknown", Map.of(), 10000L));
 
       assertEquals("Unknown workflow: unknown", refused.getMessage());
@@ -447,7 +447,7 @@ class ArazzoRunTest {
    }
 
    private WorkflowResult launch(WorkflowDocument document, String workflowId, Map<String, Object> inputs, Long timeout)
-         throws ArazzoRunRefusedException {
+         throws WorkflowRunRefusedException {
       return arazzoRunService.launchRun(document.getId(), workflowId, inputs, timeout).orElseThrow();
    }
 

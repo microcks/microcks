@@ -30,8 +30,8 @@ import io.microcks.domain.workflow.WorkflowStepStatus;
 import io.microcks.repository.ResourceRepository;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
-import io.microcks.web.arazzo.ArazzoRunController;
-import io.microcks.web.arazzo.dto.ArazzoRunLaunchDTO;
+import io.microcks.web.workflow.WorkflowRunController;
+import io.microcks.web.workflow.dto.WorkflowRunLaunchDTO;
 
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -147,10 +147,10 @@ class ArazzoRunSchemaValidationTest {
    void theOptionOfTheRunDialogReachesTheMinion() throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked();
 
-      new ArazzoRunController(arazzoRunService).launchRun(document.getId(), "readThenReprice",
-            new ArazzoRunLaunchDTO(INPUTS, 10000L, true));
-      new ArazzoRunController(arazzoRunService).launchRun(document.getId(), "readThenReprice",
-            new ArazzoRunLaunchDTO(INPUTS, 10000L, null));
+      new WorkflowRunController(arazzoRunService).launchRun(document.getId(), "readThenReprice",
+            new WorkflowRunLaunchDTO(INPUTS, 10000L, true));
+      new WorkflowRunController(arazzoRunService).launchRun(document.getId(), "readThenReprice",
+            new WorkflowRunLaunchDTO(INPUTS, 10000L, null));
 
       assertEquals(List.of(true, false), minion.requests().stream().map(ArazzoRunRequest::validateSchema).toList());
    }

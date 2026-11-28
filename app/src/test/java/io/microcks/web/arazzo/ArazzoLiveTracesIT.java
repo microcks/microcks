@@ -98,17 +98,17 @@ class ArazzoLiveTracesIT extends AbstractBaseIT {
       assertEquals("SUCCESS", run.get("status").asText(), run.toPrettyString());
 
       List<String> expected = List.of(
-            "GET arazzo.attempt=1, arazzo.run.id=" + runId
-                  + ", arazzo.step.id=readPastry, arazzo.via=run, arazzo.workflow.id=readThenReprice",
-            "PATCH arazzo.attempt=1, arazzo.run.id=" + runId
-                  + ", arazzo.step.id=reprice, arazzo.via=run, arazzo.workflow.id=readThenReprice");
+            "GET workflow.attempt=1, workflow.id=readThenReprice, workflow.run.id=" + runId
+                  + ", workflow.step.id=readPastry, workflow.via=run",
+            "PATCH workflow.attempt=1, workflow.id=readThenReprice, workflow.run.id=" + runId
+                  + ", workflow.step.id=reprice, workflow.via=run");
       assertEquals(expected, awaitInvocationsOf(API_PASTRY, 2, false));
       assertEquals(expected, awaitInvocationsOf(API_PASTRY, 2, true));
    }
 
    @Test
    void theCallsOfAnyOtherClientAreStoredWithoutArazzoAttributes() {
-      for (String baggage : Arrays.asList(null, "tenant=bakery", "microcks-arazzo-run")) {
+      for (String baggage : Arrays.asList(null, "tenant=bakery", "microcks-workflow-run")) {
          RequestSpecification request = given().urlEncodingEnabled(false);
          if (baggage != null) {
             request.header("baggage", baggage);
@@ -145,7 +145,7 @@ class ArazzoLiveTracesIT extends AbstractBaseIT {
             .orElseThrow().getAttributes();
       Attributes attributes = ofTheEvent ? received : span.getAttributes();
       return received.get(CommonAttributes.HTTP_METHOD) + " "
-            + attributes.asMap().entrySet().stream().filter(entry -> entry.getKey().getKey().startsWith("arazzo."))
+            + attributes.asMap().entrySet().stream().filter(entry -> entry.getKey().getKey().startsWith("workflow."))
                   .map(entry -> entry.getKey().getKey() + "=" + entry.getValue()).sorted()
                   .collect(Collectors.joining(", "));
    }

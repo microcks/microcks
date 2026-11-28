@@ -19,7 +19,6 @@ import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import jakarta.inject.Inject;
 import io.quarkus.test.junit.QuarkusTest;
-import io.microcks.service.arazzo.ArazzoMinionClient;
 import org.junit.jupiter.api.BeforeEach;
 import io.quarkus.test.junit.QuarkusMock;
 import io.microcks.domain.workflow.WorkflowDocument;
@@ -29,6 +28,8 @@ import io.microcks.domain.workflow.WorkflowRunTarget;
 import io.microcks.repository.SecretRepository;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
+import io.microcks.service.workflow.WorkflowRunImplementations;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -121,7 +122,7 @@ class ArazzoMixedRunTest {
       secret.setToken("s3cr3t-t0k3n");
       secretRepository.save(secret);
 
-      launch(document, new ArazzoRunImplementations(Map.of("customerApi", CUSTOMERS), "customers-staging-token",
+      launch(document, new WorkflowRunImplementations(Map.of("customerApi", CUSTOMERS), "customers-staging-token",
             perSource("customerApi", "implementation", "orderApi", "mock")));
 
       assertEquals(new ArazzoRunRequest.Secret("customers-staging-token", null, null, "s3cr3t-t0k3n", null),
@@ -144,7 +145,7 @@ class ArazzoMixedRunTest {
          String reason) throws Exception {
       WorkflowDocument document = orderFulfilmentIsImportedAndLinked();
 
-      ArazzoRunRefusedException refusal = assertThrows(ArazzoRunRefusedException.class,
+      WorkflowRunRefusedException refusal = assertThrows(WorkflowRunRefusedException.class,
             () -> launch(document, pairs(baseUrls), pairs(perSource)));
 
       assertEquals(reason, refusal.getMessage());
@@ -158,7 +159,7 @@ class ArazzoMixedRunTest {
       Map<String, String> perSource = new LinkedHashMap<>();
       perSource.put("customerApi", null);
 
-      ArazzoRunRefusedException refusal = assertThrows(ArazzoRunRefusedException.class,
+      WorkflowRunRefusedException refusal = assertThrows(WorkflowRunRefusedException.class,
             () -> launch(document, Map.of(), perSource));
 
       assertEquals("Workflow placeOrder cannot run: source customerApi is sent nowhere, say mock or implementation",
@@ -181,7 +182,7 @@ class ArazzoMixedRunTest {
       WorkflowDocument document = orderFulfilmentIsImportedAndLinked();
 
       WorkflowResult run = launch(document,
-            new ArazzoRunImplementations(Map.of(), "unknown-secret", perSource("customerApi", "mock")));
+            new WorkflowRunImplementations(Map.of(), "unknown-secret", perSource("customerApi", "mock")));
 
       assertNull(minion.requests().get(0).secret());
       assertNull(workflowResultRepository.findByIdOptional(run.getId()).orElseThrow().getSecretRef());
@@ -191,8 +192,8 @@ class ArazzoMixedRunTest {
    void anUnknownSecretIsRefusedWhenASourceGoesToItsImplementation() throws Exception {
       WorkflowDocument document = orderFulfilmentIsImportedAndLinked();
 
-      ArazzoRunRefusedException refusal = assertThrows(ArazzoRunRefusedException.class,
-            () -> launch(document, new ArazzoRunImplementations(Map.of("customerApi", CUSTOMERS), "unknown-secret",
+      WorkflowRunRefusedException refusal = assertThrows(WorkflowRunRefusedException.class,
+            () -> launch(document, new WorkflowRunImplementations(Map.of("customerApi", CUSTOMERS), "unknown-secret",
                   perSource("customerApi", "implementation"))));
 
       assertEquals("Secret 'unknown-secret' not found. Please ensure the secret exists before running the workflow.",
@@ -203,20 +204,20 @@ class ArazzoMixedRunTest {
    void withoutPerSourceARunOnImplementationsStillNeedsTheBaseUrlOfEverySource() throws Exception {
       WorkflowDocument document = orderFulfilmentIsImportedAndLinked();
 
-      ArazzoRunRefusedException refusal = assertThrows(ArazzoRunRefusedException.class,
-            () -> launch(document, new ArazzoRunImplementations(Map.of("customerApi", CUSTOMERS), null)));
+      WorkflowRunRefusedException refusal = assertThrows(WorkflowRunRefusedException.class,
+            () -> launch(document, new WorkflowRunImplementations(Map.of("customerApi", CUSTOMERS), null)));
 
       assertEquals("Workflow placeOrder cannot run against implementations: no base URL for source orderApi",
             refusal.getMessage());
    }
 
    private WorkflowResult launch(WorkflowDocument document, Map<String, String> baseUrls, Map<String, String> perSource)
-         throws ArazzoRunRefusedException {
-      return launch(document, new ArazzoRunImplementations(baseUrls, null, perSource));
+         throws WorkflowRunRefusedException {
+      return launch(document, new WorkflowRunImplementations(baseUrls, null, perSource));
    }
 
-   private WorkflowResult launch(WorkflowDocument document, ArazzoRunImplementations implementations)
-         throws ArazzoRunRefusedException {
+   private WorkflowResult launch(WorkflowDocument document, WorkflowRunImplementations implementations)
+         throws WorkflowRunRefusedException {
       return arazzoRunService.launchRun(document.getId(), "placeOrder", INPUTS, 10000L, implementations).orElseThrow();
    }
 

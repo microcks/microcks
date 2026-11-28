@@ -36,16 +36,16 @@ import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Acceptance tests of S29 on the side of the mocks: a REST mock invocation whose W3C baggage says it comes from an
- * Arazzo run records which run, workflow, step and attempt on its span and on its invocation_received event, which Live
- * Traces show. Any other baggage, or none, leaves the invocation as it was; a malformed one is ignored.
+ * Acceptance tests of S29 on the side of the mocks: a REST mock invocation whose W3C baggage says it comes from a
+ * workflow run records which run, workflow, step and attempt on its span and on its invocation_received event, which
+ * Live Traces show. Any other baggage, or none, leaves the invocation as it was; a malformed one is ignored.
  * @author SebastienDegodez
  */
 @QuarkusTest
 class RestControllerLiveTracesTest {
 
-   private static final String RUN_OF_READ_PASTRY = "arazzo.attempt=2, arazzo.run.id=6719f0c2a1b2c3d4e5f60718, "
-         + "arazzo.step.id=readPastry, arazzo.via=run, arazzo.workflow.id=readThenReprice";
+   private static final String RUN_OF_READ_PASTRY = "workflow.attempt=2, workflow.id=readThenReprice, "
+         + "workflow.run.id=6719f0c2a1b2c3d4e5f60718, workflow.step.id=readPastry, workflow.via=run";
 
    @Inject
    private SpanStorageService spanStorageService;
@@ -58,28 +58,29 @@ class RestControllerLiveTracesTest {
    @ParameterizedTest
    @CsvSource(delimiter = '|', nullValues = "null", value = {
          // The baggage of a call of the minion.
-         "microcks-arazzo-run=6719f0c2a1b2c3d4e5f60718,microcks-arazzo-workflow=readThenReprice,"
-               + "microcks-arazzo-step=readPastry,microcks-arazzo-attempt=2 | " + RUN_OF_READ_PASTRY,
+         "microcks-workflow-run=6719f0c2a1b2c3d4e5f60718,microcks-workflow-id=readThenReprice,"
+               + "microcks-workflow-step=readPastry,microcks-workflow-attempt=2 | " + RUN_OF_READ_PASTRY,
          // The entries of the run after those of the step itself, with spaces and properties.
-         "tenant=bakery , microcks-arazzo-run = 6719f0c2a1b2c3d4e5f60718;origin=minion, "
-               + "microcks-arazzo-workflow=readThenReprice,microcks-arazzo-step=readPastry,microcks-arazzo-attempt=2 | "
-               + RUN_OF_READ_PASTRY,
+         "tenant=bakery , microcks-workflow-run = 6719f0c2a1b2c3d4e5f60718;origin=minion, "
+               + "microcks-workflow-id=readThenReprice,microcks-workflow-step=readPastry,"
+               + "microcks-workflow-attempt=2 | " + RUN_OF_READ_PASTRY,
          // Percent-encoded values.
-         "microcks-arazzo-run=run%201,microcks-arazzo-workflow=read%20pastry%3Bfast,microcks-arazzo-step=read%2Conce,"
-               + "microcks-arazzo-attempt=1 | arazzo.attempt=1, arazzo.run.id=run 1, arazzo.step.id=read,once, "
-               + "arazzo.via=run, arazzo.workflow.id=read pastry;fast",
+         "microcks-workflow-run=run%201,microcks-workflow-id=read%20pastry%3Bfast,"
+               + "microcks-workflow-step=read%2Conce,microcks-workflow-attempt=1 | workflow.attempt=1, "
+               + "workflow.id=read pastry;fast, workflow.run.id=run 1, workflow.step.id=read,once, "
+               + "workflow.via=run",
          // A run without the other entries is still a run.
-         "microcks-arazzo-run=6719f0c2a1b2c3d4e5f60718 | arazzo.run.id=6719f0c2a1b2c3d4e5f60718, arazzo.via=run",
+         "microcks-workflow-run=6719f0c2a1b2c3d4e5f60718 | workflow.run.id=6719f0c2a1b2c3d4e5f60718, workflow.via=run",
          // An attempt that is not a positive number is left out.
-         "microcks-arazzo-run=r1,microcks-arazzo-attempt=two | arazzo.run.id=r1, arazzo.via=run",
-         "microcks-arazzo-run=r1,microcks-arazzo-attempt=0 | arazzo.run.id=r1, arazzo.via=run",
+         "microcks-workflow-run=r1,microcks-workflow-attempt=two | workflow.run.id=r1, workflow.via=run",
+         "microcks-workflow-run=r1,microcks-workflow-attempt=0 | workflow.run.id=r1, workflow.via=run",
          // An unrelated baggage, or none: nothing.
          "tenant=bakery,userId=alice | ''", "null | ''",
          // Entries of a workflow without a run: nothing.
-         "microcks-arazzo-workflow=readThenReprice,microcks-arazzo-step=readPastry | ''",
+         "microcks-workflow-id=readThenReprice,microcks-workflow-step=readPastry | ''",
          // Malformed baggages are ignored.
-         "microcks-arazzo-run | ''", "'=,;;=' | ''", "microcks-arazzo-run= | ''" })
-   void aMockInvocationTellsLiveTracesTheArazzoRunItsBaggageNames(String baggage, String attributes) {
+         "microcks-workflow-run | ''", "'=,;;=' | ''", "microcks-workflow-run= | ''" })
+   void aMockInvocationTellsLiveTracesTheWorkflowRunItsBaggageNames(String baggage, String attributes) {
       RequestSpecification request = given();
       if (baggage != null) {
          request.header("baggage", baggage);
@@ -88,17 +89,18 @@ class RestControllerLiveTracesTest {
       request.when().get("/rest/API+Pastry+-+2.0/2.0.0/pastry").then().statusCode(404);
 
       SpanData span = awaitTheInvocationSpan();
-      assertEquals(attributes, arazzo(span.getAttributes()));
-      assertEquals(attributes, arazzo(invocationReceived(span).getAttributes()));
+      assertEquals(attributes, workflow(span.getAttributes()));
+      assertEquals(attributes, workflow(invocationReceived(span).getAttributes()));
    }
 
    @Test
    void theRunIsReadAcrossSeveralBaggageHeaders() {
-      given().header("baggage", "tenant=bakery").header("Baggage", "microcks-arazzo-run=r1,microcks-arazzo-workflow=w1")
+      given().header("baggage", "tenant=bakery")
+            .header("Baggage", "microcks-workflow-run=r1,microcks-workflow-id=w1")
             .when().get("/rest/API+Pastry+-+2.0/2.0.0/pastry").then().statusCode(404);
 
-      assertEquals("arazzo.run.id=r1, arazzo.via=run, arazzo.workflow.id=w1",
-            arazzo(awaitTheInvocationSpan().getAttributes()));
+      assertEquals("workflow.id=w1, workflow.run.id=r1, workflow.via=run",
+            workflow(awaitTheInvocationSpan().getAttributes()));
    }
 
    /** The span of the REST invocation Live Traces stored, which spans are exported asynchronously. */
@@ -127,9 +129,9 @@ class RestControllerLiveTracesTest {
             .orElseThrow();
    }
 
-   /** The Arazzo attributes, sorted by key. */
-   private static String arazzo(Attributes attributes) {
-      return attributes.asMap().entrySet().stream().filter(entry -> entry.getKey().getKey().startsWith("arazzo."))
+   /** The workflow attributes, sorted by key. */
+   private static String workflow(Attributes attributes) {
+      return attributes.asMap().entrySet().stream().filter(entry -> entry.getKey().getKey().startsWith("workflow."))
             .map(entry -> entry.getKey().getKey() + "=" + entry.getValue()).sorted().collect(Collectors.joining(", "));
    }
 }

@@ -20,15 +20,16 @@ import io.microcks.domain.Operation;
 import io.microcks.domain.Response;
 import io.microcks.domain.Service;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.domain.workflow.WorkflowSession;
-import io.microcks.domain.workflow.WorkflowSessionRecordedCall;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowSession;
 import io.microcks.domain.workflow.WorkflowSessionCall;
+import io.microcks.domain.workflow.WorkflowSessionRecordedCall;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -213,7 +214,7 @@ class ArazzoSagaCompensationTest {
       WorkflowDocument saga = orderSagaIsImportedAndLinked();
 
       assertEquals(reason,
-            assertThrows(ArazzoRunRefusedException.class,
+            assertThrows(WorkflowRunRefusedException.class,
                   () -> arazzoSessionService.openSession(saga.getId(), COMPENSATION, null, Map.of(stepId, example)))
                         .getMessage());
       assertEquals(0, workflowSessionRepository.count());

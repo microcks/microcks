@@ -22,18 +22,20 @@ import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.service.arazzo.view.ArazzoExampleLaunch;
+import io.microcks.service.workflow.view.WorkflowExampleLaunch;
 import io.microcks.domain.workflow.WorkflowExampleCheck;
 import io.microcks.domain.workflow.WorkflowExampleVerdict;
 import io.microcks.domain.workflow.WorkflowResult;
 
 import io.microcks.domain.workflow.WorkflowRunStatus;
-import io.microcks.service.arazzo.view.WorkflowRunSummary;
+import io.microcks.service.workflow.view.WorkflowRunSummary;
 import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowStepResult;
 import io.microcks.domain.workflow.WorkflowStepStatus;
 import io.microcks.repository.workflow.WorkflowRunFilter;
 import io.microcks.repository.workflow.WorkflowResultRepository;
+import io.microcks.service.workflow.WorkflowRunRefusedException;
+import io.microcks.service.workflow.WorkflowRunHistoryService;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -74,7 +76,7 @@ class ArazzoExampleRunTest {
    private ArazzoRunService arazzoRunService;
 
    @Inject
-   private ArazzoRunHistoryService arazzoRunHistoryService;
+   private WorkflowRunHistoryService workflowRunHistoryService;
 
    @Inject
    private ArazzoDocumentService arazzoDocumentService;
@@ -281,7 +283,7 @@ class ArazzoExampleRunTest {
    void anExampleTheWorkflowDoesNotRecordIsRefused() throws Exception {
       WorkflowDocument document = pastryScenariosWithExamples("recorded");
 
-      ArazzoRunRefusedException refusal = assertThrows(ArazzoRunRefusedException.class, () -> arazzoRunService
+      WorkflowRunRefusedException refusal = assertThrows(WorkflowRunRefusedException.class, () -> arazzoRunService
             .launchExampleRun(document.getId(), "readThenReprice", "eclair-flambe", null, null, false));
 
       assertEquals("Workflow readThenReprice has no example eclair-flambe", refusal.getMessage());
@@ -303,9 +305,9 @@ class ArazzoExampleRunTest {
    void anExampleOfAnUnknownWorkflowIsRefusedNamingIt() throws Exception {
       WorkflowDocument document = pastryScenariosWithExamples("recorded");
 
-      ArazzoRunRefusedException refused = assertThrows(ArazzoRunRefusedException.class, () -> arazzoRunService
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class, () -> arazzoRunService
             .launchExampleRun(document.getId(), "readTwice", "eclair-repriced", null, null, false));
-      ArazzoRunRefusedException refusedAll = assertThrows(ArazzoRunRefusedException.class,
+      WorkflowRunRefusedException refusedAll = assertThrows(WorkflowRunRefusedException.class,
             () -> arazzoRunService.launchExampleRuns(document.getId(), "readTwice", null, null, false));
 
       assertEquals("Unknown workflow: readTwice", refused.getMessage());
@@ -317,7 +319,7 @@ class ArazzoExampleRunTest {
    void runningAllExamplesLaunchesOneRunPerExampleAndRefusesAnExampleMissingAnInput() throws Exception {
       WorkflowDocument document = pastryScenariosWithExamples("missing-input");
 
-      List<ArazzoExampleLaunch> launches = arazzoRunService
+      List<WorkflowExampleLaunch> launches = arazzoRunService
             .launchExampleRuns(document.getId(), "readThenReprice", 5000L, null, false).orElseThrow();
 
       assertEquals(
@@ -354,7 +356,7 @@ class ArazzoExampleRunTest {
       play(document, "readThenReprice", "millefeuille-repriced");
       arazzoRunService.launchRun(document.getId(), "listThenReadFirst", Map.of(), null);
 
-      List<WorkflowRunSummary> runs = arazzoRunHistoryService.getRuns(document.getId(),
+      List<WorkflowRunSummary> runs = workflowRunHistoryService.getRuns(document.getId(),
             new WorkflowRunFilter(null, null, null), 0, 10);
 
       assertEquals(List.of("#4 listThenReadFirst", "#3 readThenReprice millefeuille-repriced null",
@@ -363,7 +365,7 @@ class ArazzoExampleRunTest {
    }
 
    private WorkflowResult play(WorkflowDocument document, String workflowId, String exampleName)
-         throws ArazzoRunRefusedException {
+         throws WorkflowRunRefusedException {
       return arazzoRunService.launchExampleRun(document.getId(), workflowId, exampleName, null, null, false)
             .orElseThrow();
    }
@@ -412,7 +414,7 @@ class ArazzoExampleRunTest {
       return values;
    }
 
-   private static String describe(ArazzoExampleLaunch launch) {
+   private static String describe(WorkflowExampleLaunch launch) {
       return launch.example() + ": "
             + (launch.refusal() == null ? "run " + launch.number() : "refused, " + launch.refusal());
    }

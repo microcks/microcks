@@ -15,30 +15,7 @@
  */
 package io.microcks.service.arazzo;
 
-import io.microcks.domain.workflow.WorkflowFormat;
-import io.microcks.domain.workflow.WorkflowStepOperation;
-import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.service.arazzo.view.ArazzoDocumentSummary;
-import io.microcks.service.arazzo.view.ArazzoSourceLink;
-import io.microcks.domain.workflow.WorkflowDefinition;
-import io.microcks.domain.workflow.WorkflowExample;
-import io.microcks.domain.workflow.WorkflowResource;
-import io.microcks.domain.workflow.WorkflowSource;
-import io.microcks.domain.workflow.WorkflowStep;
-import io.microcks.domain.workflow.WorkflowStepParameter;
-import io.microcks.service.arazzo.view.ArazzoWorkflowStatus;
-import io.microcks.domain.Resource;
-import io.microcks.domain.ResourceType;
-import io.microcks.domain.Service;
-import io.microcks.domain.ServiceRef;
-import io.microcks.service.arazzo.view.WorkflowRunSummary;
-import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowExampleRepository;
-import io.microcks.repository.workflow.WorkflowResourceRepository;
-import io.microcks.repository.ResourceRepository;
-import io.microcks.repository.ServiceRepository;
 import io.microcks.artifact.MockRepositoryImportException;
-import io.microcks.util.ObjectMapperFactory;
 import io.microcks.artifact.arazzo.ArazzoDescription;
 import io.microcks.artifact.arazzo.ArazzoDocumentReader;
 import io.microcks.artifact.arazzo.ArazzoOperationCall;
@@ -46,6 +23,30 @@ import io.microcks.artifact.arazzo.ArazzoStep;
 import io.microcks.artifact.arazzo.ArazzoWorkflow;
 import io.microcks.artifact.arazzo.ArazzoWorkflowReader;
 import io.microcks.artifact.arazzo.UnsupportedArazzoDocumentException;
+import io.microcks.domain.Resource;
+import io.microcks.domain.ResourceType;
+import io.microcks.domain.Service;
+import io.microcks.domain.ServiceRef;
+import io.microcks.domain.workflow.WorkflowDefinition;
+import io.microcks.domain.workflow.WorkflowDocument;
+import io.microcks.domain.workflow.WorkflowExample;
+import io.microcks.domain.workflow.WorkflowFormat;
+import io.microcks.domain.workflow.WorkflowResource;
+import io.microcks.domain.workflow.WorkflowSource;
+import io.microcks.domain.workflow.WorkflowStep;
+import io.microcks.domain.workflow.WorkflowStepOperation;
+import io.microcks.domain.workflow.WorkflowStepParameter;
+import io.microcks.repository.ResourceRepository;
+import io.microcks.repository.ServiceRepository;
+import io.microcks.repository.workflow.WorkflowDocumentRepository;
+import io.microcks.repository.workflow.WorkflowExampleRepository;
+import io.microcks.repository.workflow.WorkflowResourceRepository;
+import io.microcks.service.workflow.WorkflowRunHistoryService;
+import io.microcks.service.workflow.view.WorkflowDocumentSummary;
+import io.microcks.service.workflow.view.WorkflowRunSummary;
+import io.microcks.service.workflow.view.WorkflowSourceLink;
+import io.microcks.service.workflow.view.WorkflowStatus;
+import io.microcks.util.ObjectMapperFactory;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -81,7 +82,7 @@ public class ArazzoDocumentService {
    private final WorkflowExampleRepository workflowExampleRepository;
    private final ServiceRepository serviceRepository;
    private final ResourceRepository resourceRepository;
-   private final ArazzoRunHistoryService arazzoRunHistoryService;
+   private final WorkflowRunHistoryService workflowRunHistoryService;
 
    /**
     * Build a new ArazzoDocumentService with its required dependencies.
@@ -90,19 +91,19 @@ public class ArazzoDocumentService {
     * @param workflowExampleRepository  The repository of the examples of the workflows
     * @param serviceRepository          The repository of the APIs the source descriptions are linked to
     * @param resourceRepository         The repository of the contracts that define the operations of these APIs
-    * @param arazzoRunHistoryService    The service reading the runs history, for the last run of each workflow
+    * @param workflowRunHistoryService    The service reading the runs history, for the last run of each workflow
     */
    @Inject
    public ArazzoDocumentService(WorkflowDocumentRepository workflowDocumentRepository,
          WorkflowResourceRepository workflowResourceRepository, WorkflowExampleRepository workflowExampleRepository,
          ServiceRepository serviceRepository, ResourceRepository resourceRepository,
-         ArazzoRunHistoryService arazzoRunHistoryService) {
+         WorkflowRunHistoryService workflowRunHistoryService) {
       this.workflowDocumentRepository = workflowDocumentRepository;
       this.workflowResourceRepository = workflowResourceRepository;
       this.workflowExampleRepository = workflowExampleRepository;
       this.serviceRepository = serviceRepository;
       this.resourceRepository = resourceRepository;
-      this.arazzoRunHistoryService = arazzoRunHistoryService;
+      this.workflowRunHistoryService = workflowRunHistoryService;
    }
 
    /**
@@ -269,8 +270,8 @@ public class ArazzoDocumentService {
     *                every document
     * @return The summary of each listed document
     */
-   public List<ArazzoDocumentSummary> getDocumentSummaries(String apiName) {
-      List<ArazzoDocumentSummary> summaries = new ArrayList<>();
+   public List<WorkflowDocumentSummary> getDocumentSummaries(String apiName) {
+      List<WorkflowDocumentSummary> summaries = new ArrayList<>();
       for (WorkflowDocument document : workflowDocumentRepository.findAllSorted()) {
          Map<String, ResolvedSource> sources = resolveSources(document);
          if (apiName == null || mapsToApi(sources, apiName)) {
@@ -304,22 +305,23 @@ public class ArazzoDocumentService {
     * @param document An imported Arazzo document
     * @return Its summary, with the APIs its source descriptions are linked to and its workflows
     */
-   ArazzoDocumentSummary summary(WorkflowDocument document) {
+   WorkflowDocumentSummary summary(WorkflowDocument document) {
       return summary(document, resolveSources(document));
    }
 
-   private ArazzoDocumentSummary summary(WorkflowDocument document, Map<String, ResolvedSource> sources) {
-      List<ArazzoDocumentSummary.Source> sourceSummaries = sources.values().stream().map(ResolvedSource::summary)
+   private WorkflowDocumentSummary summary(WorkflowDocument document, Map<String, ResolvedSource> sources) {
+      List<WorkflowDocumentSummary.Source> sourceSummaries = sources.values().stream().map(ResolvedSource::summary)
             .toList();
       JsonNode content = parsedContentOf(document);
       Map<String, String> descriptions = ArazzoDocumentReader.workflowDescriptions(content);
-      List<ArazzoDocumentSummary.Workflow> workflowSummaries = statuses(document, content, sources).stream()
+      List<WorkflowDocumentSummary.Workflow> workflowSummaries = statuses(document, content, sources).stream()
             .map(status -> {
-               WorkflowRunSummary lastRun = arazzoRunHistoryService.getLastRun(document.getId(), status.workflowId());
-               return new ArazzoDocumentSummary.Workflow(status, descriptions.get(status.workflowId()),
-                     document.calls(status.workflowId()).size(), ArazzoRunHistoryService.lastResult(lastRun), lastRun);
+               WorkflowRunSummary lastRun = workflowRunHistoryService.getLastRun(document.getId(), status.workflowId());
+               return new WorkflowDocumentSummary.Workflow(status, descriptions.get(status.workflowId()),
+                     document.calls(status.workflowId()).size(), WorkflowRunHistoryService.lastResult(lastRun),
+                     lastRun);
             }).toList();
-      return new ArazzoDocumentSummary(document.getId(), document.getTitle(), document.getVersion(),
+      return new WorkflowDocumentSummary(document.getId(), document.getTitle(), document.getVersion(),
             document.getFormat(), document.getFormatVersion(), document.getSourceArtifact(), document.getImportDate(),
             sourceSummaries, workflowSummaries);
    }
@@ -428,7 +430,7 @@ public class ArazzoDocumentService {
     * @param version The version of the Arazzo document
     * @return The link of each source description, in the order of the document
     */
-   public List<ArazzoSourceLink> getSourceLinks(String title, String version) {
+   public List<WorkflowSourceLink> getSourceLinks(String title, String version) {
       return resolveSources(workflowDocumentRepository.findByTitleAndVersion(title, version)).values().stream()
             .map(ResolvedSource::link).toList();
    }
@@ -439,12 +441,12 @@ public class ArazzoDocumentService {
     * @param version The version of the Arazzo document
     * @return The status of each workflow, in the order of the document
     */
-   public List<ArazzoWorkflowStatus> getWorkflowStatuses(String title, String version) {
+   public List<WorkflowStatus> getWorkflowStatuses(String title, String version) {
       WorkflowDocument document = workflowDocumentRepository.findByTitleAndVersion(title, version);
       return statuses(document, parsedContentOf(document), resolveSources(document));
    }
 
-   private static List<ArazzoWorkflowStatus> statuses(WorkflowDocument document, JsonNode content,
+   private static List<WorkflowStatus> statuses(WorkflowDocument document, JsonNode content,
          Map<String, ResolvedSource> sources) {
       return document.workflowIds().stream()
             .map(workflowId -> withAsyncSteps(status(workflowId, document.calls(workflowId), sources),
@@ -474,20 +476,20 @@ public class ArazzoDocumentService {
     * @param asyncStepIds The ids of the steps of that workflow that send or receive messages
     * @return The status, not runnable when the workflow has such steps, with that reason last
     */
-   static ArazzoWorkflowStatus withAsyncSteps(ArazzoWorkflowStatus status, List<String> asyncStepIds) {
+   static WorkflowStatus withAsyncSteps(WorkflowStatus status, List<String> asyncStepIds) {
       if (asyncStepIds.isEmpty()) {
          return status;
       }
       List<String> reasons = new ArrayList<>(status.reasons());
       reasons.add(asyncStepsReason(asyncStepIds));
-      return new ArazzoWorkflowStatus(status.workflowId(), false, reasons);
+      return new WorkflowStatus(status.workflowId(), false, reasons);
    }
 
    /**
     * A workflow is runnable when each of its steps calls an operation found in a linked API; else these are the
     * reasons, in the order of the steps, each given once.
     */
-   static ArazzoWorkflowStatus status(String workflowId, List<WorkflowStepOperation> calls,
+   static WorkflowStatus status(String workflowId, List<WorkflowStepOperation> calls,
          Map<String, ResolvedSource> sources) {
       Set<String> reasons = new LinkedHashSet<>();
       for (WorkflowStepOperation call : calls) {
@@ -496,7 +498,7 @@ public class ArazzoDocumentService {
             reasons.add(reason);
          }
       }
-      return new ArazzoWorkflowStatus(workflowId, reasons.isEmpty(), List.copyOf(reasons));
+      return new WorkflowStatus(workflowId, reasons.isEmpty(), List.copyOf(reasons));
    }
 
    /**
@@ -506,7 +508,7 @@ public class ArazzoDocumentService {
     */
    static WorkflowStepOperation operationOf(WorkflowStepOperation call, Map<String, ResolvedSource> sources) {
       ResolvedSource source = sources.get(call.sourceName());
-      ArazzoSourceLink link = source.link();
+      WorkflowSourceLink link = source.link();
       String unlinkedReason = unlinkedReason(link);
       if (unlinkedReason != null) {
          return notFound(call, unlinkedReason);
@@ -536,7 +538,7 @@ public class ArazzoDocumentService {
     * @param link The link of a source description
     * @return Why the source is not linked, null when it is linked
     */
-   static String unlinkedReason(ArazzoSourceLink link) {
+   static String unlinkedReason(WorkflowSourceLink link) {
       if (link.apiName() == null) {
          return NO_API_NAME_AND_VERSION;
       }
@@ -571,11 +573,11 @@ public class ArazzoDocumentService {
 
    private ResolvedSource resolve(String sourceName, ServiceRef api) {
       if (api == null) {
-         return new ResolvedSource(new ArazzoSourceLink(sourceName, null, null, false), null, Map.of(), Map.of());
+         return new ResolvedSource(new WorkflowSourceLink(sourceName, null, null, false), null, Map.of(), Map.of());
       }
       Service service = serviceRepository.findByNameAndVersion(api.getName(), api.getVersion());
       if (service == null) {
-         return new ResolvedSource(new ArazzoSourceLink(sourceName, api.getName(), api.getVersion(), false), null,
+         return new ResolvedSource(new WorkflowSourceLink(sourceName, api.getName(), api.getVersion(), false), null,
                Map.of(), Map.of());
       }
       Map<String, WorkflowStepOperation> operations = new HashMap<>();
@@ -589,7 +591,7 @@ public class ArazzoDocumentService {
             operations.putAll(asyncApiOperations(sourceName, contract, channels));
          }
       }
-      return new ResolvedSource(new ArazzoSourceLink(sourceName, api.getName(), api.getVersion(), true), service,
+      return new ResolvedSource(new WorkflowSourceLink(sourceName, api.getName(), api.getVersion(), true), service,
             operations, channels);
    }
 
@@ -671,16 +673,16 @@ public class ArazzoDocumentService {
     * A source description with its link, the linked API (null when not linked), the operations the linked API defines,
     * by operationId, and the channels its AsyncAPI contract defines, by name, with their address.
     */
-   record ResolvedSource(ArazzoSourceLink link, Service api, Map<String, WorkflowStepOperation> operations,
+   record ResolvedSource(WorkflowSourceLink link, Service api, Map<String, WorkflowStepOperation> operations,
          Map<String, String> channels) {
 
       String serviceId() {
          return api == null ? null : api.getId();
       }
 
-      ArazzoDocumentSummary.Source summary() {
-         return api == null ? new ArazzoDocumentSummary.Source(link, null, null)
-               : new ArazzoDocumentSummary.Source(link, api.getId(), api.getType());
+      WorkflowDocumentSummary.Source summary() {
+         return api == null ? new WorkflowDocumentSummary.Source(link, null, null)
+               : new WorkflowDocumentSummary.Source(link, api.getId(), api.getType());
       }
    }
 

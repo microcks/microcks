@@ -27,7 +27,7 @@ import io.microcks.testsupport.MockServletRequest;
 import io.microcks.util.delay.DelaySpec;
 import io.microcks.util.tracing.CommonAttributes;
 import io.microcks.util.tracing.CommonEvents;
-import io.microcks.web.arazzo.ArazzoSessionResponder;
+import io.microcks.web.workflow.WorkflowSessionResponder;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -63,7 +63,7 @@ import static org.mockito.Mockito.when;
 class RestInvocationProcessorInjectedFailureTest {
 
    private final ResponseRepository responseRepository = mock(ResponseRepository.class);
-   private final ArazzoSessionResponder arazzoSessionResponder = mock(ArazzoSessionResponder.class);
+   private final WorkflowSessionResponder workflowSessionResponder = mock(WorkflowSessionResponder.class);
    private final List<SpanData> ended = new ArrayList<>();
    private final SdkTracerProvider tracerProvider = SdkTracerProvider.builder().addSpanProcessor(new SpanProcessor() {
       @Override
@@ -117,7 +117,7 @@ class RestInvocationProcessorInjectedFailureTest {
             ended.getFirst().getEvents().stream()
                   .filter(event -> event.getName().equals(CommonEvents.RESPONSE_SELECTED.getEventName())).findFirst()
                   .orElseThrow().getAttributes().get(CommonAttributes.RESPONSE_NAME));
-      verifyNoInteractions(responseRepository, arazzoSessionResponder);
+      verifyNoInteractions(responseRepository, workflowSessionResponder);
    }
 
    private RestInvocationProcessor processor() {
@@ -125,7 +125,7 @@ class RestInvocationProcessorInjectedFailureTest {
       when(openTelemetry.getOpenTelemetry()).thenReturn(OpenTelemetry.noop());
       return new RestInvocationProcessor(mock(ServiceStateRepository.class), responseRepository,
             mock(Event.class), mock(Event.class), mock(Event.class), mock(ProxyService.class), openTelemetry,
-            arazzoSessionResponder);
+            workflowSessionResponder);
    }
 
    private static MockInvocationContext chargePayment() {
