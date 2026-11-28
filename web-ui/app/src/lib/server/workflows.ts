@@ -45,10 +45,10 @@ export interface WorkflowDetailPayload {
   examples: WorkflowExample[];
   /** How many runs the workflow has in Microcks (the runs above are the latest ones only). */
   runCount: number;
+  /** The workflows of the same document, this one included. */
+  siblings: Workflow[];
 }
 
-/** Documents and workflows of the last read, by id. */
-const real = { documents: new Map<string, WorkflowDocument>(), workflows: new Map<string, Workflow>(), examples: new Map<string, WorkflowExample[]>() };
 const key = (docId: string, workflowId: string) => `${docId}/${workflowId}`;
 
 type Obj = Record<string, any>;
@@ -218,8 +218,19 @@ function toWorkflow(d: BackendWorkflowDetail, status: BackendWorkflowDocumentSum
   };
 }
 
-/** Reads every document with its workflows from the backend; throws a BackendError (503) when it is unreachable. */
-async function fetchReal(token?: string): Promise<{ documents: WorkflowDocument[]; workflows: Workflow[] }> {
+/** What one read of the backend gives: its own result, never shared between requests. */
+interface Read {
+  documents: WorkflowDocument[];
+  workflows: Workflow[];
+  examples: Map<string, WorkflowExample[]>;
+}
+
+/**
+ * Reads the documents with their workflows from the backend: every document, or only `onlyDocId` (the summaries list
+ * is read either way, the sources and workflow details of that document only). Throws a BackendError (503) when the
+ * backend is unreachable.
+ */
+async function fetchReal(token?: string, onlyDocId?: string): Promise<Read> {
   let summaries: BackendWorkflowDocumentSummary[];
   try {
     summaries = await fetchWorkflowDocuments(token);
@@ -229,10 +240,11 @@ async function fetchReal(token?: string): Promise<{ documents: WorkflowDocument[
     }
     throw e;
   }
+  if (onlyDocId !== undefined) summaries = summaries.filter((s) => s.id === onlyDocId);
   const documents: WorkflowDocument[] = [];
   const workflows: Workflow[] = [];
   const examplesByWorkflow: [string, WorkflowExample[]][] = [];
-  const jobs = await fetchBackendJobs(token).catch(() => [] as BackendJob[]);
+  const jobs = summaries.length ? await fetchBackendJobs(token).catch(() => [] as BackendJob[]) : [];
   await Promise.all(
     summaries.map(async (summary) => {
       const [content, ...details] = await Promise.all([
@@ -248,25 +260,23 @@ async function fetchReal(token?: string): Promise<{ documents: WorkflowDocument[
   const order = new Map(summaries.map((s, i) => [s.id, i]));
   documents.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
   workflows.sort((a, b) => order.get(a.documentId)! - order.get(b.documentId)!);
-  real.documents = new Map(documents.map((d) => [d.id, d]));
-  real.workflows = new Map(workflows.map((w) => [key(w.documentId, w.workflowId), w]));
-  real.examples = new Map(examplesByWorkflow);
-  return { documents, workflows };
+  return { documents, workflows, examples: new Map(examplesByWorkflow) };
 }
 
 /** Workflows screen: the documents and workflows Microcks holds, with their recent runs. */
 export async function listWorkflowsPayload(token?: string): Promise<WorkflowsPayload> {
   await refreshServices(token);
-  const fetched = await fetchReal(token);
-  const runs = await realRunsOf(fetched.documents.map((d) => d.id), fetched.workflows, token);
-  return { ...fetched, runs };
+  const { documents, workflows } = await fetchReal(token);
+  // The list shows the last run of each workflow: only that one is read in full.
+  const runs = await realRunsOf(documents.map((d) => d.id), workflows, token, 'latest');
+  return { documents, workflows, runs };
 }
 
 /** Workflow page; undefined when Microcks knows neither the document nor the workflow. */
 export async function getWorkflowDetail(docId: string, workflowId: string, token?: string): Promise<WorkflowDetailPayload | undefined> {
-  await fetchReal(token);
-  const document = real.documents.get(docId);
-  const workflow = real.workflows.get(key(docId, workflowId));
+  const read = await fetchReal(token, docId);
+  const document = read.documents[0];
+  const workflow = read.workflows.find((w) => w.workflowId === workflowId);
   if (!document || !workflow) return undefined;
   const [listed, sessions, runCount] = await Promise.all([
     realRunsOf([docId], [workflow], token),
@@ -274,7 +284,7 @@ export async function getWorkflowDetail(docId: string, workflowId: string, token
     fetchWorkflowRunCount(docId, workflowId, token)
   ]);
   const runs = withSessionLabels(listed.filter((r) => r.workflowId === workflowId), sessions);
-  return { document, workflow, runs, sessions, examples: real.examples.get(key(docId, workflowId)) ?? [], runCount };
+  return { document, workflow, siblings: read.workflows, runs, sessions, examples: read.examples.get(key(docId, workflowId)) ?? [], runCount };
 }
 
 /** Source tab: the document as uploaded. */
@@ -328,12 +338,10 @@ export async function linkRealSource(
   const out = await linksWith(docId, name, serviceId, token);
   if ('error' in out) return out;
   if (!(await relinkWorkflowDocumentSources(docId, out.links, token))) return { error: `Document "${docId}" does not exist.`, status: 404 };
-  await fetchReal(token);
-  return real.documents.get(docId) ?? { error: `Document "${docId}" does not exist.`, status: 404 };
+  return (await fetchReal(token, docId)).documents[0] ?? { error: `Document "${docId}" does not exist.`, status: 404 };
 }
 
 /** A real document as the screens show it, read again from the backend (e.g. right after an import). */
 export async function workflowDocumentOf(docId: string, token?: string): Promise<WorkflowDocument | undefined> {
-  await fetchReal(token);
-  return real.documents.get(docId);
+  return (await fetchReal(token, docId)).documents[0];
 }

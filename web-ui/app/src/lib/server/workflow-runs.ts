@@ -282,13 +282,20 @@ export function uiRunOfSummary(summary: BackendWorkflowRunSummary, documentId: s
 const FULL_RUNS = 20;
 
 /** The runs history of real documents, newest first, mapped for the lists (Workflows page, Runs tab, service page). */
-export async function realRunsOf(docIds: string[], workflows: Workflow[], token?: string): Promise<WorkflowRun[]> {
+/**
+ * The recent runs of the documents, newest first. `all` reads the first FULL_RUNS runs in full (a workflow page shows
+ * the steps of each); `latest` only the last run of each workflow (the Workflows list shows that one), the others
+ * coming from their summary.
+ */
+export async function realRunsOf(docIds: string[], workflows: Workflow[], token?: string, full: 'all' | 'latest' = 'all'): Promise<WorkflowRun[]> {
   const lists = await Promise.all(docIds.map((id) => fetchWorkflowRuns(id, 50, token).then((runs) => ({ id, runs })).catch(() => ({ id, runs: [] }))));
+  const readInFull = (runs: BackendWorkflowRunSummary[], summary: BackendWorkflowRunSummary, i: number) =>
+    full === 'all' ? i < FULL_RUNS : runs.find((r) => r.workflowId === summary.workflowId) === summary;
   const runs = await Promise.all(
     lists.flatMap(({ id, runs }) =>
       runs.map(async (summary, i) => {
         const workflow = workflows.find((w) => w.documentId === id && w.workflowId === summary.workflowId);
-        const full = workflow && i < FULL_RUNS ? await fetchWorkflowRun(summary.id, token).catch(() => undefined) : undefined;
+        const full = workflow && readInFull(runs, summary, i) ? await fetchWorkflowRun(summary.id, token).catch(() => undefined) : undefined;
         return full && workflow ? uiRunOf(full, workflow, token, false) : uiRunOfSummary(summary, id, workflow);
       })
     )
