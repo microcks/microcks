@@ -143,8 +143,7 @@ class WorkflowDetailTest {
             .importArazzoDocument(fixture("pastry-needed-inputs.arazzo.yaml"));
       arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
-      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), "readAndTell")
-            .orElseThrow();
+      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), "readAndTell").orElseThrow();
 
       assertEquals(
             List.of("pastry: required, used 1 time(s)", "note: required, used 0 time(s)",

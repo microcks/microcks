@@ -56,8 +56,8 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Acceptance tests of the runs history of the workflows of a document, entering through the history use case on
- * the runs of <i>API Pastry scenarios</i>: #1 passed <code>readThenReprice</code> on the mocks, #2 failed
+ * Acceptance tests of the runs history of the workflows of a document, entering through the history use case on the
+ * runs of <i>API Pastry scenarios</i>: #1 passed <code>readThenReprice</code> on the mocks, #2 failed
  * <code>readThenReprice</code> on the implementations and #3 failed <code>listThenReadFirst</code> on the mocks.
  * @author SebastienDegodez
  */

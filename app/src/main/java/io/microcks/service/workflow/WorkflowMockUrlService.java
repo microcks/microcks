@@ -36,8 +36,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 
 /**
- * Service bean playing a workflow of a document on the Microcks mocks when an application posts its inputs to
- * the Mock URL of the workflow, and answering with its outputs, or with why it did not pass.
+ * Service bean playing a workflow of a document on the Microcks mocks when an application posts its inputs to the Mock
+ * URL of the workflow, and answering with its outputs, or with why it did not pass.
  * @author SebastienDegodez
  */
 @ApplicationScoped
@@ -57,7 +57,7 @@ public class WorkflowMockUrlService {
    /**
     * Build a new WorkflowMockUrlService with its required dependencies.
     * @param workflowDocumentRepository The repository of the imported workflow document
-    * @param arazzoRunService         The service running the workflows and recording their runs
+    * @param arazzoRunService           The service running the workflows and recording their runs
     */
    @Inject
    public WorkflowMockUrlService(WorkflowDocumentRepository workflowDocumentRepository,

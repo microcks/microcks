@@ -108,7 +108,8 @@ class ArazzoMixedRunTest {
    void aSourceThePerSourceDoesNotNameRunsOnItsMocks() throws Exception {
       WorkflowDocument document = orderFulfilmentIsImportedAndLinked();
 
-      WorkflowResult run = launch(document, Map.of("customerApi", CUSTOMERS), perSource("customerApi", "implementation"));
+      WorkflowResult run = launch(document, Map.of("customerApi", CUSTOMERS),
+            perSource("customerApi", "implementation"));
 
       assertEquals(ORDER_MOCKS, minion.requests().get(0).sources().get("orderApi").baseUrl());
       assertEquals(WorkflowRunTarget.MIXED, run.getTarget());

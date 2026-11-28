@@ -113,8 +113,7 @@ class ArazzoStepActionsTest {
    void eachStepShowsWhatItDoesOnSuccessAndOnFailure(String workflowId, String steps) throws Exception {
       WorkflowDocument document = orderTrackingIsImportedAndLinked();
 
-      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId)
-            .orElseThrow();
+      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId).orElseThrow();
 
       assertEquals(steps, String.join(", ", workflow.steps().stream().map(ArazzoStepActionsTest::actions).toList()));
    }

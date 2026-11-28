@@ -95,8 +95,7 @@ class RestControllerLiveTracesTest {
 
    @Test
    void theRunIsReadAcrossSeveralBaggageHeaders() {
-      given().header("baggage", "tenant=bakery")
-            .header("Baggage", "microcks-workflow-run=r1,microcks-workflow-id=w1")
+      given().header("baggage", "tenant=bakery").header("Baggage", "microcks-workflow-run=r1,microcks-workflow-id=w1")
             .when().get("/rest/API+Pastry+-+2.0/2.0.0/pastry").then().statusCode(404);
 
       assertEquals("workflow.id=w1, workflow.run.id=r1, workflow.via=run",

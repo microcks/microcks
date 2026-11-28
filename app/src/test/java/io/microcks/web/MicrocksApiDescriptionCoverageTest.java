@@ -50,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *   When one of them is no longer an endpoint of the application or becomes described
  *   Then the test fails so the list is cleaned
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 class MicrocksApiDescriptionCoverageTest {
@@ -156,8 +157,7 @@ class MicrocksApiDescriptionCoverageTest {
    /** Normalize a path: single slashes, no trailing slash, every {parameter[:regex]} written as {}. */
    private static String normalize(String path) {
       String normalized = ("/" + path).replaceAll("\\{[^}]*}", "{}").replaceAll("/+", "/");
-      return normalized.length() > 1 && normalized.endsWith("/")
-            ? normalized.substring(0, normalized.length() - 1)
+      return normalized.length() > 1 && normalized.endsWith("/") ? normalized.substring(0, normalized.length() - 1)
             : normalized;
    }
 }

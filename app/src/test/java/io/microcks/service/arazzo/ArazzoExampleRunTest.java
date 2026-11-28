@@ -332,8 +332,8 @@ class ArazzoExampleRunTest {
             minion.requests().stream().map(ArazzoRunRequest::inputs).toList());
       assertEquals(List.of(5000L, 5000L), minion.requests().stream().map(ArazzoRunRequest::timeoutMS).toList());
       assertEquals(List.of("eclair-repriced", "millefeuille-repriced"),
-            launches.stream().filter(launch -> launch.runId() != null)
-                  .map(launch -> workflowResultRepository.findByIdOptional(launch.runId()).orElseThrow().getExample().name())
+            launches.stream().filter(launch -> launch.runId() != null).map(
+                  launch -> workflowResultRepository.findByIdOptional(launch.runId()).orElseThrow().getExample().name())
                   .toList());
    }
 

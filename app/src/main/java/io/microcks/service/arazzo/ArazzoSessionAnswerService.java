@@ -72,11 +72,11 @@ public class ArazzoSessionAnswerService {
 
    /**
     * Build a new ArazzoSessionAnswerService with its required dependencies.
-    * @param arazzoDocumentService   The service finding the Arazzo documents and linking their sources to APIs
+    * @param arazzoDocumentService     The service finding the Arazzo documents and linking their sources to APIs
     * @param workflowSessionRepository The repository of the sessions
-    * @param requestRepository       The repository of the requests of the examples
-    * @param responseRepository      The repository of the responses of the examples
-    * @param serviceStateRepository  The repository of the state stores of the APIs
+    * @param requestRepository         The repository of the requests of the examples
+    * @param responseRepository        The repository of the responses of the examples
+    * @param serviceStateRepository    The repository of the state stores of the APIs
     */
    @Inject
    public ArazzoSessionAnswerService(ArazzoDocumentService arazzoDocumentService,

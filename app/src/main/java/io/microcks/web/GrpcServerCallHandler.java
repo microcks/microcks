@@ -76,7 +76,7 @@ public class GrpcServerCallHandler {
     * @param resourceRepository           Repository for getting service resources definitions
     * @param invocationProcessor          The invocation processor to apply gRPC mocks dispatching logic
     * @param opentelemetryResolverService The opentelemetry resolver
-    * @param workflowSessionRecorder        The recorder of the invocations naming a verification session
+    * @param workflowSessionRecorder      The recorder of the invocations naming a verification session
     */
    @Inject
    public GrpcServerCallHandler(ServiceRepository serviceRepository, ResourceRepository resourceRepository,

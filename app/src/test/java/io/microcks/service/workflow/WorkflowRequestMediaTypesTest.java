@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Acceptance tests of the media types an operation accepts for its request body, read in the contract of its API.
+ * 
  * <pre>
  * Feature: The request media types of an operation
  *   Scenario Outline: OpenAPI 3
@@ -37,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *   Scenario: an operation without request body, or that the contract does not describe, or no contract
  *   Scenario: Swagger 2, consumes of the operation, else the consumes of the contract
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 class WorkflowRequestMediaTypesTest {

@@ -72,16 +72,15 @@ public class ArazzoMinionContractTest {
 
    @Test
    void aRunIsPostedToTheMinionAsItReadsIt() throws Exception {
-      new HttpArazzoMinionClient(minion.url()).launch(new ArazzoRunRequest("6719f0c2a1b2c3d4e5f60718",
-            "readThenReprice", "arazzo: 1.0.1", Map.of("pastry", "Eclair Cafe", "newPrice", 2.6),
-            Map.of("pastryApi",
-                  new ArazzoRunRequest.Source("/rest/API+Pastry+-+2.0/2.0.0",
+      new HttpArazzoMinionClient(minion.url())
+            .launch(new ArazzoRunRequest("6719f0c2a1b2c3d4e5f60718", "readThenReprice", "arazzo: 1.0.1",
+                  Map.of("pastry", "Eclair Cafe", "newPrice", 2.6),
+                  Map.of("pastryApi", new ArazzoRunRequest.Source("/rest/API+Pastry+-+2.0/2.0.0",
                         Map.of("GetPastries", new ArazzoRunRequest.Operation("GET", "/pastry"), "GetPastryByName",
                               new ArazzoRunRequest.Operation("GET", "/pastry/{name}"), "PatchPastry",
-                              new ArazzoRunRequest.Operation("PATCH", "/pastry/{name}",
-                                    List.of("application/json"))),
+                              new ArazzoRunRequest.Operation("PATCH", "/pastry/{name}", List.of("application/json"))),
                         "openapi: 3.0.2", "http://microcks:8080/api/resources/")),
-            10000, true));
+                  10000, true));
 
       assertEquals(List.of(contract().get("runRequest")),
             minion.runRequests().stream().map(ArazzoMinionContractTest::read).toList());
@@ -115,9 +114,10 @@ public class ArazzoMinionContractTest {
                   new WorkflowParameterValue("Accept", "header", "application/json", null)),
             Map.of("name", "$response.body#/name", "price", "$response.body#/price")), report.toStepResult());
       Request request = report.toRequest();
-      assertEquals("readPastry Accept=[application/json], baggage=[microcks-workflow-run=6719f0c2a1b2c3d4e5f60718,"
-            + "microcks-workflow-id=readThenReprice,microcks-workflow-step=readPastry,"
-            + "microcks-workflow-attempt=1] null",
+      assertEquals(
+            "readPastry Accept=[application/json], baggage=[microcks-workflow-run=6719f0c2a1b2c3d4e5f60718,"
+                  + "microcks-workflow-id=readThenReprice,microcks-workflow-step=readPastry,"
+                  + "microcks-workflow-attempt=1] null",
             request.getName() + " " + headers(request.getHeaders()) + " " + request.getContent());
       Response response = report.toResponse();
       assertEquals(
@@ -190,11 +190,10 @@ public class ArazzoMinionContractTest {
    void aRunAgainstAnImplementationIsPostedWithItsBaseUrlAndSecret() throws Exception {
       new HttpArazzoMinionClient(minion.url()).launch(new ArazzoRunRequest("6719f0c2a1b2c3d4e5f60719",
             "readThenReprice", "arazzo: 1.0.1", Map.of("pastry", "Eclair Cafe", "newPrice", 2.6),
-            Map.of("pastryApi",
-                  new ArazzoRunRequest.Source("http://localhost:8080",
-                        Map.of("GetPastryByName", new ArazzoRunRequest.Operation("GET", "/pastry/{name}"),
-                              "PatchPastry", new ArazzoRunRequest.Operation("PATCH", "/pastry/{name}",
-                                    List.of("application/json", "application/xml"))))),
+            Map.of("pastryApi", new ArazzoRunRequest.Source("http://localhost:8080",
+                  Map.of("GetPastryByName", new ArazzoRunRequest.Operation("GET", "/pastry/{name}"), "PatchPastry",
+                        new ArazzoRunRequest.Operation("PATCH", "/pastry/{name}",
+                              List.of("application/json", "application/xml"))))),
             10000, new ArazzoRunRequest.Secret("pastry-staging-token", null, null, "s3cr3t-t0k3n", "X-Pastry-Token")));
 
       assertEquals(List.of(contract().get("implementationRunRequest")),

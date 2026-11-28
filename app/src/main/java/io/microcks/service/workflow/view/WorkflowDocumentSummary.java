@@ -46,8 +46,8 @@ public record WorkflowDocumentSummary(String id, String title, String version, W
     * @param lastRun     The last run of the workflow; null when it never ran
     * @author SebastienDegodez
     */
-   public record Workflow(WorkflowStatus status, String description, int stepCount,
-         WorkflowLastResult lastResult, WorkflowRunSummary lastRun) {
+   public record Workflow(WorkflowStatus status, String description, int stepCount, WorkflowLastResult lastResult,
+         WorkflowRunSummary lastRun) {
    }
 
    /**

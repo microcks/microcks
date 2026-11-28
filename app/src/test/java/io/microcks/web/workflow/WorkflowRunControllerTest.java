@@ -87,10 +87,9 @@ class WorkflowRunControllerTest {
       WorkflowResult run = (WorkflowResult) launched.getEntity();
       assertEquals(201, launched.getStatus());
       assertEquals(URI.create("/api/workflows/runs/" + run.getId()), URI.create(launched.getLocation().getPath()));
-      assertEquals(204, reports.reportStep(run.getId(), contract("passedStep", ArazzoStepReportDTO.class))
-            .getStatus());
-      assertEquals(204, reports.reportOutcome(run.getId(), contract("runOutcome", ArazzoRunOutcomeDTO.class))
-            .getStatus());
+      assertEquals(204, reports.reportStep(run.getId(), contract("passedStep", ArazzoStepReportDTO.class)).getStatus());
+      assertEquals(204,
+            reports.reportOutcome(run.getId(), contract("runOutcome", ArazzoRunOutcomeDTO.class)).getStatus());
       WorkflowResult reported = (WorkflowResult) controller.getRun(run.getId()).getEntity();
       assertEquals(WorkflowRunStatus.SUCCESS, reported.getStatus());
       assertEquals("readPastry " + run.getId() + "-0",
@@ -129,16 +128,15 @@ class WorkflowRunControllerTest {
       ArazzoRunReportController reports = new ArazzoRunReportController(arazzoRunService);
       WorkflowDocument document = pastryScenariosAreImported("pastry-scenarios.arazzo.yaml");
 
-      assertEquals(404, controller.launchRun("unknown", "readThenReprice", new WorkflowRunLaunchDTO(Map.of(), null))
-            .getStatus());
+      assertEquals(404,
+            controller.launchRun("unknown", "readThenReprice", new WorkflowRunLaunchDTO(Map.of(), null)).getStatus());
       Response refused = controller.launchRun(document.getId(), "unknown", new WorkflowRunLaunchDTO(Map.of(), null));
       assertEquals("400 text/plain Unknown workflow: unknown",
             refused.getStatus() + " " + refused.getMediaType() + " " + refused.getEntity());
       assertEquals(404, controller.getRun("unknown").getStatus());
-      assertEquals(404, reports.reportStep("unknown", contract("passedStep", ArazzoStepReportDTO.class))
-            .getStatus());
-      assertEquals(404, reports.reportOutcome("unknown", contract("runOutcome", ArazzoRunOutcomeDTO.class))
-            .getStatus());
+      assertEquals(404, reports.reportStep("unknown", contract("passedStep", ArazzoStepReportDTO.class)).getStatus());
+      assertEquals(404,
+            reports.reportOutcome("unknown", contract("runOutcome", ArazzoRunOutcomeDTO.class)).getStatus());
    }
 
    @Test

@@ -43,8 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Acceptance tests of the recorded examples of the workflows of an Arazzo document, given by an ArazzoExamples:
- * how they are imported, offered to run, and kept when the sources are linked again.
+ * Acceptance tests of the recorded examples of the workflows of an Arazzo document, given by an ArazzoExamples: how
+ * they are imported, offered to run, and kept when the sources are linked again.
  *
  * <pre>
  * Feature: Examples of the workflows of an Arazzo document
@@ -56,6 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *   Scenario: Importing the file of a document again leaves the examples of its other files
  *   Scenario: Importing the document again keeps its examples
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 @QuarkusTest

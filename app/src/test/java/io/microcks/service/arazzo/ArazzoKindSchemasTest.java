@@ -39,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  *   Scenario: The fixtures that Microcks imports are valid against the schema of their kind
  *   Scenario: An artifact that names no document, or expects a range of statuses, is invalid against the schema
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 class ArazzoKindSchemasTest {
@@ -48,8 +49,7 @@ class ArazzoKindSchemasTest {
 
    @ParameterizedTest
    @CsvSource({ "ArazzoMetadata, pastry.arazzo-metadata.yaml,",
-         "ArazzoMetadata, order-fulfilment.arazzo-metadata.yaml,",
-         "ArazzoMetadata, async-steps.arazzo-metadata.yaml,",
+         "ArazzoMetadata, order-fulfilment.arazzo-metadata.yaml,", "ArazzoMetadata, async-steps.arazzo-metadata.yaml,",
          "ArazzoExamples, recorded-examples.arazzo-examples.yaml,",
          "ArazzoExamples, examples.arazzo-examples.yaml, recorded",
          "ArazzoExamples, examples.arazzo-examples.yaml, status-bounds" })

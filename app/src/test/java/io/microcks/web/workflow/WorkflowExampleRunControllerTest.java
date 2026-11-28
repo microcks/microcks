@@ -102,9 +102,8 @@ class WorkflowExampleRunControllerTest {
       WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
       WorkflowDocument document = pastryScenariosWithExamples("missing-input");
 
-      Response launched = controller.launchExampleRuns(document.getId(), "readThenReprice",
-            new WorkflowRunLaunchDTO(null, 5000L, Map.of("pastryApi", "http://localhost:8080"), null, null, true,
-                  null));
+      Response launched = controller.launchExampleRuns(document.getId(), "readThenReprice", new WorkflowRunLaunchDTO(
+            null, 5000L, Map.of("pastryApi", "http://localhost:8080"), null, null, true, null));
 
       assertEquals(200, launched.getStatus());
       assertEquals(

@@ -35,8 +35,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Reads the workflows section of an ArazzoExamples, checking each example against the workflow it plays: an
- * example may only give the inputs the workflow declares, and expect the outputs and steps the workflow has.
+ * Reads the workflows section of an ArazzoExamples, checking each example against the workflow it plays: an example may
+ * only give the inputs the workflow declares, and expect the outputs and steps the workflow has.
  * @author SebastienDegodez
  */
 final class ArazzoExamplesReader {

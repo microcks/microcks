@@ -40,8 +40,7 @@ final class ArazzoFixtures {
     * @return The parsed document of that example
     */
    static JsonNode exampleOf(String fixture, String example) throws IOException {
-      try (InputStream stream = ArazzoFixtures.class
-            .getResourceAsStream("/io/microcks/artifact/arazzo/" + fixture)) {
+      try (InputStream stream = ArazzoFixtures.class.getResourceAsStream("/io/microcks/artifact/arazzo/" + fixture)) {
          String marker = "# example: " + example + " ";
          String document = Arrays.stream(new String(stream.readAllBytes(), StandardCharsets.UTF_8).split("\n---\n"))
                .filter(d -> d.contains(marker)).findFirst()

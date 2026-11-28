@@ -95,8 +95,7 @@ final class ArazzoSessionVerifier {
     * @return The verdict of each step, in the order of the workflow
     */
    static List<StepVerdict> verify(ArazzoWorkflow workflow, List<ExpectedStep> steps,
-         List<WorkflowSessionRecordedCall> calls,
-         Map<String, Object> inputs, String resourceUrl) {
+         List<WorkflowSessionRecordedCall> calls, Map<String, Object> inputs, String resourceUrl) {
       Map<ExpectedStep, WorkflowSessionRecordedCall> matched = match(steps, calls);
       Map<String, WorkflowSessionRecordedCall> callOfStep = new LinkedHashMap<>();
       matched.forEach((step, call) -> callOfStep.put(step.step().stepId(), call));
@@ -264,8 +263,7 @@ final class ArazzoSessionVerifier {
     * before it and, once the mocks answered, the response to its call.
     */
    record ReceivedCall(Map<String, Object> inputs, Map<String, Map<String, Object>> steps,
-         WorkflowSessionRecordedCall call)
-         implements ArazzoExpressionContext {
+         WorkflowSessionRecordedCall call) implements ArazzoExpressionContext {
 
       @Override
       public int statusCode(String expression) {
@@ -302,8 +300,8 @@ final class ArazzoSessionVerifier {
     * before a step without dependsOn. A prerequisite without call is missing on its own and does not count here.
     */
    private static Optional<String> outOfOrder(ExpectedStep step, WorkflowSessionRecordedCall call,
-         Set<String> prerequisites,
-         Map<String, WorkflowSessionRecordedCall> callOfStep, List<WorkflowSessionRecordedCall> calls) {
+         Set<String> prerequisites, Map<String, WorkflowSessionRecordedCall> callOfStep,
+         List<WorkflowSessionRecordedCall> calls) {
       List<WorkflowSessionRecordedCall> receivedBefore = calls.subList(0, calls.indexOf(call));
       return prerequisites.stream()
             .filter(prerequisite -> callOfStep.containsKey(prerequisite)

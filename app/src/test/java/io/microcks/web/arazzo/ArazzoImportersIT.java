@@ -149,9 +149,8 @@ class ArazzoImportersIT extends AbstractBaseIT {
       Map<String, Object> links = new HashMap<>();
       links.put("customerApi", null);
 
-      ResponseEntity<String> response = restTemplate
-            .postForEntity("/api/workflows/documents/" + documentId() + "/analysis", Map.of("links", links),
-            String.class);
+      ResponseEntity<String> response = restTemplate.postForEntity(
+            "/api/workflows/documents/" + documentId() + "/analysis", Map.of("links", links), String.class);
 
       JsonNode analysis = new ObjectMapper().readTree(response.getBody());
       assertEquals("searchThenRead [\"customerApi\"]",

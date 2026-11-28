@@ -222,9 +222,8 @@ class ArazzoSagaConcurrentSessionsIT extends AbstractBaseIT {
    }
 
    private JsonNode verify(String sessionId) throws Exception {
-      ResponseEntity<String> verified = restTemplate.exchange(
-            "/api/workflows/sessions/" + sessionId + "/verification", HttpMethod.POST,
-            new HttpEntity<>(jsonHeaders()), String.class);
+      ResponseEntity<String> verified = restTemplate.exchange("/api/workflows/sessions/" + sessionId + "/verification",
+            HttpMethod.POST, new HttpEntity<>(jsonHeaders()), String.class);
       assertEquals(200, verified.getStatusCode().value(), verified.getBody());
       return JSON.readTree(verified.getBody());
    }

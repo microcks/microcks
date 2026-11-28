@@ -218,8 +218,7 @@ class ArazzoDocumentReaderTest {
          "no-info-title, Invalid Arazzo document: info.title is required",
          "no-info-version, Invalid Arazzo document: info.version is required",
          "success-retry, Invalid Arazzo document: a success action cannot retry",
-         "unknown-action-type, Unsupported action type: abort",
-         "arazzo-2, Unsupported Arazzo version: 2.0.0" })
+         "unknown-action-type, Unsupported action type: abort", "arazzo-2, Unsupported Arazzo version: 2.0.0" })
    void aDocumentArazzoForbidsIsRefusedWithItsReason(String example, String reason) throws IOException {
       assertRefused(example("invalid", example), reason);
    }

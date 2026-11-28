@@ -42,8 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * End-to-end replay of the recorded examples of a workflow: the ArazzoMetadata and ArazzoExamples uploaded, every
- * example played in one call as a CI does, through the Arazzo minion against mocks answering 404 for an unknown pastry, then
- * each run judged on its example. The requests and responses are checked against the published Microcks API.
+ * example played in one call as a CI does, through the Arazzo minion against mocks answering 404 for an unknown pastry,
+ * then each run judged on its example. The requests and responses are checked against the published Microcks API.
  * @author SebastienDegodez
  */
 @QuarkusTest
@@ -95,8 +95,8 @@ class ArazzoExamplesIT extends AbstractBaseIT {
                   + "\"Output price: expected 3.2 but was absent\"]"),
             verdicts);
       List<String> history = new ArrayList<>();
-      JSON.readTree(restTemplate.getForEntity("/api/workflows/documents/" + documentId + "/runs", String.class)
-            .getBody())
+      JSON.readTree(
+            restTemplate.getForEntity("/api/workflows/documents/" + documentId + "/runs", String.class).getBody())
             .forEach(run -> history.add(run.get("example").asText() + " " + run.get("exampleVerdict").asText()));
       assertEquals(List.of("first-pastry-read DOES_NOT_MATCH", "unknown-first-pastry MATCHES"), history);
    }
@@ -126,8 +126,8 @@ class ArazzoExamplesIT extends AbstractBaseIT {
       uploadArtifactFile(FIXTURES + "recorded-examples.arazzo.yaml", true);
       uploadArtifactFile(FIXTURES + "recorded-examples.arazzo-metadata.yaml", false);
       uploadArtifactFile(FIXTURES + "recorded-examples.arazzo-examples.yaml", false);
-      return JSON.readTree(restTemplate.getForEntity("/api/workflows/documents", String.class).getBody()).get(0).get(
-            "id").asText();
+      return JSON.readTree(restTemplate.getForEntity("/api/workflows/documents", String.class).getBody()).get(0)
+            .get("id").asText();
    }
 
    /** Launch runs as a CI pipeline does, checking the request and the response against the published API. */

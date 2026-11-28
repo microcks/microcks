@@ -54,8 +54,8 @@ public class WorkflowDocumentController {
 
    /**
     * Build a new WorkflowDocumentController with its dependencies.
-    * @param arazzoDocumentService    to summarise the imported workflow document, and read them as uploaded
-    * @param arazzoImportService      to analyse and import the workflow document dropped in the import dialog
+    * @param arazzoDocumentService           to summarise the imported workflow document, and read them as uploaded
+    * @param arazzoImportService             to analyse and import the workflow document dropped in the import dialog
     * @param workflowDocumentDeletionService to delete an imported document with everything kept for it
     */
    @Inject
@@ -114,8 +114,10 @@ public class WorkflowDocumentController {
    @Consumes(MediaType.APPLICATION_JSON)
    public Response importDocument(WorkflowImportRequest request) {
       try {
-         return Response.status(Response.Status.CREATED).entity(arazzoImportService.importArazzoDocument(
-               request.content(), request.fileName(), request.links() == null ? Map.of() : request.links())).build();
+         return Response.status(Response.Status.CREATED)
+               .entity(arazzoImportService.importArazzoDocument(request.content(), request.fileName(),
+                     request.links() == null ? Map.of() : request.links()))
+               .build();
       } catch (MockRepositoryImportException mrie) {
          return Response.status(Response.Status.BAD_REQUEST).entity(mrie.getMessage()).build();
       }
@@ -165,8 +167,7 @@ public class WorkflowDocumentController {
    @DELETE
    @Path("/documents/{id}")
    public Response deleteDocument(@PathParam("id") String documentId) {
-      return workflowDocumentDeletionService.deleteDocument(documentId)
-            ? Response.noContent().build()
+      return workflowDocumentDeletionService.deleteDocument(documentId) ? Response.noContent().build()
             : Response.status(Response.Status.NOT_FOUND).build();
    }
 }

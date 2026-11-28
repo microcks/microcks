@@ -129,7 +129,7 @@ public class RestInvocationProcessor {
     * @param asyncTriggerEvents           The publisher of AsyncAPI trigger events
     * @param proxyService                 The proxy to external URLs or services
     * @param opentelemetryResolverService The opentelemetry resolver
-    * @param workflowSessionResponder       The responder of the invocations naming a verification session
+    * @param workflowSessionResponder     The responder of the invocations naming a verification session
     */
    @Inject
    public RestInvocationProcessor(ServiceStateRepository serviceStateRepository, ResponseRepository responseRepository,

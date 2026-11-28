@@ -64,7 +64,7 @@ public class ArazzoWorkflowService {
    /**
     * Build a new ArazzoWorkflowService with its required dependencies.
     * @param workflowDocumentRepository The repository of imported Arazzo documents
-    * @param arazzoDocumentService    The service linking the source descriptions of a document to Microcks APIs
+    * @param arazzoDocumentService      The service linking the source descriptions of a document to Microcks APIs
     */
    @Inject
    public ArazzoWorkflowService(WorkflowDocumentRepository workflowDocumentRepository,
@@ -131,9 +131,8 @@ public class ArazzoWorkflowService {
 
    private WorkflowDetail detail(WorkflowDocument document, ArazzoWorkflow workflow) {
       Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
-      return new WorkflowDetail(document.getId(), document.getTitle(), document.getVersion(),
-            document.getFormat(), document.getFormatVersion(), document.getSourceArtifact(), document.getImportDate(),
-            document.workflowIds(),
+      return new WorkflowDetail(document.getId(), document.getTitle(), document.getVersion(), document.getFormat(),
+            document.getFormatVersion(), document.getSourceArtifact(), document.getImportDate(), document.workflowIds(),
             sources.values().stream().map(source -> sourceDescription(source, document)).toList(),
             workflow.workflowId(), workflow.summary(), workflow.description(), inputs(workflow),
             workflow.steps().stream().map(step -> step(step, workflow, sources)).toList(), workflow.outputs(),
@@ -142,11 +141,10 @@ public class ArazzoWorkflowService {
                         expressionUse(passing.use())))
                   .toList(),
             ArazzoDocumentService.withAsyncSteps(
-                  ArazzoDocumentService.status(workflow.workflowId(),
-                        document.calls(workflow.workflowId()), sources),
+                  ArazzoDocumentService.status(workflow.workflowId(), document.calls(workflow.workflowId()), sources),
                   ArazzoDocumentService.asyncStepIds(workflow)),
-            arazzoDocumentService.getExamples(document, workflow.workflowId()).stream()
-                  .map(WorkflowDetail.Example::of).toList());
+            arazzoDocumentService.getExamples(document, workflow.workflowId()).stream().map(WorkflowDetail.Example::of)
+                  .toList());
    }
 
    /** The inputs steps use or the workflow declares, then those only its outputs use or its schema requires. */
@@ -170,10 +168,11 @@ public class ArazzoWorkflowService {
     */
    private static WorkflowDetail.Source sourceDescription(ResolvedSource source, WorkflowDocument document) {
       Set<String> usedOperationIds = new HashSet<>();
-      document.getWorkflows().forEach(workflow -> workflow.steps().stream().map(WorkflowStep::operation)
-            .filter(call -> call.sourceName().equals(source.link().sourceName()) && call.operationId() != null
-                  && source.operations().containsKey(call.operationId()))
-            .forEach(call -> usedOperationIds.add(call.operationId())));
+      document.getWorkflows()
+            .forEach(workflow -> workflow.steps().stream().map(WorkflowStep::operation)
+                  .filter(call -> call.sourceName().equals(source.link().sourceName()) && call.operationId() != null
+                        && source.operations().containsKey(call.operationId()))
+                  .forEach(call -> usedOperationIds.add(call.operationId())));
       return new WorkflowDetail.Source(source.link(), source.serviceId(),
             ArazzoDocumentService.unlinkedReason(source.link()), source.operations().size(), usedOperationIds.size());
    }
@@ -184,11 +183,10 @@ public class ArazzoWorkflowService {
     */
    private static WorkflowDetail.Step step(ArazzoStep step, ArazzoWorkflow workflow,
          Map<String, ResolvedSource> sources) {
-      return new WorkflowDetail.Step(step.stepId(), step.description(), ArazzoDocumentService.operationOf(
-            ArazzoDocumentService.declaredOf(step.call()), sources),
+      return new WorkflowDetail.Step(step.stepId(), step.description(),
+            ArazzoDocumentService.operationOf(ArazzoDocumentService.declaredOf(step.call()), sources),
             step.parameters().stream()
-                  .map(parameter -> new WorkflowDetail.Parameter(parameter.name(), parameter.in(),
-                        parameter.value()))
+                  .map(parameter -> new WorkflowDetail.Parameter(parameter.name(), parameter.in(), parameter.value()))
                   .toList(),
             requestBody(step.requestBody()), criteria(step.successCriteria()), step.outputs(),
             actions(step.onSuccess()), actions(step.onFailure()), messaging(step.messaging()),
@@ -204,15 +202,14 @@ public class ArazzoWorkflowService {
    }
 
    private static List<WorkflowDetail.Criterion> criteria(List<ArazzoCriterion> criteria) {
-      return criteria.stream()
-            .map(criterion -> new WorkflowDetail.Criterion(criterion.condition(), criterion.context(),
-                  criterion.type()))
+      return criteria.stream().map(
+            criterion -> new WorkflowDetail.Criterion(criterion.condition(), criterion.context(), criterion.type()))
             .toList();
    }
 
    private static List<WorkflowDetail.Action> actions(List<ArazzoAction> actions) {
-      return actions.stream().map(action -> new WorkflowDetail.Action(action.name(), action.type(),
-            action.retryAfter(), action.retryLimit(), criteria(action.criteria()))).toList();
+      return actions.stream().map(action -> new WorkflowDetail.Action(action.name(), action.type(), action.retryAfter(),
+            action.retryLimit(), criteria(action.criteria()))).toList();
    }
 
    private static WorkflowDetail.RequestBody requestBody(ArazzoRequestBody requestBody) {

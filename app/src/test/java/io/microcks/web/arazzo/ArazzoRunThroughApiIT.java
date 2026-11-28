@@ -102,8 +102,8 @@ class ArazzoRunThroughApiIT extends AbstractBaseIT {
 
       assertEquals(201, launched.getStatusCode().value(), launched.getBody());
       String runId = JSON.readTree(launched.getBody()).get("id").asText();
-      assertEquals("/api/workflows/runs/" + runId, java.net.URI.create(launched.getHeaders().getFirst("Location"))
-            .getPath());
+      assertEquals("/api/workflows/runs/" + runId,
+            java.net.URI.create(launched.getHeaders().getFirst("Location")).getPath());
       JsonNode run = awaitFinalRun(runId);
       assertEquals("SUCCESS", run.get("status").asText(), run.toPrettyString());
       assertEquals(JSON.readTree("{\"before\": 2.5, \"after\": 2.6}"), run.get("outputs"));
@@ -158,8 +158,10 @@ class ArazzoRunThroughApiIT extends AbstractBaseIT {
    private ResponseEntity<String> launch(String workflowId, String body) throws Exception {
       MICROCKS_API.assertRequestConforms("POST", LAUNCH, body);
       ResponseEntity<String> response = restTemplate.exchange(
-            "/api" + LAUNCH.replace("{documentId}", java.net.URLEncoder.encode(PASTRY_SCENARIOS,
-            java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20")).replace("{workflowId}", workflowId),
+            "/api" + LAUNCH.replace("{documentId}",
+                  java.net.URLEncoder.encode(PASTRY_SCENARIOS, java.nio.charset.StandardCharsets.UTF_8).replace("+",
+                        "%20"))
+                  .replace("{workflowId}", workflowId),
             HttpMethod.POST, new HttpEntity<>(body, jsonHeaders()), String.class);
       MICROCKS_API.assertResponseConforms("POST", LAUNCH, response);
       return response;

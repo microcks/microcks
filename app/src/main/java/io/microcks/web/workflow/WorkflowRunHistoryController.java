@@ -37,8 +37,8 @@ import jakarta.ws.rs.core.MediaType;
 import java.util.List;
 
 /**
- * Endpoints reading the runs history of the workflows of a document, newest first, filtered by workflow, target
- * and result.
+ * Endpoints reading the runs history of the workflows of a document, newest first, filtered by workflow, target and
+ * result.
  * @author SebastienDegodez
  */
 @Path("/api/workflows")
@@ -60,10 +60,8 @@ public class WorkflowRunHistoryController {
    @GET
    @Path("/documents/{documentId}/runs")
    public List<WorkflowRunSummary> listRuns(@PathParam("documentId") String documentId,
-         @QueryParam("workflow") String workflowId,
-         @QueryParam("target") String target,
-         @QueryParam("result") String result,
-         @QueryParam("page") @DefaultValue("0") int page,
+         @QueryParam("workflow") String workflowId, @QueryParam("target") String target,
+         @QueryParam("result") String result, @QueryParam("page") @DefaultValue("0") int page,
          @QueryParam("size") @DefaultValue("20") int size) {
       return workflowRunHistoryService.getRuns(documentId, filter(workflowId, target, result), page, size);
    }
@@ -71,8 +69,7 @@ public class WorkflowRunHistoryController {
    @GET
    @Path("/documents/{documentId}/runs/count")
    public WorkflowRunCounts countRuns(@PathParam("documentId") String documentId,
-         @QueryParam("workflow") String workflowId,
-         @QueryParam("target") String target,
+         @QueryParam("workflow") String workflowId, @QueryParam("target") String target,
          @QueryParam("result") String result) {
       return workflowRunHistoryService.countRuns(documentId, filter(workflowId, target, result));
    }

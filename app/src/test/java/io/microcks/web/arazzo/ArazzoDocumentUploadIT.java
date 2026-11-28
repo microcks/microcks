@@ -77,8 +77,8 @@ class ArazzoDocumentUploadIT extends AbstractBaseIT {
    }
 
    private ResponseEntity<String> upload(String fixture) {
-      io.restassured.response.Response response = RestAssured.given()
-            .multiPart("file", new File(FIXTURES + fixture)).when().post("/api/artifact/upload");
+      io.restassured.response.Response response = RestAssured.given().multiPart("file", new File(FIXTURES + fixture))
+            .when().post("/api/artifact/upload");
       return new ResponseEntity<>(new HttpStatus(response.statusCode()), new HttpHeaders(), response.asString());
    }
 

@@ -182,7 +182,7 @@ public class ArazzoRunService {
     * @param validateSchema  Whether each response is validated against the OpenAPI schema of its operation
     * @return The run, in progress; empty if the document does not exist
     * @throws WorkflowRunRefusedException if the workflow is unknown or cannot run, if an input it needs is missing, or
-    *                                      if it cannot reach the implementations
+    *                                     if it cannot reach the implementations
     */
    public Optional<WorkflowResult> launchRun(String documentId, String workflowId, Map<String, Object> inputs,
          Long timeout, WorkflowRunImplementations implementations, boolean validateSchema)
@@ -295,8 +295,7 @@ public class ArazzoRunService {
          throw new WorkflowRunRefusedException(ArazzoDocumentService.asyncStepsReason(asyncStepIds));
       }
       Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
-      WorkflowStatus status = ArazzoDocumentService.status(workflowId,
-            document.calls(workflowId), sources);
+      WorkflowStatus status = ArazzoDocumentService.status(workflowId, document.calls(workflowId), sources);
       if (!status.runnable()) {
          throw new WorkflowRunRefusedException(
                "Workflow " + workflowId + " cannot run: " + String.join(", ", status.reasons()));
@@ -349,8 +348,7 @@ public class ArazzoRunService {
    /**
     * The inputs a run of the workflow needs that are not given, or given as null; in the order the kernel gives them.
     */
-   private List<String> missingInputs(WorkflowDocument document, String workflowId,
-         Map<String, Object> givenInputs) {
+   private List<String> missingInputs(WorkflowDocument document, String workflowId, Map<String, Object> givenInputs) {
       return workflowOf(document, workflowId).map(ArazzoDataFlow::neededInputs).orElse(List.of()).stream()
             .filter(inputName -> givenInputs.get(inputName) == null).toList();
    }
@@ -420,9 +418,9 @@ public class ArazzoRunService {
          }
          if (!WorkflowRunImplementations.MOCK.equals(target.getValue())
                && !WorkflowRunImplementations.IMPLEMENTATION.equals(target.getValue())) {
-            throw new WorkflowRunRefusedException(refusal + "source " + target.getKey() + " is sent to "
-                  + target.getValue() + ", not to " + WorkflowRunImplementations.MOCK + " or "
-                  + WorkflowRunImplementations.IMPLEMENTATION);
+            throw new WorkflowRunRefusedException(
+                  refusal + "source " + target.getKey() + " is sent to " + target.getValue() + ", not to "
+                        + WorkflowRunImplementations.MOCK + " or " + WorkflowRunImplementations.IMPLEMENTATION);
          }
       }
       for (String sourceName : linkedNames) {
@@ -492,8 +490,8 @@ public class ArazzoRunService {
          JsonNode parsed = contract == null ? null : parseContract(contract);
          Map<String, ArazzoRunRequest.Operation> operations = new LinkedHashMap<>();
          for (WorkflowStepOperation operation : source.operations().values()) {
-            operations.put(operation.operationId(), new ArazzoRunRequest.Operation(operation.method(),
-                  operation.path(), WorkflowRequestMediaTypes.of(parsed, operation.method(), operation.path())));
+            operations.put(operation.operationId(), new ArazzoRunRequest.Operation(operation.method(), operation.path(),
+                  WorkflowRequestMediaTypes.of(parsed, operation.method(), operation.path())));
          }
          // The contract is sent only when the minion validates the responses against it, with the URL its relative
          // references resolve against.

@@ -33,8 +33,7 @@ import java.util.TreeMap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Integration tests of reading the steps of a workflow, and the workflows using an API, through their REST
- * endpoints.
+ * Integration tests of reading the steps of a workflow, and the workflows using an API, through their REST endpoints.
  * @author SebastienDegodez
  */
 @QuarkusTest

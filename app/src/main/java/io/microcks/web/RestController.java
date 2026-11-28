@@ -123,11 +123,11 @@ public class RestController {
 
    /**
     * Build a RestController with required dependencies.
-    * @param serviceRepository     The repository to access services definitions
-    * @param resourceRepository    The repository to access resources definitions
-    * @param invocationProcessor   The invocation processor to apply REST mocks dispatching logic
+    * @param serviceRepository       The repository to access services definitions
+    * @param resourceRepository      The repository to access resources definitions
+    * @param invocationProcessor     The invocation processor to apply REST mocks dispatching logic
     * @param workflowSessionRecorder The recorder of the invocations naming a verification session
-    * @param arazzoSessionFailures The failures the verification sessions inject in the mocks
+    * @param arazzoSessionFailures   The failures the verification sessions inject in the mocks
     */
    @Inject
    public RestController(ServiceRepository serviceRepository, ResourceRepository resourceRepository,

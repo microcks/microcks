@@ -91,7 +91,7 @@ public class ArazzoDocumentService {
     * @param workflowExampleRepository  The repository of the examples of the workflows
     * @param serviceRepository          The repository of the APIs the source descriptions are linked to
     * @param resourceRepository         The repository of the contracts that define the operations of these APIs
-    * @param workflowRunHistoryService    The service reading the runs history, for the last run of each workflow
+    * @param workflowRunHistoryService  The service reading the runs history, for the last run of each workflow
     */
    @Inject
    public ArazzoDocumentService(WorkflowDocumentRepository workflowDocumentRepository,
@@ -182,9 +182,12 @@ public class ArazzoDocumentService {
       document.setVersion(description.version());
       document.setFormat(WorkflowFormat.ARAZZO);
       document.setFormatVersion(ArazzoDocumentReader.arazzoVersion(parsed));
-      document.setWorkflows(description.workflowIds().stream().map(workflowId -> new WorkflowDefinition(workflowId,
-            ArazzoWorkflowReader.workflow(parsed, workflowId).map(ArazzoDocumentService::stepsOf).orElse(List.of())))
-            .toList());
+      document
+            .setWorkflows(
+                  description.workflowIds().stream()
+                        .map(workflowId -> new WorkflowDefinition(workflowId, ArazzoWorkflowReader
+                              .workflow(parsed, workflowId).map(ArazzoDocumentService::stepsOf).orElse(List.of())))
+                        .toList());
       LinkedHashMap<String, WorkflowSource> sources = new LinkedHashMap<>();
       ArazzoDocumentReader.sourceDescriptionNames(parsed)
             .forEach(sourceName -> sources.put(sourceName, new WorkflowSource(null, null)));
@@ -194,12 +197,9 @@ public class ArazzoDocumentService {
 
    private static List<WorkflowStep> stepsOf(ArazzoWorkflow workflow) {
       return workflow.steps().stream()
-            .map(step -> new WorkflowStep(step.stepId(), declaredOf(step.call()),
-                  step.parameters().stream()
-                        .map(parameter -> new WorkflowStepParameter(parameter.name(), parameter.in(),
-                              parameter.value()))
-                        .toList(),
-                  step.requestBody() == null ? Map.of() : step.requestBody().replacements(), step.outputs()))
+            .map(step -> new WorkflowStep(step.stepId(), declaredOf(step.call()), step.parameters().stream()
+                  .map(parameter -> new WorkflowStepParameter(parameter.name(), parameter.in(), parameter.value()))
+                  .toList(), step.requestBody() == null ? Map.of() : step.requestBody().replacements(), step.outputs()))
             .toList();
    }
 
@@ -353,8 +353,8 @@ public class ArazzoDocumentService {
 
    /**
     * Import an ArazzoExamples, that records examples of the workflows of the Arazzo document with the same title and
-    * version, which must be imported first. Importing the file again replaces the examples it gave before, the
-    * examples of the other files of the document being kept.
+    * version, which must be imported first. Importing the file again replaces the examples it gave before, the examples
+    * of the other files of the document being kept.
     * @param content The ArazzoExamples as uploaded, in YAML or JSON
     * @return The document the ArazzoExamples records examples of
     * @throws MockRepositoryImportException if the ArazzoExamples cannot be imported
@@ -380,8 +380,7 @@ public class ArazzoDocumentService {
          throw new MockRepositoryImportException(
                "Import the Arazzo document " + name + " " + version + " before its examples");
       }
-      List<WorkflowExample> examples = ArazzoExamplesReader.read(artifact.path("workflows"),
-            parsedContentOf(document));
+      List<WorkflowExample> examples = ArazzoExamplesReader.read(artifact.path("workflows"), parsedContentOf(document));
       workflowExampleRepository.deleteByDocumentIdAndSourceArtifact(document.getId(), sourceArtifact);
       for (WorkflowExample example : examples) {
          example.setDocumentId(document.getId());
@@ -448,10 +447,9 @@ public class ArazzoDocumentService {
 
    private static List<WorkflowStatus> statuses(WorkflowDocument document, JsonNode content,
          Map<String, ResolvedSource> sources) {
-      return document.workflowIds().stream()
-            .map(workflowId -> withAsyncSteps(status(workflowId, document.calls(workflowId), sources),
-                  ArazzoWorkflowReader.workflow(content, workflowId).map(ArazzoDocumentService::asyncStepIds)
-                        .orElse(List.of())))
+      return document.workflowIds().stream().map(
+            workflowId -> withAsyncSteps(status(workflowId, document.calls(workflowId), sources), ArazzoWorkflowReader
+                  .workflow(content, workflowId).map(ArazzoDocumentService::asyncStepIds).orElse(List.of())))
             .toList();
    }
 

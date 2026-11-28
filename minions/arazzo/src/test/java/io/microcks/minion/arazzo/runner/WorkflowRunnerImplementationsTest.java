@@ -118,8 +118,8 @@ class WorkflowRunnerImplementationsTest {
       assertEquals(
             List.of("GET " + StagingImplementations.CUSTOMERS + "/customers/c-42 Authorization=Bearer s3cr3t-t0k3n",
                   "POST " + StagingImplementations.ORDERS + "/rest/Order+API/1.0.0/orders "),
-            implementations.calls().stream()
-                  .map(call -> call.method() + " " + call.uri() + " " + authorizationOf(call)).toList());
+            implementations.calls().stream().map(call -> call.method() + " " + call.uri() + " " + authorizationOf(call))
+                  .toList());
    }
 
    @ParameterizedTest

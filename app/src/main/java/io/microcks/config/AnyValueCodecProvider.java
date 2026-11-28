@@ -26,9 +26,10 @@ import org.bson.codecs.configuration.CodecProvider;
 import org.bson.codecs.configuration.CodecRegistry;
 
 /**
- * Stores the fields typed {@code Object} (JSON values of Arazzo runs: inputs, outputs, criteria and parameter values) as
- * the BSON value of their runtime type, and reads them back as Java values (Document, List, String, numbers, Boolean),
- * the way Spring Data MongoDB did in 1.x. Registered by Quarkus as a {@code CodecProvider} of the application.
+ * Stores the fields typed {@code Object} (JSON values of Arazzo runs: inputs, outputs, criteria and parameter values)
+ * as the BSON value of their runtime type, and reads them back as Java values (Document, List, String, numbers,
+ * Boolean), the way Spring Data MongoDB did in 1.x. Registered by Quarkus as a {@code CodecProvider} of the
+ * application.
  * @author SebastienDegodez
  */
 public class AnyValueCodecProvider implements CodecProvider {

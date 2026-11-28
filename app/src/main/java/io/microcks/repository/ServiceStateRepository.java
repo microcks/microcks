@@ -67,8 +67,7 @@ public class ServiceStateRepository implements ObjectIdRepository<ServiceState> 
     */
    static void ensureIndexes(MongoCollection<?> states) {
       ensureIndex(states, Indexes.ascending("expireAt"), new IndexOptions().expireAfter(0L, TimeUnit.SECONDS));
-      ensureIndex(states, Indexes.ascending("serviceId", "key"),
-            new IndexOptions().unique(true).name("serviceId_key"));
+      ensureIndex(states, Indexes.ascending("serviceId", "key"), new IndexOptions().unique(true).name("serviceId_key"));
    }
 
    private static void ensureIndex(MongoCollection<?> states, Bson keys, IndexOptions options) {

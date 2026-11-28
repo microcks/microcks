@@ -304,8 +304,7 @@ class ArazzoSessionVerificationTest {
       WorkflowDocument saga = orderSagaIsImportedAndLinked("order-saga-parallel");
       WorkflowSession session = arazzoSessionService.openSession(saga.getId(), SAGA).orElseThrow();
       Map<String, WorkflowSessionRecordedCall> calls = Map.of("createOrder", createOrder(), "reserveStock",
-            reserveStock("o-42"),
-            "chargePayment", chargePayment("o-42"), "confirmOrder", confirmOrder("o-42"));
+            reserveStock("o-42"), "chargePayment", chargePayment("o-42"), "confirmOrder", confirmOrder("o-42"));
 
       record(session, Arrays.stream(received.split(",")).map(calls::get).toArray(WorkflowSessionRecordedCall[]::new));
 
@@ -410,8 +409,8 @@ class ArazzoSessionVerificationTest {
    /** A workflow whose steps call no operation of a linked API cannot be verified: the session is refused. */
    @Test
    void aSessionOnAWorkflowWhoseSourcesAreNotLinkedIsRefused() throws Exception {
-      WorkflowDocument saga = arazzoDocumentService.importArazzoDocument(example("order-saga.arazzo.yaml",
-            "order-saga"));
+      WorkflowDocument saga = arazzoDocumentService
+            .importArazzoDocument(example("order-saga.arazzo.yaml", "order-saga"));
 
       assertEquals("Workflow placeOrderSaga cannot be verified: no API name and version for this source",
             assertThrows(WorkflowRunRefusedException.class, () -> arazzoSessionService.openSession(saga.getId(), SAGA))
@@ -475,8 +474,7 @@ class ArazzoSessionVerificationTest {
 
    /** A call to the mocks of an API 1.0.0, as the mocks record it in a session. */
    private static WorkflowSessionRecordedCall call(String apiName, String operationName, String path, String body,
-         int status,
-         String responseBody) {
+         int status, String responseBody) {
       WorkflowSessionRecordedCall call = new WorkflowSessionRecordedCall();
       call.setServiceName(apiName);
       call.setServiceVersion("1.0.0");

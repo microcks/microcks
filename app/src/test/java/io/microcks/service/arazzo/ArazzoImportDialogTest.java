@@ -284,8 +284,7 @@ class ArazzoImportDialogTest {
          return "Refused: " + analysis.refusal();
       }
       return "Valid " + analysis.format() + " " + analysis.formatVersion() + " · title \"" + analysis.title() + "\" "
-            + analysis.version()
-            + " · " + analysis.workflowIds().size() + " workflows · " + analysis.sources().size()
+            + analysis.version() + " · " + analysis.workflowIds().size() + " workflows · " + analysis.sources().size()
             + " source descriptions";
    }
 

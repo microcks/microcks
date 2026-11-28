@@ -144,9 +144,8 @@ class ArazzoSessionAnswerIT extends AbstractBaseIT {
          orders.add(answer.getStatusCode().value() + " " + body.path("orderId").asText(body.path("id").asText()));
       }
       assertEquals(List.of("201 o-42", "201 o-42", "201 o-42", "200 o-42"), orders);
-      ResponseEntity<String> verified = restTemplate.exchange(
-            "/api/workflows/sessions/" + sessionId + "/verification", HttpMethod.POST,
-            new HttpEntity<>(jsonHeaders()), String.class);
+      ResponseEntity<String> verified = restTemplate.exchange("/api/workflows/sessions/" + sessionId + "/verification",
+            HttpMethod.POST, new HttpEntity<>(jsonHeaders()), String.class);
       JsonNode verification = JSON.readTree(verified.getBody());
       assertEquals("SUCCESS", verification.get("status").asText(), verification.toPrettyString());
       assertEquals("{\"orderId\":\"o-42\",\"reservationId\":\"r-9\"}", verification.get("outputs").toString());
@@ -165,9 +164,8 @@ class ArazzoSessionAnswerIT extends AbstractBaseIT {
             "{\"orderId\": \"o-7\", \"items\": [{\"sku\": \"ABC-1\", \"quantity\": 2}]}");
 
       assertEquals(JSON.readTree("{\"id\": \"r-9\", \"orderId\": \"o-7\"}"), JSON.readTree(reserved.getBody()));
-      ResponseEntity<String> verified = restTemplate.exchange(
-            "/api/workflows/sessions/" + sessionId + "/verification", HttpMethod.POST,
-            new HttpEntity<>(jsonHeaders()), String.class);
+      ResponseEntity<String> verified = restTemplate.exchange("/api/workflows/sessions/" + sessionId + "/verification",
+            HttpMethod.POST, new HttpEntity<>(jsonHeaders()), String.class);
       assertEquals("`reserveStock` body `/orderId` should come from `$steps.createOrder.outputs.id` (o-42), got o-7",
             JSON.readTree(verified.getBody()).get("steps").get(1).get("message").asText());
    }

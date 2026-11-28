@@ -90,8 +90,7 @@ final class MicrocksApiDescription {
          return;
       }
       MediaType contentType = response.getHeaders().getContentType();
-      assertFalse(
-            described.path("content").path(contentType.value().split(";")[0].trim()).isMissingNode(),
+      assertFalse(described.path("content").path(contentType.value().split(";")[0].trim()).isMissingNode(),
             () -> verb + " " + path + " does not describe a " + status + " response of type " + contentType);
       if (OpenAPIResponseValidator.isValidated(status, contentType.toString())) {
          List<JsonSchemaViolation> violations = responses.validate(verb, path, status, contentType.toString(),

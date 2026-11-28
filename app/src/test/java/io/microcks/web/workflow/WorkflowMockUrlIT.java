@@ -44,9 +44,9 @@ import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Integration tests of the Mock URL of a workflow, end to end: an application posts the inputs of a workflow,
- * the webapp has the Arazzo minion play it on the Microcks mocks it serves, and answers with its outputs or why it
- * failed; the run is stored with the Mock URL as its origin.
+ * Integration tests of the Mock URL of a workflow, end to end: an application posts the inputs of a workflow, the
+ * webapp has the Arazzo minion play it on the Microcks mocks it serves, and answers with its outputs or why it failed;
+ * the run is stored with the Mock URL as its origin.
  * @author SebastienDegodez
  */
 @QuarkusTest
@@ -103,8 +103,9 @@ class WorkflowMockUrlIT extends AbstractBaseIT {
       JsonNode run = JSON.readTree(restTemplate.getForEntity("/api/workflows/runs/" + runId, String.class).getBody());
       assertEquals("SUCCESS MOCKS MOCK_URL",
             run.get("status").asText() + " " + run.get("target").asText() + " " + run.get("origin").asText());
-      JsonNode history = JSON.readTree(restTemplate.getForEntity("/api/workflows/documents/" + run.get("documentId")
-            .asText() + "/runs", String.class).getBody());
+      JsonNode history = JSON.readTree(restTemplate
+            .getForEntity("/api/workflows/documents/" + run.get("documentId").asText() + "/runs", String.class)
+            .getBody());
       assertEquals(runId + " MOCK_URL",
             history.get(0).get("id").asText() + " " + history.get(0).get("origin").asText());
    }
@@ -128,8 +129,8 @@ class WorkflowMockUrlIT extends AbstractBaseIT {
             + failure.path("failedStep").asText() + " " + failure.path("reason").asText(), answer.getBody());
       assertEquals(answer.getHeaders().getFirst("X-Microcks-Workflow-Run-Id"), failure.path("runId").asText());
       assertEquals("FAILURE",
-            JSON.readTree(restTemplate.getForEntity("/api/workflows/runs/" + failure.path("runId").asText(),
-            String.class).getBody())
+            JSON.readTree(restTemplate
+                  .getForEntity("/api/workflows/runs/" + failure.path("runId").asText(), String.class).getBody())
                   .get("status").asText());
    }
 

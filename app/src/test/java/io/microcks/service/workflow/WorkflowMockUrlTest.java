@@ -56,9 +56,9 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Acceptance tests of the Mock URL of a workflow, one per acceptance criterion of the story: an application
- * posts the inputs of a workflow, Microcks plays it on its mocks and answers with its outputs. The Arazzo minion stands
- * at the boundary and reports the steps and the outcome of each run it is handed.
+ * Acceptance tests of the Mock URL of a workflow, one per acceptance criterion of the story: an application posts the
+ * inputs of a workflow, Microcks plays it on its mocks and answers with its outputs. The Arazzo minion stands at the
+ * boundary and reports the steps and the outcome of each run it is handed.
  * @author SebastienDegodez
  */
 @QuarkusTest
@@ -106,8 +106,7 @@ class WorkflowMockUrlTest {
    @BeforeEach
    void pastryScenariosAreImportedAndLinked() throws Exception {
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
-      File contract = new File(
-            WorkflowMockUrlTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
+      File contract = new File(WorkflowMockUrlTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
       arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));

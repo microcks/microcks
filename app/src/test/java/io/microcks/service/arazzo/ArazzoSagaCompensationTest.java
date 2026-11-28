@@ -287,8 +287,7 @@ class ArazzoSagaCompensationTest {
 
    /** A call to the mocks of an API 1.0.0, as the mocks record it in a session. */
    private static WorkflowSessionRecordedCall call(String apiName, String operationName, String path, String body,
-         int status,
-         String responseBody) {
+         int status, String responseBody) {
       WorkflowSessionRecordedCall call = new WorkflowSessionRecordedCall();
       call.setServiceName(apiName);
       call.setServiceVersion("1.0.0");
@@ -310,7 +309,8 @@ class ArazzoSagaCompensationTest {
          Files.writeString(contract, example("saga-compensation.contracts.yaml", api));
          serviceService.importServiceDefinition(contract.toFile(), null, new ArtifactInfo(api + ".yaml", true));
       }
-      WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(example("saga-compensation.arazzo.yaml", "order-saga"));
+      WorkflowDocument imported = arazzoDocumentService
+            .importArazzoDocument(example("saga-compensation.arazzo.yaml", "order-saga"));
       arazzoDocumentService.importArazzoMetadata(example("saga-compensation.arazzo.yaml", "order-saga-metadata"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }

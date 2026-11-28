@@ -54,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *   Scenario: An ArazzoMetadata imported before its document is refused
  *   Scenario: Importing the document again keeps the links of its sources
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 @QuarkusTest

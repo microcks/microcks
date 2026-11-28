@@ -35,8 +35,8 @@ import java.nio.file.Files;
 import java.util.Set;
 
 /**
- * Matches a source description of a document to a Microcks API, the way Microcks matches a secondary artifact
- * to the API of its main artifact: the name and version are read in the content of the declared contract, here its
+ * Matches a source description of a document to a Microcks API, the way Microcks matches a secondary artifact to the
+ * API of its main artifact: the name and version are read in the content of the declared contract, here its
  * {@code info.title} and {@code info.version} as the OpenAPI importer reads them, then looked up exactly. The file name
  * of the declared url plays no role.
  * @author SebastienDegodez
@@ -85,9 +85,9 @@ public class WorkflowSourceMatcher {
    }
 
    /**
-    * Match a source description of a document imported from a repository: a relative url is read in that
-    * repository, as Microcks reads the relative references of a contract, with the secret of the repository; an
-    * absolute one is read as by {@link #match(String)}, without that secret.
+    * Match a source description of a document imported from a repository: a relative url is read in that repository, as
+    * Microcks reads the relative references of a contract, with the secret of the repository; an absolute one is read
+    * as by {@link #match(String)}, without that secret.
     * @param declaredUrl The url a source description declares for its contract
     * @param repository  The repository the document was imported from
     * @return What the declared contract says of the Microcks API to link the source to

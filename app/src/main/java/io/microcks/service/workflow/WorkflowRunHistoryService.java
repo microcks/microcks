@@ -32,8 +32,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 /**
- * Service bean reading the runs history of the workflows of a document: the history page, the recent runs of a
- * workflow and the last result of each workflow all read this same query.
+ * Service bean reading the runs history of the workflows of a document: the history page, the recent runs of a workflow
+ * and the last result of each workflow all read this same query.
  * @author SebastienDegodez
  */
 @ApplicationScoped
@@ -59,8 +59,7 @@ public class WorkflowRunHistoryService {
     * @return The runs of that page, newest first
     */
    public List<WorkflowRunSummary> getRuns(String documentId, WorkflowRunFilter filter, int page, int size) {
-      return workflowResultRepository
-            .findByDocumentIdAndFilter(documentId, filter, page, size).stream()
+      return workflowResultRepository.findByDocumentIdAndFilter(documentId, filter, page, size).stream()
             .map(WorkflowRunHistoryService::summary).toList();
    }
 

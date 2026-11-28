@@ -195,8 +195,8 @@ class ArazzoSessionIsolationIT extends AbstractBaseIT {
             "unexpected call `confirmOrder` after `confirmOrder`"), unexpected);
       // Each step answered twice at the same instant keeps one state.
       assertEquals(STEPS, stateOf(a));
-      assertEquals(STEPS.size(), serviceStateRepository
-            .count(new Document("key", new Document("$regex", "^arazzo-session:" + a + ":"))));
+      assertEquals(STEPS.size(),
+            serviceStateRepository.count(new Document("key", new Document("$regex", "^arazzo-session:" + a + ":"))));
    }
 
    /**
@@ -343,8 +343,8 @@ class ArazzoSessionIsolationIT extends AbstractBaseIT {
    }
 
    private Map<?, ?> outputsOf(String sessionId, String step) throws IOException {
-      ServiceState state = serviceStateRepository
-            .find(new Document("key", "arazzo-session:" + sessionId + ":" + step)).firstResult();
+      ServiceState state = serviceStateRepository.find(new Document("key", "arazzo-session:" + sessionId + ":" + step))
+            .firstResult();
       return JSON.readValue(state.getValue(), Map.class);
    }
 
@@ -372,9 +372,8 @@ class ArazzoSessionIsolationIT extends AbstractBaseIT {
    }
 
    private JsonNode verify(String sessionId) throws Exception {
-      ResponseEntity<String> verified = restTemplate.exchange(
-            "/api/workflows/sessions/" + sessionId + "/verification", HttpMethod.POST,
-            new HttpEntity<>(jsonHeaders()), String.class);
+      ResponseEntity<String> verified = restTemplate.exchange("/api/workflows/sessions/" + sessionId + "/verification",
+            HttpMethod.POST, new HttpEntity<>(jsonHeaders()), String.class);
       assertEquals(200, verified.getStatusCode().value(), verified.getBody());
       return JSON.readTree(verified.getBody());
    }

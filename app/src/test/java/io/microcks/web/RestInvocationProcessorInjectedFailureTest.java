@@ -123,9 +123,8 @@ class RestInvocationProcessorInjectedFailureTest {
    private RestInvocationProcessor processor() {
       OpenTelemetryResolverService openTelemetry = mock(OpenTelemetryResolverService.class);
       when(openTelemetry.getOpenTelemetry()).thenReturn(OpenTelemetry.noop());
-      return new RestInvocationProcessor(mock(ServiceStateRepository.class), responseRepository,
-            mock(Event.class), mock(Event.class), mock(Event.class), mock(ProxyService.class), openTelemetry,
-            workflowSessionResponder);
+      return new RestInvocationProcessor(mock(ServiceStateRepository.class), responseRepository, mock(Event.class),
+            mock(Event.class), mock(Event.class), mock(ProxyService.class), openTelemetry, workflowSessionResponder);
    }
 
    private static MockInvocationContext chargePayment() {

@@ -65,9 +65,9 @@ public class ArazzoImportService {
 
    /**
     * Build a new ArazzoImportService with its required dependencies.
-    * @param arazzoDocumentService    The service that imports Arazzo documents and resolves their source descriptions
+    * @param arazzoDocumentService      The service that imports Arazzo documents and resolves their source descriptions
     * @param workflowSourceMatcher      The matcher of a source description to the API of its declared contract
-    * @param serviceRepository        The repository of the APIs a source can be linked to
+    * @param serviceRepository          The repository of the APIs a source can be linked to
     * @param workflowDocumentRepository The repository of the imported Arazzo documents
     */
    @Inject
@@ -144,8 +144,7 @@ public class ArazzoImportService {
       if (document == null) {
          return null;
       }
-      return arazzoDocumentService
-            .summary(arazzoDocumentService.saveSources(document, linkedSources(document, links)));
+      return arazzoDocumentService.summary(arazzoDocumentService.saveSources(document, linkedSources(document, links)));
    }
 
    /**
@@ -238,8 +237,8 @@ public class ArazzoImportService {
             .toList();
       List<WorkflowImportAnalysis.WorkflowCheck> checks = document.workflowIds().stream()
             .map(workflowId -> check(workflowId, document.calls(workflowId), sources)).toList();
-      return new WorkflowImportAnalysis(null, document.getFormat(), document.getFormatVersion(),
-            document.getTitle(), document.getVersion(), document.workflowIds(), sourceAnalyses, checks, apis(),
+      return new WorkflowImportAnalysis(null, document.getFormat(), document.getFormatVersion(), document.getTitle(),
+            document.getVersion(), document.workflowIds(), sourceAnalyses, checks, apis(),
             warnings(document, candidate.content()));
    }
 
@@ -259,15 +258,15 @@ public class ArazzoImportService {
             .map(workflowId -> ArazzoWorkflowReader.workflow(parsed, workflowId).map(workflow -> {
                List<String> stepIds = ArazzoStepOrder.dependsOnBetweenSynchronousSteps(workflow);
                return stepIds.isEmpty() ? null
-                     : workflowId + ": " + String.join(", ", stepIds) + " declare"
-                           + (stepIds.size() == 1 ? "s" : "") + " dependsOn between synchronous steps, while Arazzo"
+                     : workflowId + ": " + String.join(", ", stepIds) + " declare" + (stepIds.size() == 1 ? "s" : "")
+                           + " dependsOn between synchronous steps, while Arazzo"
                            + " 1.1 intends dependsOn to coordinate asynchronous steps";
             }).orElse(null)).filter(Objects::nonNull).toList();
    }
 
    /**
-    * Import an Arazzo document with the links of its source descriptions, stored as its ArazzoMetadata that
-    * replaces an existing one. Both are imported, or none.
+    * Import an Arazzo document with the links of its source descriptions, stored as its ArazzoMetadata that replaces an
+    * existing one. Both are imported, or none.
     * @param content  The document as dropped, in YAML or JSON
     * @param fileName The name of the file the document was dropped from; null when it is not known
     * @param links    The API the developer linked each source description to, by name, a source absent or mapped to

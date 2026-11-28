@@ -164,8 +164,8 @@ public class WorkflowSession {
    }
 
    /**
-    * The steps set to fail in this session, by step id, with the name of the example each one answers with; the
-    * session keeps them as its injected failures, this view is worked out from them.
+    * The steps set to fail in this session, by step id, with the name of the example each one answers with; the session
+    * keeps them as its injected failures, this view is worked out from them.
     */
    @BsonIgnore
    @JsonProperty(value = "failures", access = JsonProperty.Access.READ_ONLY)

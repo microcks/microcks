@@ -32,8 +32,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Repository for the calls the mocks received in the verification sessions of workflows, kept in their own
- * collection. Calls expire at their {@code expireAt} date.
+ * Repository for the calls the mocks received in the verification sessions of workflows, kept in their own collection.
+ * Calls expire at their {@code expireAt} date.
  * @author SebastienDegodez
  */
 @ApplicationScoped
@@ -60,7 +60,6 @@ public class WorkflowSessionRecordedCallRepository implements ObjectIdRepository
     * @param expireAt  When its calls expire
     */
    public void expireCalls(String sessionId, Date expireAt) {
-      mongoCollection().updateMany(Filters.eq("sessionId", sessionId),
-            Updates.set("expireAt", expireAt));
+      mongoCollection().updateMany(Filters.eq("sessionId", sessionId), Updates.set("expireAt", expireAt));
    }
 }

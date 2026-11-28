@@ -54,8 +54,8 @@ class WorkflowRunHistoryControllerTest {
       assertEquals(List.of(3L, 2L, 1L), numbers(controller.listRuns("pastry", null, null, null, 0, 20)));
       assertEquals(List.of(2L), numbers(controller.listRuns("pastry", "readThenReprice", null, null, 0, 1)));
       assertEquals(List.of(1L), numbers(controller.listRuns("pastry", "readThenReprice", null, null, 1, 1)));
-      assertEquals(List.of(3L),
-            numbers(controller.listRuns("pastry", null, WorkflowRunTarget.MOCKS.name(), WorkflowRunStatus.FAILURE.name(), 0, 20)));
+      assertEquals(List.of(3L), numbers(controller.listRuns("pastry", null, WorkflowRunTarget.MOCKS.name(),
+            WorkflowRunStatus.FAILURE.name(), 0, 20)));
       assertEquals(new WorkflowRunCounts(3, 1, 2), controller.countRuns("pastry", null, null, null));
       assertEquals(new WorkflowRunCounts(1, 0, 1),
             controller.countRuns("pastry", "readThenReprice", WorkflowRunTarget.IMPLEMENTATIONS.name(), null));

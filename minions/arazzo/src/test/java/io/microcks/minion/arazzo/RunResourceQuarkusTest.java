@@ -85,8 +85,8 @@ class RunResourceQuarkusTest {
       ObjectNode runRequest = (ObjectNode) resource("contract/arazzo-minion-contract.json").get("runRequest");
       runRequest.put("arazzoDocument", text("runner/workflow-runs.arazzo.yaml").split("\n---\n")[0]);
       // A path that is not a valid URI makes the call of the first step break, whatever the HTTP side does.
-      ((ObjectNode) ((ObjectNode) runRequest.get("sources").get("pastryApi").get("operations"))
-            .get("GetPastryByName")).put("path", "/pastry with spaces/{name}");
+      ((ObjectNode) ((ObjectNode) runRequest.get("sources").get("pastryApi").get("operations")).get("GetPastryByName"))
+            .put("path", "/pastry with spaces/{name}");
 
       given().contentType(ContentType.JSON).body(runRequest.toString()).when().post("/api/runs").then().statusCode(202);
 
@@ -94,8 +94,7 @@ class RunResourceQuarkusTest {
       assertEquals(List.of("/api/workflows/runs/6719f0c2a1b2c3d4e5f60718/outcome"), StubMicrocks.REPORT_PATHS);
       JsonNode outcome = JSON.readTree(StubMicrocks.REPORTS.get(0));
       assertEquals("FAILURE", outcome.get("status").asText());
-      assertTrue(
-            outcome.get("message").asText().startsWith("Unexpected error in the Arazzo minion: Illegal character"),
+      assertTrue(outcome.get("message").asText().startsWith("Unexpected error in the Arazzo minion: Illegal character"),
             outcome.toString());
    }
 

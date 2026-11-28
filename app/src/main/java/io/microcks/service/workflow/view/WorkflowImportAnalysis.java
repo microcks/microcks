@@ -35,9 +35,9 @@ import java.util.List;
  *                      there is nothing to say or when it is refused
  * @author SebastienDegodez
  */
-public record WorkflowImportAnalysis(String refusal, WorkflowFormat format, String formatVersion,
-      String title, String version, List<String> workflowIds, List<Source> sources, List<WorkflowCheck> checks,
-      List<ServiceRef> apis, List<String> warnings) {
+public record WorkflowImportAnalysis(String refusal, WorkflowFormat format, String formatVersion, String title,
+      String version, List<String> workflowIds, List<Source> sources, List<WorkflowCheck> checks, List<ServiceRef> apis,
+      List<String> warnings) {
 
    /**
     * @param refusal Why the document cannot be imported
@@ -60,13 +60,13 @@ public record WorkflowImportAnalysis(String refusal, WorkflowFormat format, Stri
     * @param unresolvedStepCount How many steps call an operation of this source that is not found
     * @author SebastienDegodez
     */
-   public record Source(String sourceName, String declaredUrl, Match match,
-         WorkflowSourceLink link, int operationCount, int foundOperationCount, int unresolvedStepCount) {
+   public record Source(String sourceName, String declaredUrl, Match match, WorkflowSourceLink link, int operationCount,
+         int foundOperationCount, int unresolvedStepCount) {
    }
 
    /**
-    * What the contract declared by a source description of a document says of the Microcks API to link it to:
-    * the title and version of the contract are the name and version of that API.
+    * What the contract declared by a source description of a document says of the Microcks API to link it to: the title
+    * and version of the contract are the name and version of that API.
     * @param status          Whether the contract could be read and whether Microcks has an API with its title and
     *                        version
     * @param contractTitle   The title of the contract; null when it cannot be read
@@ -95,7 +95,7 @@ public record WorkflowImportAnalysis(String refusal, WorkflowFormat format, Stri
     * @param reasons         Why a step calling a linked API is not resolved, in the order of the steps
     * @author SebastienDegodez
     */
-   public record WorkflowCheck(String workflowId, boolean runnable, List<String> apiNames,
-         List<String> unlinkedSources, List<String> reasons) {
+   public record WorkflowCheck(String workflowId, boolean runnable, List<String> apiNames, List<String> unlinkedSources,
+         List<String> reasons) {
    }
 }

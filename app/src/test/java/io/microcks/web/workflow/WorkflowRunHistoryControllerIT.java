@@ -74,8 +74,8 @@ class WorkflowRunHistoryControllerIT extends AbstractBaseIT {
 
    @Test
    void runsAreFilteredByWorkflowTargetAndResultThenPaged() throws Exception {
-      assertEquals(List.of("#3", "#2"), numbers(get(
-            "/api/workflows/documents/API Pastry scenarios/runs?result=FAILURE")));
+      assertEquals(List.of("#3", "#2"),
+            numbers(get("/api/workflows/documents/API Pastry scenarios/runs?result=FAILURE")));
       assertEquals(List.of("#2"), numbers(
             get("/api/workflows/documents/API Pastry scenarios/runs?workflow=readThenReprice&target=IMPLEMENTATIONS")));
       assertEquals(List.of("#1"), numbers(get("/api/workflows/documents/API Pastry scenarios/runs?page=1&size=2")));

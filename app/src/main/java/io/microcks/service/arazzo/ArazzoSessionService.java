@@ -91,13 +91,14 @@ public class ArazzoSessionService {
 
    /**
     * Build a new ArazzoSessionService with its required dependencies.
-    * @param arazzoDocumentService       The service finding the Arazzo documents and linking their sources to APIs
-    * @param arazzoRunService            The service numbering the runs and storing their exchanges
-    * @param workflowSessionRepository     The repository of the sessions
+    * @param arazzoDocumentService                 The service finding the Arazzo documents and linking their sources to
+    *                                              APIs
+    * @param arazzoRunService                      The service numbering the runs and storing their exchanges
+    * @param workflowSessionRepository             The repository of the sessions
     * @param workflowSessionRecordedCallRepository The repository of the calls the sessions received
-    * @param workflowResultRepository    The repository the verifications are kept in, with the runs
-    * @param arazzoSessionAnswerService  The service keeping the state of the sessions the mocks answer with
-    * @param arazzoSessionFailures       The service resolving the steps a session sets to fail
+    * @param workflowResultRepository              The repository the verifications are kept in, with the runs
+    * @param arazzoSessionAnswerService            The service keeping the state of the sessions the mocks answer with
+    * @param arazzoSessionFailures                 The service resolving the steps a session sets to fail
     */
    @Inject
    public ArazzoSessionService(ArazzoDocumentService arazzoDocumentService, ArazzoRunService arazzoRunService,
@@ -322,8 +323,8 @@ public class ArazzoSessionService {
       Map<String, JsonNode> contracts = new HashMap<>();
       List<ExpectedStep> steps = new ArrayList<>();
       for (ArazzoStep step : workflow.steps()) {
-         WorkflowStepOperation operation = ArazzoDocumentService.operationOf(
-               ArazzoDocumentService.declaredOf(step.call()), sources);
+         WorkflowStepOperation operation = ArazzoDocumentService
+               .operationOf(ArazzoDocumentService.declaredOf(step.call()), sources);
          ResolvedSource source = sources.get(step.call().sourceName());
          steps.add(new ExpectedStep(steps.size(), step, operation, source.link().apiName(), source.link().apiVersion(),
                contracts.computeIfAbsent(source.link().sourceName(), sourceName -> contractOf(source))));

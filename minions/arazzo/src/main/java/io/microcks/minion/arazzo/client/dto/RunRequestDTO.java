@@ -49,9 +49,10 @@ public record RunRequestDTO(String runId, String workflowId, String arazzoDocume
       Map<String, SourceTarget> targets = new LinkedHashMap<>();
       sources.forEach((name, source) -> {
          Map<String, OperationTarget> operations = new LinkedHashMap<>();
-         source.operations().forEach((operationId, operation) -> operations.put(operationId,
-               new OperationTarget(operation.method(), operation.path(),
-                     operation.requestMediaTypes() == null ? List.of() : operation.requestMediaTypes())));
+         source.operations()
+               .forEach((operationId, operation) -> operations.put(operationId,
+                     new OperationTarget(operation.method(), operation.path(),
+                           operation.requestMediaTypes() == null ? List.of() : operation.requestMediaTypes())));
          // A base URL relative to Microcks is the path of the mocks of the source.
          boolean mocks = source.baseUrl().startsWith("/");
          String baseUrl = mocks ? microcksUrl + source.baseUrl() : source.baseUrl();

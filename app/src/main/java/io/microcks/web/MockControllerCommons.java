@@ -421,9 +421,9 @@ public class MockControllerCommons {
    }
 
    /**
-    * The span and event attributes telling Live Traces that a mock invocation comes from a workflow, as the W3C
-    * baggage of its request names it. Read here, as the mock controllers record an invocation, so that other ways an
-    * workflow reaches the mocks can be told the same way.
+    * The span and event attributes telling Live Traces that a mock invocation comes from a workflow, as the W3C baggage
+    * of its request names it. Read here, as the mock controllers record an invocation, so that other ways an workflow
+    * reaches the mocks can be told the same way.
     * @param request The request of the mock invocation
     * @return The attributes, empty when the invocation does not come from a workflow
     */
@@ -434,8 +434,8 @@ public class MockControllerCommons {
    }
 
    /**
-    * The verification session a mock invocation names, in which the mocks record it: its x-microcks-session
-    * header, else the microcks-session entry of its W3C baggage.
+    * The verification session a mock invocation names, in which the mocks record it: its x-microcks-session header,
+    * else the microcks-session entry of its W3C baggage.
     * @param request The request of the mock invocation
     * @return The id of the session, empty when the invocation names none
     */

@@ -24,8 +24,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What the API developer reads of a workflow of a document before running it: its steps, the operations they
- * call, and how data flows between them.
+ * What the API developer reads of a workflow of a document before running it: its steps, the operations they call, and
+ * how data flows between them.
  * @param documentId    The id of the workflow document the workflow belongs to
  * @param title         The title of the workflow document
  * @param version       The version of the workflow document
@@ -48,9 +48,8 @@ import java.util.Map;
  */
 public record WorkflowDetail(String documentId, String title, String version, WorkflowFormat format,
       String formatVersion, String fileName, Date importDate, List<String> workflowIds, List<Source> sources,
-      String workflowId, String summary, String description, List<Input> inputs,
-      List<Step> steps, Map<String, String> outputs, List<DataPassing> dataPassings,
-      WorkflowStatus status, List<Example> examples) {
+      String workflowId, String summary, String description, List<Input> inputs, List<Step> steps,
+      Map<String, String> outputs, List<DataPassing> dataPassings, WorkflowStatus status, List<Example> examples) {
 
    /**
     * A recorded example of the workflow, as its ArazzoExamples give it.
@@ -92,19 +91,17 @@ public record WorkflowDetail(String documentId, String title, String version, Wo
     *                        declares none
     * @param prerequisites   The steps the step must come after, in the order of the workflow: those it depends on and
     *                        those whose outputs it uses, or all the steps listed before it when it declares no
-    * dependsOn
+    *                        dependsOn
     * @author SebastienDegodez
     */
-   public record Step(String stepId, String description, WorkflowStepOperation operation,
-         List<Parameter> parameters, RequestBody requestBody,
-         List<Criterion> successCriteria, Map<String, String> outputs, List<Action> onSuccess,
-         List<Action> onFailure, Messaging messaging, List<String> dependsOn,
-         List<String> prerequisites) {
+   public record Step(String stepId, String description, WorkflowStepOperation operation, List<Parameter> parameters,
+         RequestBody requestBody, List<Criterion> successCriteria, Map<String, String> outputs, List<Action> onSuccess,
+         List<Action> onFailure, Messaging messaging, List<String> dependsOn, List<String> prerequisites) {
    }
 
    /**
-    * What a step of a workflow does when it succeeds or fails, as the API developer reads it: retry the step,
-    * or end the workflow.
+    * What a step of a workflow does when it succeeds or fails, as the API developer reads it: retry the step, or end
+    * the workflow.
     * @param name       The name of the action
     * @param type       retry or end
     * @param retryAfter How long a retry waits before calling the step again, in seconds; null for an end
@@ -113,8 +110,7 @@ public record WorkflowDetail(String documentId, String title, String version, Wo
     *                   always applies
     * @author SebastienDegodez
     */
-   public record Action(String name, String type, Double retryAfter, Integer retryLimit,
-         List<Criterion> criteria) {
+   public record Action(String name, String type, Double retryAfter, Integer retryLimit, List<Criterion> criteria) {
    }
 
    /**
@@ -193,8 +189,8 @@ public record WorkflowDetail(String documentId, String title, String version, Wo
    }
 
    /**
-    * A source description of a document, as the API developer reads it: the Microcks API it is linked to, and
-    * how many of the operations of that API the steps of the document call.
+    * A source description of a document, as the API developer reads it: the Microcks API it is linked to, and how many
+    * of the operations of that API the steps of the document call.
     * @param link           The link of the source description to a Microcks API
     * @param serviceId      The id of the linked Microcks API, null when the source is not linked
     * @param reason         Why the source is not linked, null when it is linked
@@ -202,7 +198,6 @@ public record WorkflowDetail(String documentId, String title, String version, Wo
     * @param usedOperations The number of these operations that steps of the document call
     * @author SebastienDegodez
     */
-   public record Source(WorkflowSourceLink link, String serviceId, String reason, int operations,
-         int usedOperations) {
+   public record Source(WorkflowSourceLink link, String serviceId, String reason, int operations, int usedOperations) {
    }
 }

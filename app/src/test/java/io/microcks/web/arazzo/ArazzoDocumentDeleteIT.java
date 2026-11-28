@@ -66,6 +66,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *   Scenario: An unknown document is not found
  *   Scenario: A report of a run of the deleted document is not found
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 @QuarkusTest
@@ -159,13 +160,13 @@ class ArazzoDocumentDeleteIT extends AbstractBaseIT {
 
    @Test
    void theDocumentsOfAnotherTitleOrVersionAreLeftAsTheyAre() throws Exception {
-      WorkflowDocument newer = arazzoDocumentService.importArazzoDocument(
-            fixture("pastry-scenarios.arazzo.yaml").replace("version: 1.0.0", "version: 2.0.0"));
+      WorkflowDocument newer = arazzoDocumentService
+            .importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml").replace("version: 1.0.0", "version: 2.0.0"));
 
       delete(pastry.getId());
 
-      assertEquals(Set.of(fulfilment.getId(), newer.getId()), workflowDocumentRepository.listAll().stream()
-            .map(WorkflowDocument::getId).collect(Collectors.toSet()));
+      assertEquals(Set.of(fulfilment.getId(), newer.getId()),
+            workflowDocumentRepository.listAll().stream().map(WorkflowDocument::getId).collect(Collectors.toSet()));
    }
 
    @Test

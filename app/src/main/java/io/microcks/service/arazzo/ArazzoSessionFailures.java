@@ -51,7 +51,7 @@ public class ArazzoSessionFailures {
    /**
     * Build a new ArazzoSessionFailures with its required dependencies.
     * @param workflowSessionRepository The repository of the sessions, which keep their failures
-    * @param responseRepository      The repository of the examples of the mocks
+    * @param responseRepository        The repository of the examples of the mocks
     */
    @Inject
    public ArazzoSessionFailures(WorkflowSessionRepository workflowSessionRepository,
@@ -76,8 +76,8 @@ public class ArazzoSessionFailures {
          String exampleName = failure.getValue();
          ArazzoStep step = workflow.steps().stream().filter(candidate -> candidate.stepId().equals(stepId)).findFirst()
                .orElseThrow(() -> refused(stepId, workflow.workflowId() + " has no such step"));
-         WorkflowStepOperation operation = ArazzoDocumentService.operationOf(
-               ArazzoDocumentService.declaredOf(step.call()), sources);
+         WorkflowStepOperation operation = ArazzoDocumentService
+               .operationOf(ArazzoDocumentService.declaredOf(step.call()), sources);
          ResolvedSource source = sources.get(step.call().sourceName());
          String operationName = operation.method() + " " + operation.path();
          if (example(source.api(), operationName, exampleName).isEmpty()) {

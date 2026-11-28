@@ -109,15 +109,17 @@ class ArazzoRunTest {
 
       String serviceId = serviceRepository.findByNameAndVersion("API Pastry - 2.0", "2.0.0").getId();
       assertEquals(
-            List.of(new ArazzoRunRequest(run.getId(), "readThenReprice", arazzoDocumentService.contentOf(document),
-                  pastryInputs(),
-                  Map.of("pastryApi",
-                        new ArazzoRunRequest.Source(MOCKS,
-                              Map.of("GetPastries", new ArazzoRunRequest.Operation("GET", "/pastry"), "GetPastryByName",
-                                    new ArazzoRunRequest.Operation("GET", "/pastry/{name}"), "PatchPastry",
-                                    new ArazzoRunRequest.Operation("PATCH", "/pastry/{name}",
-                                          List.of("application/json", "text/xml"))))),
-                  5000L)),
+            List.of(
+                  new ArazzoRunRequest(run.getId(), "readThenReprice", arazzoDocumentService.contentOf(document),
+                        pastryInputs(),
+                        Map.of("pastryApi",
+                              new ArazzoRunRequest.Source(MOCKS,
+                                    Map.of("GetPastries", new ArazzoRunRequest.Operation("GET", "/pastry"),
+                                          "GetPastryByName", new ArazzoRunRequest.Operation("GET", "/pastry/{name}"),
+                                          "PatchPastry",
+                                          new ArazzoRunRequest.Operation("PATCH", "/pastry/{name}",
+                                                List.of("application/json", "text/xml"))))),
+                        5000L)),
             minion.requests());
       WorkflowResult stored = workflowResultRepository.findByIdOptional(run.getId()).orElseThrow();
       assertEquals("API Pastry scenarios 1.0.0 readThenReprice " + document.getId(), stored.getDocumentTitle() + " "

@@ -230,13 +230,14 @@ class ArazzoImportersTest {
 
       ImportJob imported = jobRepository.findByIdOptional(examplesJob.getId()).orElseThrow();
       assertNull(imported.getLastImportError());
-      assertEquals(new WorkflowDocumentRef(documentId(), "Order fulfilment", "1.0.0", List.of("customerApi",
-            "orderApi")),
+      assertEquals(
+            new WorkflowDocumentRef(documentId(), "Order fulfilment", "1.0.0", List.of("customerApi", "orderApi")),
             imported.getWorkflowDocumentRef());
-      assertEquals(List.of("ada-found"), arazzoDocumentService
-            .getExamples(workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0"),
-                  "searchThenRead")
-            .stream().map(WorkflowExample::getName).toList());
+      assertEquals(List.of("ada-found"),
+            arazzoDocumentService
+                  .getExamples(workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0"),
+                        "searchThenRead")
+                  .stream().map(WorkflowExample::getName).toList());
    }
 
    @Test

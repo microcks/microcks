@@ -23,9 +23,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * How a mock invocation names the verification session the mocks record it in: its {@code x-microcks-session}
- * header or gRPC metadata, else the {@code microcks-session} entry of its W3C baggage, which OpenTelemetry propagates
- * across the hops of the application, asynchronous ones included. There is no fallback in the URL.
+ * How a mock invocation names the verification session the mocks record it in: its {@code x-microcks-session} header or
+ * gRPC metadata, else the {@code microcks-session} entry of its W3C baggage, which OpenTelemetry propagates across the
+ * hops of the application, asynchronous ones included. There is no fallback in the URL.
  * @author SebastienDegodez
  */
 public final class WorkflowSessionCarrier {

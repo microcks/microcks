@@ -296,13 +296,10 @@ class ArazzoSessionVerificationIT extends AbstractBaseIT {
    }
 
    /*
-    * Feature: reading the sessions
-    * Scenario: the calls of an open session are counted as the mocks receive them
-    *   Given a session is open on placeOrderSaga
-    *   When the saga service places an order through the mocks naming the session
-    *   Then reading the session tells it is open with 1 call, and no verification yet
-    * Scenario: a verified session tells which run is its verification
-    * Scenario: the sessions of a workflow are listed, the latest first, open or closed
+    * Feature: reading the sessions Scenario: the calls of an open session are counted as the mocks receive them Given a
+    * session is open on placeOrderSaga When the saga service places an order through the mocks naming the session Then
+    * reading the session tells it is open with 1 call, and no verification yet Scenario: a verified session tells which
+    * run is its verification Scenario: the sessions of a workflow are listed, the latest first, open or closed
     * Scenario: an unknown session is not found; the sessions of another workflow are not listed
     */
    @Test
@@ -369,8 +366,8 @@ class ArazzoSessionVerificationIT extends AbstractBaseIT {
 
    private static List<String> describedSessions(JsonNode sessions) {
       List<String> described = new ArrayList<>();
-      sessions.forEach(session -> described.add(session.get("id").asText() + " " + session.get("state").asText() + " "
-            + session.get("callCount").asInt()));
+      sessions.forEach(session -> described.add(
+            session.get("id").asText() + " " + session.get("state").asText() + " " + session.get("callCount").asInt()));
       return described;
    }
 

@@ -111,8 +111,8 @@ public class UploadArtifactController {
 
             Optional<String> arazzoArtifact = importArazzoArtifact(localFile, fileNameOf(url));
             if (arazzoArtifact.isPresent()) {
-               return Response.status(Response.Status.CREATED)
-                     .entity("{\"name\": \"" + arazzoArtifact.get() + "\"}").build();
+               return Response.status(Response.Status.CREATED).entity("{\"name\": \"" + arazzoArtifact.get() + "\"}")
+                     .build();
             }
 
             // Now try importing services.
@@ -199,8 +199,8 @@ public class UploadArtifactController {
    }
 
    /**
-    * Arazzo documents, ArazzoMetadata and ArazzoExamples describe workflows across APIs rather than an API: they
-    * have their own import, whether they are uploaded or downloaded.
+    * Arazzo documents, ArazzoMetadata and ArazzoExamples describe workflows across APIs rather than an API: they have
+    * their own import, whether they are uploaded or downloaded.
     * @param localFile The artifact, saved to a local file
     * @param fileName  The name of the file the artifact comes from; null when it is not known
     * @return The name and version of the imported Arazzo document, ArazzoMetadata or ArazzoExamples, as

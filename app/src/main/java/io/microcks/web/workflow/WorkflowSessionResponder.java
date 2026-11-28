@@ -25,9 +25,9 @@ import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * Decides the response of the REST mocks to an invocation naming a verification session: the session answers
- * the step of its workflow the invocation matches. An invocation naming no session keeps the response the mocks
- * dispatched, as it does outside a session.
+ * Decides the response of the REST mocks to an invocation naming a verification session: the session answers the step
+ * of its workflow the invocation matches. An invocation naming no session keeps the response the mocks dispatched, as
+ * it does outside a session.
  * @author SebastienDegodez
  */
 @ApplicationScoped

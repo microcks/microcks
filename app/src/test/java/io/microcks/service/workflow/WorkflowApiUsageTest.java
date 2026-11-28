@@ -153,8 +153,8 @@ class WorkflowApiUsageTest {
    }
 
    private void helloApiIsImported() throws Exception {
-      File project = new File(WorkflowApiUsageTest.class
-            .getResource("/io/microcks/artifact/soapui/HelloAPI-soapui-project.xml").toURI());
+      File project = new File(
+            WorkflowApiUsageTest.class.getResource("/io/microcks/artifact/soapui/HelloAPI-soapui-project.xml").toURI());
       serviceService.importServiceDefinition(project, null, new ArtifactInfo("HelloAPI-soapui-project.xml", true));
    }
 

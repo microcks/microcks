@@ -105,8 +105,7 @@ public class WorkflowRunController {
 
    /** The reason is plain text, whatever the client accepts, as the Microcks API describes it. */
    private static Response refused(WorkflowRunRefusedException arre) {
-      return Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN).entity(arre.getMessage())
-            .build();
+      return Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN).entity(arre.getMessage()).build();
    }
 
    @GET

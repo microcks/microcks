@@ -21,8 +21,8 @@ package io.microcks.domain.workflow;
  * @param sourceName  The name of the source description the operation belongs to
  * @param operationId The id of the operation in that source description; null for a step on a channel
  * @param method      The HTTP method of the operation, or the action Microcks names an AsyncAPI operation with (SEND,
- *                    RECEIVE, PUBLISH or SUBSCRIBE); null when not resolved yet or not found, or for a step on
- *                    a channel
+ *                    RECEIVE, PUBLISH or SUBSCRIBE); null when not resolved yet or not found, or for a step on a
+ *                    channel
  * @param path        The path template of the operation, or what Microcks names an AsyncAPI operation with after its
  *                    action; null when not resolved yet or not found, or for a step on a channel
  * @param reason      Why the operation or the channel is not found; null when it is found or not resolved yet

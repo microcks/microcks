@@ -194,8 +194,9 @@ class ArazzoStepDependenciesTest {
             null);
 
       assertNull(analysis.refusal());
-      assertEquals(List.of("tasteThenReprice: tasteEclair, tasteMillefeuille, tasteEclairXml declare dependsOn between "
-            + "synchronous steps, while Arazzo 1.1 intends dependsOn to coordinate asynchronous steps"),
+      assertEquals(
+            List.of("tasteThenReprice: tasteEclair, tasteMillefeuille, tasteEclairXml declare dependsOn between "
+                  + "synchronous steps, while Arazzo 1.1 intends dependsOn to coordinate asynchronous steps"),
             analysis.warnings());
    }
 

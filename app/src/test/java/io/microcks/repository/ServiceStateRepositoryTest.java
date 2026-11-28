@@ -94,9 +94,10 @@ class ServiceStateRepositoryTest {
       try {
          ServiceStateRepository.ensureIndexes(legacy);
 
-         assertEquals(List.of("expireAt_1"), legacy.listIndexes().into(new ArrayList<>()).stream()
-               .filter(index -> index.containsKey("expireAfterSeconds")).map(index -> index.getString("name"))
-               .toList());
+         assertEquals(List.of("expireAt_1"),
+               legacy.listIndexes().into(new ArrayList<>()).stream()
+                     .filter(index -> index.containsKey("expireAfterSeconds")).map(index -> index.getString("name"))
+                     .toList());
          assertEquals(List.of("_id_", "expireAt_1"),
                legacy.listIndexes().into(new ArrayList<>()).stream().map(index -> index.getString("name")).toList());
       } finally {

@@ -155,8 +155,9 @@ class ArazzoSessionStorageTest {
          arazzoSessionService.recordCall(session.getId(), new WorkflowSessionRecordedCall());
       }
 
-      assertEquals(List.of(0L, 1L), workflowSessionRecordedCallRepository
-            .findBySessionIdOrderByIndexAsc(session.getId()).stream().map(WorkflowSessionRecordedCall::getIndex).toList());
+      assertEquals(List.of(0L, 1L),
+            workflowSessionRecordedCallRepository.findBySessionIdOrderByIndexAsc(session.getId()).stream()
+                  .map(WorkflowSessionRecordedCall::getIndex).toList());
    }
 
    /** A session that reached its maximum of calls fails its verification, telling how many calls it did not record. */

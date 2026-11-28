@@ -155,8 +155,7 @@ class ArazzoAsyncStepsTest {
          throws Exception {
       WorkflowDocument document = importedAndLinked(example);
 
-      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId)
-            .orElseThrow();
+      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId).orElseThrow();
 
       assertEquals(steps, String.join(" | ", workflow.steps().stream().map(ArazzoAsyncStepsTest::describe).toList()));
    }
@@ -222,8 +221,7 @@ class ArazzoAsyncStepsTest {
    void theWorkflowPagesTellThatAWorkflowWithAsyncStepsCannotRunYet(String workflowId, String status) throws Exception {
       WorkflowDocument document = importedAndLinked("order-events");
 
-      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId)
-            .orElseThrow();
+      WorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId).orElseThrow();
       WorkflowStatus listed = arazzoDocumentService.getDocumentSummaries(null).get(0).workflows().stream()
             .map(WorkflowDocumentSummary.Workflow::status)
             .filter(candidate -> candidate.workflowId().equals(workflowId)).findFirst().orElseThrow();

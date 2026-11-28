@@ -77,10 +77,8 @@ public final class ArazzoStepOrder {
       Set<String> asynchronous = new HashSet<>();
       workflow.steps().stream().filter(step -> step.messaging() != null)
             .forEach(step -> asynchronous.add(step.stepId()));
-      return workflow.steps().stream()
-            .filter(step -> step.dependsOn() != null && !asynchronous.contains(step.stepId())
-                  && step.dependsOn().stream().noneMatch(asynchronous::contains))
-            .map(ArazzoStep::stepId).toList();
+      return workflow.steps().stream().filter(step -> step.dependsOn() != null && !asynchronous.contains(step.stepId())
+            && step.dependsOn().stream().noneMatch(asynchronous::contains)).map(ArazzoStep::stepId).toList();
    }
 
    /**

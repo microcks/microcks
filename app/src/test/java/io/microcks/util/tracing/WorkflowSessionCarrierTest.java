@@ -25,9 +25,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Tests of how a mock invocation names the verification session it belongs to: its x-microcks-session header,
- * else the microcks-session entry of its W3C baggage, which OpenTelemetry propagates across the hops of the
- * application.
+ * Tests of how a mock invocation names the verification session it belongs to: its x-microcks-session header, else the
+ * microcks-session entry of its W3C baggage, which OpenTelemetry propagates across the hops of the application.
  * @author SebastienDegodez
  */
 class WorkflowSessionCarrierTest {

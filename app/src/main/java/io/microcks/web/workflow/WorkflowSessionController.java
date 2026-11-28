@@ -37,8 +37,8 @@ import java.net.URI;
 import java.util.Map;
 
 /**
- * Endpoints of the verification sessions of workflows: a test opens a session on a workflow, the application it
- * tests calls the mocks naming the session, then the test asks for the verification of the session.
+ * Endpoints of the verification sessions of workflows: a test opens a session on a workflow, the application it tests
+ * calls the mocks naming the session, then the test asks for the verification of the session.
  * @author SebastienDegodez
  */
 @Path("/api/workflows")
@@ -79,7 +79,8 @@ public class WorkflowSessionController {
    @Path("/sessions")
    public Response openSession(WorkflowSessionRequest request) {
       try {
-         return arazzoSessionService.openSession(request.documentId(), request.workflowId(), request.inputs(),
+         return arazzoSessionService
+               .openSession(request.documentId(), request.workflowId(), request.inputs(),
                      request.failures() == null ? Map.of() : request.failures())
                .map(session -> Response.created(URI.create("/api/workflows/sessions/" + session.getId()))
                      .entity(session).build())

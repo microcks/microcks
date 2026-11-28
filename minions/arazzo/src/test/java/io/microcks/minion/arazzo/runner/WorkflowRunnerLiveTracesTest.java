@@ -54,8 +54,7 @@ class WorkflowRunnerLiveTracesTest {
       inputs.put("orderId", "42");
       RunSpecification run = new RunSpecification("6719f0c2a1b2c3d4e5f60718", "waitUntilReady",
             exampleOf("step-actions.arazzo.yaml", "order-tracking"), inputs,
-            Map.of("orderStatusApi",
-                  SourceTarget.onMocks(OrderStatusMocks.BASE_URL, ORDER_STATUS_OPERATIONS)),
+            Map.of("orderStatusApi", SourceTarget.onMocks(OrderStatusMocks.BASE_URL, ORDER_STATUS_OPERATIONS)),
             RunFixtures.TIMEOUT);
 
       new WorkflowRunner(mocks, clock, duration -> clock.advance(duration.toMillis())).run(run, reporter);
@@ -132,8 +131,7 @@ class WorkflowRunnerLiveTracesTest {
    private static RunSpecification againstTheMocks(String runId, String example, String workflowId,
          Map<String, Object> inputs, String fixture) throws IOException {
       return new RunSpecification(runId, workflowId, exampleOf(fixture, example), inputs,
-            Map.of("pastryApi",
-                  SourceTarget.onMocks(PastryMocks.BASE_URL, RunFixtures.PASTRY_OPERATIONS)),
+            Map.of("pastryApi", SourceTarget.onMocks(PastryMocks.BASE_URL, RunFixtures.PASTRY_OPERATIONS)),
             RunFixtures.TIMEOUT);
    }
 
