@@ -96,13 +96,11 @@
     <p class="wf-metadata">
       {#if doc.metadata}
         <Icon name="layers" size={15} />
-        <span>ArazzoMetadata</span>
-        <code>{doc.metadata}</code>
-        <span class="wf-tag" data-tone="success">imported</span>
-        <span class="wf-muted-text">links the sources</span>
+        <span>Links kept by Microcks</span>
+        <span class="wf-muted-text">from an ArazzoMetadata, the link dialog or the API a contract names · download them as an ArazzoMetadata from a workflow</span>
       {:else}
         <Icon name="layers-missing" size={15} class="wf-muted-text" />
-        <span class="wf-muted-text">No ArazzoMetadata · sources linked in the import dialog</span>
+        <span class="wf-muted-text">No link yet · link the sources in the dialog or import an ArazzoMetadata</span>
       {/if}
       <span class="wf-linked-count" data-tone={unlinked.length ? 'warning' : 'success'}>
         <Icon name={unlinked.length ? 'warning' : 'check-circle'} size={15} />

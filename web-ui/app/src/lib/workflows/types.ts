@@ -54,7 +54,10 @@ export interface WorkflowDocument {
   origin: string;
   /** The importer (source job) that keeps the document in sync, when one does. */
   job?: { id: string; name: string };
-  /** Name of the ArazzoMetadata file (`<name>.arazzo-metadata.yaml`), when there is one. */
+  /**
+   * File name offered to download the links Microcks holds as an ArazzoMetadata (rebuilt from the links: Microcks keeps
+   * the links, not the file they came from); absent when no source has a link.
+   */
   metadata?: string;
   sources: SourceDescription[];
   workflowIds: string[];

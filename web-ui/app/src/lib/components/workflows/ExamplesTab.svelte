@@ -173,7 +173,7 @@
     </div>
     {#if document.metadata}
       <p class="wf-ex-foot">
-        The ArazzoMetadata links the source descriptions:
+        The source descriptions are linked:
         {#each document.sources as s, i (s.name)}{i > 0 ? ', ' : ''}<span class="wf-ex-mono">{s.name}</span>{s.link.status === 'linked' ? ` → ${serviceLabel(s.link.serviceId) ?? s.link.serviceId}` : ' (not linked)'}{/each}.
         {#if isAvailable('mock-url')}The Mock URL curl uses the inputs of the first example.{/if}
       </p>

@@ -47,6 +47,9 @@ test('the API imported from the UI is linked to the source in the dialog', async
   await dialog.getByRole('button', { name: 'Link this API' }).click();
   await expect(page.getByText('pastryApi → API Pastry - 2.0 2.0.0 linked')).toBeVisible();
   await expect(page.getByText('3 of 3 found')).toBeVisible();
+  // Microcks keeps the links, not a file: no ArazzoMetadata file name is shown as if one had been imported.
+  await expect(page.getByText('Links kept by Microcks')).toBeVisible();
+  expect(await page.locator('body').innerText()).not.toContain('.arazzo-metadata.yaml');
 
   const docs = await documents(request);
   expect(docs[0]!.sources[0]!.link).toMatchObject({ sourceName: 'pastryApi', linked: true, apiName: 'API Pastry - 2.0' });
