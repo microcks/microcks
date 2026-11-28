@@ -31,6 +31,7 @@ import io.microcks.testsupport.http.HttpEntity;
 import io.microcks.testsupport.http.HttpHeaders;
 import io.microcks.testsupport.http.MediaType;
 import io.microcks.testsupport.http.ResponseEntity;
+import io.microcks.testsupport.Eventually;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.sdk.trace.data.SpanData;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -107,7 +109,7 @@ class ArazzoLiveTracesIT extends AbstractBaseIT {
    }
 
    @Test
-   void theCallsOfAnyOtherClientAreStoredWithoutArazzoAttributes() {
+   void theCallsOfAnyOtherClientAreStoredWithoutArazzoAttributes() throws Exception {
       for (String baggage : Arrays.asList(null, "tenant=bakery", "microcks-workflow-run")) {
          RequestSpecification request = given().urlEncodingEnabled(false);
          if (baggage != null) {
@@ -124,19 +126,14 @@ class ArazzoLiveTracesIT extends AbstractBaseIT {
     * The invocations of the mocks of a service Live Traces have, in the order they were received: the method of each
     * and its Arazzo attributes, those of its span or those of its invocation_received event.
     */
-   private List<String> awaitInvocationsOf(String serviceName, int count, boolean ofTheEvent) {
-      List<String> invocations = List.of();
-      for (int attempt = 0; attempt < 50 && invocations.size() < count; attempt++) {
-         invocations = spanStorageService.getAllTraceIds().stream()
-               .flatMap(traceId -> spanStorageService.getSpansForTrace(traceId).stream())
-               .filter(span -> serviceName.equals(span.getAttributes().get(CommonAttributes.SERVICE_NAME)))
-               .sorted((a, b) -> Long.compare(a.getStartEpochNanos(), b.getStartEpochNanos()))
-               .map(span -> describe(span, ofTheEvent)).toList();
-         if (invocations.size() < count) {
-            sleep();
-         }
-      }
-      return invocations;
+   private List<String> awaitInvocationsOf(String serviceName, int count, boolean ofTheEvent) throws Exception {
+      return Eventually.until(count + " invocations of " + serviceName + " in Live Traces", Duration.ofSeconds(5),
+            () -> spanStorageService.getAllTraceIds().stream()
+                  .flatMap(traceId -> spanStorageService.getSpansForTrace(traceId).stream())
+                  .filter(span -> serviceName.equals(span.getAttributes().get(CommonAttributes.SERVICE_NAME)))
+                  .sorted((a, b) -> Long.compare(a.getStartEpochNanos(), b.getStartEpochNanos()))
+                  .map(span -> describe(span, ofTheEvent)).toList(),
+            invocations -> invocations.size() >= count);
    }
 
    private static String describe(SpanData span, boolean ofTheEvent) {
@@ -151,22 +148,8 @@ class ArazzoLiveTracesIT extends AbstractBaseIT {
    }
 
    private JsonNode awaitFinalRun(String runId) throws Exception {
-      JsonNode run = null;
-      for (int attempt = 0; attempt < 100; attempt++) {
-         run = JSON.readTree(restTemplate.getForEntity("/api/workflows/runs/" + runId, String.class).getBody());
-         if (!"IN_PROGRESS".equals(run.get("status").asText())) {
-            return run;
-         }
-         Thread.sleep(200);
-      }
-      return run;
-   }
-
-   private static void sleep() {
-      try {
-         Thread.sleep(100);
-      } catch (InterruptedException ie) {
-         Thread.currentThread().interrupt();
-      }
+      return Eventually.until("run " + runId + " to end", Duration.ofSeconds(20),
+            () -> JSON.readTree(restTemplate.getForEntity("/api/workflows/runs/" + runId, String.class).getBody()),
+            run -> !"IN_PROGRESS".equals(run.get("status").asText()));
    }
 }

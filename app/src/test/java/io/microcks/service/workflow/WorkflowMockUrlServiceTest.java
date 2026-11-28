@@ -57,20 +57,17 @@ class WorkflowMockUrlServiceTest {
       service.timeout = 2000L;
    }
 
-   /** The call waits for an outcome the minion reports later, reading the run at a modest pace. */
+   /** The call waits for an outcome the minion reports later: the run is read again until it ended. */
    @Test
-   void theCallWaitsForTheOutcomeReadingTheRunAtAModestPace() {
+   void theCallWaitsForTheOutcomeTheMinionReportsLater() {
       AtomicInteger reads = new AtomicInteger();
-      long reportedAt = System.currentTimeMillis() + 300;
-      when(arazzoRunService.getRun("run-1")).thenAnswer(invocation -> {
-         reads.incrementAndGet();
-         return Optional.of(System.currentTimeMillis() < reportedAt ? inProgress : run(WorkflowRunStatus.SUCCESS));
-      });
+      when(arazzoRunService.getRun("run-1")).thenAnswer(invocation -> Optional
+            .of(reads.incrementAndGet() <= 3 ? inProgress : run(WorkflowRunStatus.SUCCESS)));
 
       WorkflowMockUrlAnswer answer = service.play("API Pastry scenarios", "1.0.0", "readThenReprice", null);
 
       assertEquals(200, answer.status());
-      assertTrue(reads.get() > 1 && reads.get() <= 10, () -> "the run was read " + reads.get() + " times");
+      assertEquals(4, reads.get());
    }
 
    /** A run that does not end is read every 50 ms until the call stops waiting, then answered 504. */

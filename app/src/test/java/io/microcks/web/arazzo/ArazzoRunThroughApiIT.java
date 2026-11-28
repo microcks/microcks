@@ -35,7 +35,9 @@ import io.microcks.testsupport.http.HttpHeaders;
 import io.microcks.testsupport.http.HttpMethod;
 import io.microcks.testsupport.http.MediaType;
 import io.microcks.testsupport.http.ResponseEntity;
+import io.microcks.testsupport.Eventually;
 
+import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -176,15 +178,9 @@ class ArazzoRunThroughApiIT extends AbstractBaseIT {
    }
 
    private JsonNode awaitFinalRun(String runId) throws Exception {
-      JsonNode run = null;
-      for (int attempt = 0; attempt < 100; attempt++) {
-         run = read(runId);
-         if (!"IN_PROGRESS".equals(run.get("status").asText())) {
-            return run;
-         }
-         Thread.sleep(200);
-      }
-      return run;
+      return Eventually.until("run " + runId + " to end", Duration.ofSeconds(20),
+            () -> read(runId),
+            run -> !"IN_PROGRESS".equals(run.get("status").asText()));
    }
 
    private static HttpHeaders jsonHeaders() {

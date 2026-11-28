@@ -15,6 +15,8 @@
  */
 package io.microcks.web.arazzo;
 
+import io.microcks.testsupport.Eventually;
+
 import java.io.File;
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -77,21 +79,20 @@ public final class ArazzoMinionProcess {
 
    private void awaitReadiness() throws InterruptedException {
       HttpClient client = HttpClient.newHttpClient();
-      long deadline = System.currentTimeMillis() + STARTUP_TIMEOUT.toMillis();
-      while (System.currentTimeMillis() < deadline) {
-         try {
-            HttpResponse<Void> response = client.send(
-                  HttpRequest.newBuilder(URI.create(url() + "/q/health/ready")).build(),
-                  HttpResponse.BodyHandlers.discarding());
-            if (response.statusCode() == 200) {
-               return;
+      try {
+         Eventually.until("the Arazzo minion to be ready, see target/arazzo-minion.log", STARTUP_TIMEOUT, () -> {
+            try {
+               return client.send(HttpRequest.newBuilder(URI.create(url() + "/q/health/ready")).build(),
+                     HttpResponse.BodyHandlers.discarding()).statusCode();
+            } catch (IOException notYetListening) {
+               return 0; // The minion is still starting.
             }
-         } catch (IOException notYetListening) {
-            // The minion is still starting.
-         }
-         Thread.sleep(250);
+         }, statusCode -> statusCode == 200);
+      } catch (InterruptedException ie) {
+         throw ie;
+      } catch (Exception e) {
+         throw new IllegalStateException("The Arazzo minion did not start, see target/arazzo-minion.log", e);
       }
-      throw new IllegalStateException("The Arazzo minion did not start, see target/arazzo-minion.log");
    }
 
    private static int freePort() {

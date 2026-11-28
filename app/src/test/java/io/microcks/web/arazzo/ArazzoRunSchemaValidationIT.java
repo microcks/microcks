@@ -36,7 +36,9 @@ import io.microcks.testsupport.http.HttpEntity;
 import io.microcks.testsupport.http.HttpHeaders;
 import io.microcks.testsupport.http.MediaType;
 import io.microcks.testsupport.http.ResponseEntity;
+import io.microcks.testsupport.Eventually;
 
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -141,14 +143,8 @@ class ArazzoRunSchemaValidationIT extends AbstractBaseIT {
    }
 
    private JsonNode awaitFinalRun(String runId) throws Exception {
-      JsonNode run = null;
-      for (int attempt = 0; attempt < 100; attempt++) {
-         run = JSON.readTree(restTemplate.getForEntity("/api/workflows/runs/" + runId, String.class).getBody());
-         if (!"IN_PROGRESS".equals(run.get("status").asText())) {
-            return run;
-         }
-         Thread.sleep(200);
-      }
-      return run;
+      return Eventually.until("run " + runId + " to end", Duration.ofSeconds(20),
+            () -> JSON.readTree(restTemplate.getForEntity("/api/workflows/runs/" + runId, String.class).getBody()),
+            run -> !"IN_PROGRESS".equals(run.get("status").asText()));
    }
 }

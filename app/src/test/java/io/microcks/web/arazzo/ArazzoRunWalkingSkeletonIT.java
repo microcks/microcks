@@ -23,6 +23,7 @@ import io.microcks.testsupport.http.ResponseEntity;
 import io.quarkus.test.junit.QuarkusTest;
 import io.microcks.service.arazzo.HttpArazzoMinionClient;
 import io.microcks.service.arazzo.ArazzoMinionClient;
+import io.microcks.testsupport.Eventually;
 import io.quarkus.test.junit.QuarkusMock;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -160,14 +162,8 @@ class ArazzoRunWalkingSkeletonIT extends AbstractBaseIT {
    }
 
    private JsonNode awaitFinalRun(String runId) throws Exception {
-      JsonNode run = null;
-      for (int attempt = 0; attempt < 100; attempt++) {
-         run = JSON.readTree(restTemplate.getForEntity("/api/workflows/runs/" + runId, String.class).getBody());
-         if (!"IN_PROGRESS".equals(run.get("status").asText())) {
-            return run;
-         }
-         Thread.sleep(200);
-      }
-      return run;
+      return Eventually.until("run " + runId + " to end", Duration.ofSeconds(20),
+            () -> JSON.readTree(restTemplate.getForEntity("/api/workflows/runs/" + runId, String.class).getBody()),
+            run -> !"IN_PROGRESS".equals(run.get("status").asText()));
    }
 }
