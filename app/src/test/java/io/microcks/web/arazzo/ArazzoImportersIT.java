@@ -139,7 +139,7 @@ class ArazzoImportersIT extends AbstractBaseIT {
       JsonNode analysis = new ObjectMapper().readTree(response.getBody());
       assertEquals("./order-api.openapi.yaml MATCHED Order API", analysis.at("/sources/1/declaredUrl").asText() + " "
             + analysis.at("/sources/1/match/status").asText() + " " + analysis.at("/sources/1/link/apiName").asText());
-      assertEquals(1, linkedSources().size());
+      assertEquals(2, linkedSources().size());
    }
 
    @Test
@@ -186,7 +186,7 @@ class ArazzoImportersIT extends AbstractBaseIT {
 
       assertEquals(400, response.getStatusCode().value());
       assertEquals("Unknown source description: paymentApi", response.getBody());
-      assertEquals(List.of("customerApi"), List.copyOf(linkedSources().keySet()));
+      assertEquals(List.of("customerApi", "orderApi"), List.copyOf(linkedSources().keySet()));
    }
 
    @Test

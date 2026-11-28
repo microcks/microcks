@@ -5,7 +5,7 @@ import { operationHref } from './operation-link.ts';
 const document = {
   sources: [
     { name: 'pastryApi', link: { status: 'linked' as const, serviceId: 'svc1' } },
-    { name: 'orderApi', link: { status: 'not-linked' as const, expectedFile: 'order' } }
+    { name: 'orderApi', link: { status: 'not-linked' as const } }
   ]
 };
 

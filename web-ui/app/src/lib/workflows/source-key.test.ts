@@ -9,7 +9,7 @@ const linked = (name: string, serviceId: string): SourceDescription => ({
   url: '',
   link: { status: 'linked', serviceId, protocol: 'REST', operationsFound: '1 of 1 found' }
 });
-const unlinked = (name: string): SourceDescription => ({ name, type: 'openapi', url: '', link: { status: 'not-linked', expectedFile: name } });
+const unlinked = (name: string): SourceDescription => ({ name, type: 'openapi', url: '', link: { status: 'not-linked' } });
 const document = (id: string, sources: SourceDescription[]): WorkflowDocument => ({
   id, apiId: id, file: `${id}.yaml`, title: id, format: 'ARAZZO', formatVersion: '1.0.1', version: '1', origin: '', sources, workflowIds: ['wf'], importIssues: []
 });

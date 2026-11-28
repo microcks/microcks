@@ -4,6 +4,7 @@
   import type { Service } from '#lib/types.js';
   import { readiness, sourceVerdict, type ImportAnalysis } from '#lib/workflows/import-analysis.js';
   import type { WorkflowDocument, SourceDescription } from '#lib/workflows/types.js';
+  import { linkDialogHint } from '#lib/workflows/source-link.js';
 
   interface Props {
     document: WorkflowDocument;
@@ -24,7 +25,6 @@
   const candidates = $derived(
     services.filter((s) => s.protocol === wanted || (source.type === 'openapi' && s.protocol === 'DIRECT'))
   );
-  const file = $derived(source.link.status === 'not-linked' ? source.link.expectedFile : source.url);
   const hint = $derived(
     candidates.find((s) => s.name.toLowerCase().replace(/\s+/g, '').includes(source.name.toLowerCase().replace(/catalog$/, '')))
   );
@@ -90,7 +90,7 @@
   </div>
   <div class="dialog-body">
     <p class="dialog-description" id="wf-link-desc">
-      {document.file} declares {source.name}{source.url ? ` as ${source.url}` : ''}. The API for {file} may not be in Microcks yet: import it first, or pick the API to link here.
+      {document.file} declares {source.name}{source.url ? ` as ${source.url}` : ''}. {linkDialogHint(source)}
     </p>
     <fieldset class="wf-link-choices">
       <legend>Microcks API</legend>
@@ -120,7 +120,7 @@
     {/if}
     {#if error}<p class="wf-link-error" role="alert"><Icon name="alert-circle" size={14} /> {error}</p>{/if}
     {#if candidates.length === 0}
-      <Callout tone="warning" title="No matching API in the catalogue">Import {file} first, then come back.</Callout>
+      <Callout tone="warning" title="No matching API in the catalogue">Import the API of {source.name}{source.link.status === 'not-linked' && source.link.expectedApi ? ` (${source.link.expectedApi})` : ''} first, then come back.</Callout>
     {/if}
   </div>
   <div class="dialog-footer">

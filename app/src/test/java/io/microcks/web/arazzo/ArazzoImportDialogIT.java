@@ -141,16 +141,18 @@ class ArazzoImportDialogIT extends AbstractBaseIT {
       JsonNode summary = new ObjectMapper().readTree(response.getBody());
       assertEquals("place-order.arazzo.yaml true",
             summary.path("fileName").asText() + " " + summary.at("/workflows/0/status/runnable").asText());
-      assertEquals(List.of("customerApi"), List.copyOf(linkedSources().keySet()));
+      // customerApi as chosen, orderApi expecting the API its readable contract names.
+      assertEquals(List.of("customerApi", "orderApi"), List.copyOf(linkedSources().keySet()));
    }
 
+   /** Without a link chosen, each source expects the API its readable contract names, imported or not yet. */
    @Test
-   void importingADocumentWithoutLinksLinksNoSource() throws Exception {
+   void importingADocumentWithoutLinksKeepsTheApiItsReadableContractsName() throws Exception {
       ResponseEntity<String> response = restTemplate.postForEntity("/api/workflows/documents",
             Map.of("content", document("place-order")), String.class);
 
       assertEquals(201, response.getStatusCode().value());
-      assertEquals(Map.of(), linkedSources());
+      assertEquals(List.of("customerApi", "orderApi"), List.copyOf(linkedSources().keySet()));
    }
 
    @Test

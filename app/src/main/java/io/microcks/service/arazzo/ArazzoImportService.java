@@ -172,9 +172,9 @@ public class ArazzoImportService {
       }
       candidate.document().setSources(candidate.document().sourcesReadAt(sourceUrls));
       WorkflowDocument imported = arazzoDocumentService.save(candidate.document(), content, fileName);
-      Map<String, ServiceRef> matchedLinks = matchedLinks(matches);
-      if (!matchedLinks.isEmpty() && storedLinks(imported).isEmpty()) {
-         arazzoDocumentService.saveSources(imported, matchedLinks);
+      Map<String, ServiceRef> expectedLinks = expectedLinks(matches);
+      if (!expectedLinks.isEmpty() && storedLinks(imported).isEmpty()) {
+         arazzoDocumentService.saveSources(imported, expectedLinks);
       }
       return documentRef(imported.getTitle(), imported.getVersion());
    }
@@ -276,8 +276,10 @@ public class ArazzoImportService {
     */
    public WorkflowDocumentSummary importArazzoDocument(String content, String fileName, Map<String, ServiceRef> links)
          throws MockRepositoryImportException {
-      WorkflowDocument document = read(content).document();
+      Candidate candidate = read(content);
+      WorkflowDocument document = candidate.document();
       Map<String, ServiceRef> linkedSources = linkedSources(document, links);
+      expectedLinks(matchesOf(candidate)).forEach(linkedSources::putIfAbsent);
       WorkflowDocument imported = arazzoDocumentService.save(document, content, fileName);
       return arazzoDocumentService.summary(arazzoDocumentService.saveSources(imported, linkedSources));
    }
@@ -314,6 +316,7 @@ public class ArazzoImportService {
    }
 
    /** Each source matched to a Microcks API is linked to it. */
+   /** The links of the sources whose contract names an API Microcks has: what the analysis shows as linked now. */
    private static Map<String, ServiceRef> matchedLinks(Map<String, WorkflowImportAnalysis.Match> matches) {
       Map<String, ServiceRef> links = new HashMap<>();
       matches.forEach((sourceName, match) -> {
@@ -322,6 +325,46 @@ public class ArazzoImportService {
          }
       });
       return links;
+   }
+
+   /**
+    * The API each source is expected to link to, as its readable contract names it (title and version), whether
+    * Microcks has that API yet or not: once the API is imported, the source is linked to it. A source whose contract
+    * cannot be read expects no API: it is linked in the dialog or with an ArazzoMetadata. Never by file name.
+    */
+   private static Map<String, ServiceRef> expectedLinks(Map<String, WorkflowImportAnalysis.Match> matches) {
+      Map<String, ServiceRef> links = new HashMap<>();
+      matches.forEach((sourceName, match) -> {
+         if (match.status() != WorkflowImportAnalysis.Match.Status.UNREADABLE) {
+            links.put(sourceName, new ServiceRef(null, match.contractTitle(), match.contractVersion()));
+         }
+      });
+      return links;
+   }
+
+   /** What the contract each source declares says of the API to link it to; a relative url cannot be read. */
+   private Map<String, WorkflowImportAnalysis.Match> matchesOf(Candidate candidate) {
+      Map<String, WorkflowImportAnalysis.Match> matches = new LinkedHashMap<>();
+      candidate.declaredUrls().forEach((sourceName, url) -> matches.put(sourceName, workflowSourceMatcher.match(url)));
+      return matches;
+   }
+
+   /**
+    * Import an Arazzo document uploaded from a file. The sources whose contract can be read (an absolute url) expect
+    * the API it names, so that importing that API links them; links stored before are never replaced.
+    * @param content  The document as uploaded, in YAML or JSON
+    * @param fileName The name of the file the document was uploaded from; null when it is not known
+    * @return The imported document
+    * @throws MockRepositoryImportException if the document is refused: nothing is stored then
+    */
+   public WorkflowDocument importUploadedArazzoDocument(String content, String fileName)
+         throws MockRepositoryImportException {
+      Map<String, ServiceRef> expectedLinks = expectedLinks(matchesOf(read(content)));
+      WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(content, fileName);
+      if (!expectedLinks.isEmpty() && storedLinks(imported).isEmpty()) {
+         return arazzoDocumentService.saveSources(imported, expectedLinks);
+      }
+      return imported;
    }
 
    /**

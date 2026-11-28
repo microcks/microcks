@@ -20,6 +20,7 @@ import io.microcks.domain.Secret;
 import io.microcks.domain.Service;
 import io.microcks.repository.SecretRepository;
 import io.microcks.service.arazzo.ArazzoDocumentService;
+import io.microcks.service.arazzo.ArazzoImportService;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import io.microcks.util.HTTPDownloader;
@@ -69,6 +70,7 @@ public class UploadArtifactController {
    private final ServiceService serviceService;
    private final SecretRepository secretRepository;
    private final ArazzoDocumentService arazzoDocumentService;
+   private final ArazzoImportService arazzoImportService;
 
    @ConfigProperty(name = "default-artifacts-repository.url")
    Optional<String> defaultArtifactsRepositoryUrl;
@@ -77,14 +79,16 @@ public class UploadArtifactController {
     * Build a new UploadArtifactController with its dependencies.
     * @param serviceService        to perform business logic on Services
     * @param secretRepository      to retrieve requested Secrets
-    * @param arazzoDocumentService to import Arazzo documents
+    * @param arazzoDocumentService to import Arazzo overlays
+    * @param arazzoImportService   to import Arazzo documents, with the API each source expects
     */
    @Inject
    public UploadArtifactController(ServiceService serviceService, SecretRepository secretRepository,
-         ArazzoDocumentService arazzoDocumentService) {
+         ArazzoDocumentService arazzoDocumentService, ArazzoImportService arazzoImportService) {
       this.serviceService = serviceService;
       this.secretRepository = secretRepository;
       this.arazzoDocumentService = arazzoDocumentService;
+      this.arazzoImportService = arazzoImportService;
    }
 
    @POST
@@ -212,7 +216,7 @@ public class UploadArtifactController {
          throws IOException, MockRepositoryImportException {
       String content = new String(Files.readAllBytes(localFile.toPath()), StandardCharsets.UTF_8);
       if (arazzoDocumentService.isArazzoDocument(content)) {
-         WorkflowDocument document = arazzoDocumentService.importArazzoDocument(content, fileName);
+         WorkflowDocument document = arazzoImportService.importUploadedArazzoDocument(content, fileName);
          return Optional.of(document.getTitle() + ":" + document.getVersion());
       }
       if (arazzoDocumentService.isArazzoMetadata(content)) {

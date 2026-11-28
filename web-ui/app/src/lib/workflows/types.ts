@@ -29,7 +29,8 @@ export interface ImportIssue {
 /** A source description, linked (matched) or not (no API imported yet) to a Microcks API. */
 export type SourceLink =
   | { status: 'linked'; serviceId: string; protocol: SourceProtocol; operationsFound: string }
-  | { status: 'not-linked'; expectedFile: string };
+  /** `expectedApi`: the API (name and version) the source expects; absent when Microcks could not read its contract. */
+  | { status: 'not-linked'; expectedApi?: string };
 
 export interface SourceDescription {
   name: string;

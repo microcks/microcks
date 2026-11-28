@@ -65,7 +65,6 @@ function sourceDescriptionsOf(content: string | undefined): Map<string, { type: 
   return out;
 }
 
-const fileOf = (url: string) => url.split('/').pop() || url;
 
 /** Microcks keeps the links of an ArazzoMetadata, not its file: the file is named after the document it applies to. */
 const metadataFileOf = (summary: BackendWorkflowDocumentSummary) =>
@@ -159,7 +158,7 @@ function toDocument(
             }
           : {
               status: 'not-linked' as const,
-              expectedFile: s.link.apiName ? `${s.link.apiName} ${s.link.apiVersion ?? ''}`.trim() : fileOf(sd?.url ?? s.link.sourceName)
+              ...(s.link.apiName ? { expectedApi: `${s.link.apiName} ${s.link.apiVersion ?? ''}`.trim() } : {})
             }
       };
     }),

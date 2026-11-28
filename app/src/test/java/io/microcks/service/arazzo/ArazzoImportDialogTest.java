@@ -255,10 +255,9 @@ class ArazzoImportDialogTest {
 
       WorkflowDocument imported = workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0");
       assertEquals("place-order.arazzo.yaml", imported.getSourceArtifact());
-      assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0}"),
+      assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0, orderApi=Order API 1.0.0}"),
             workflowDocumentRepository.listAll().stream().map(ArazzoImportDialogTest::describe).toList());
-      assertEquals(
-            List.of("searchThenRead: runnable", "placeOrder: not runnable [no API name and version for this source]"),
+      assertEquals(List.of("searchThenRead: runnable", "placeOrder: not runnable [API Order API 1.0.0 not found]"),
             workflowsOnTheWorkflowsPage());
       assertEquals(arazzoDocumentService.getDocumentSummaries(null), List.of(summary));
    }

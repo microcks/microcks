@@ -307,25 +307,31 @@ class ArazzoImportersTest {
 
       jobService.doImportJob(job);
 
-      assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0}"), overlays());
+      assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0, orderApi=Order API 1.0.0}"),
+            overlays());
       assertEquals(List.of("orderApi"),
             jobRepository.findByIdOptional(job.getId()).orElseThrow().getWorkflowDocumentRef().unlinkedSources());
-      assertEquals(
-            List.of("searchThenRead: runnable", "placeOrder: not runnable [no API name and version for this source]"),
+      assertEquals(List.of("searchThenRead: runnable", "placeOrder: not runnable [API Order API 1.0.0 not found]"),
             workflowsOnTheWorkflowsPage());
    }
 
+   /**
+    * As in the mockup, a source whose contract can be read expects the API it names, by title and version, even before
+    * that API is imported: importing the API then links the source, without refreshing the job.
+    */
    @Test
-   void noOverlayIsWrittenWhenNoSourceIsMatchedSoThatARefreshLinksThemLater() throws Exception {
+   void aSourceExpectsTheApiOfItsContractSoThatImportingItLinksTheSourceWithoutARefresh() throws Exception {
       ImportJob job = job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true);
       jobService.doImportJob(job);
       List<String> overlaysBefore = overlays();
+      List<String> workflowsBefore = workflowsOnTheWorkflowsPage();
 
       apiIsImported("contracts/customers.yaml");
-      jobService.doImportJob(job);
 
-      assertEquals(List.of("Order fulfilment 1.0.0: {}"), overlaysBefore);
-      assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0}"), overlays());
+      assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0, orderApi=Order API 1.0.0}"),
+            overlaysBefore);
+      assertEquals("searchThenRead: not runnable", workflowsBefore.get(0).replaceAll(" \\[.*", ""));
+      assertEquals("searchThenRead: runnable", workflowsOnTheWorkflowsPage().get(0));
    }
 
    @Test
@@ -353,7 +359,8 @@ class ArazzoImportersTest {
       jobService.doImportJob(job);
 
       assertNull(jobRepository.findByIdOptional(job.getId()).orElseThrow().getLastImportError());
-      assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0}"), overlays());
+      assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0, orderApi=Order API 1.0.0}"),
+            overlays());
    }
 
    /**
@@ -427,7 +434,8 @@ class ArazzoImportersTest {
 
       assertEquals(List.of("customerApi ../contracts/customers.yaml -> Customer API 1.0.0 [matched Customer API 1.0.0]",
             "orderApi ./order-api.openapi.yaml -> Order API 1.0.0 [matched Order API 1.0.0]"), sources(analysis));
-      assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0}"), overlays());
+      assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0, orderApi=Order API 1.0.0}"),
+            overlays());
    }
 
    @Test

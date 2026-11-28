@@ -8,6 +8,7 @@
   import { runPath, runSetupPath, workflowPath } from '#lib/workflows/paths.js';
   import { sourceColor } from '#lib/workflows/source-color.js';
   import { formatName, type WorkflowDocument, type RunKindFilter, type SourceDescription, type WorkflowRun } from '#lib/workflows/types.js';
+  import { unlinkedHint } from '#lib/workflows/source-link.js';
   import LoomThumb from './LoomThumb.svelte';
 
   interface Props {
@@ -151,7 +152,7 @@
             {unlinked.length === 1 ? 'is' : 'are'} linked
           </span>
           <span class="wf-warn-hint">
-            {unlinked[0]?.link.status === 'not-linked' ? unlinked[0].link.expectedFile : unlinked[0]?.url} is not in Microcks yet: import it first, or pick the API to link in the dialog.
+            {unlinked[0] ? unlinkedHint(unlinked[0]) : ''}
           </span>
         </div>
         <Button size="sm" icon="link" class="wf-warn-btn" onclick={() => unlinked[0] && onlink(unlinked[0])}>Link sources</Button>
