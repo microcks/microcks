@@ -111,7 +111,7 @@
   <div class="tr2-events">
     <h3 class="section-label">Span events</h3>
     {#each traceEvents(c) as e, i (i)}
-      <div class="tr2-event"><span class="tr2-event-at">{e.at}</span><span class="tr2-event-text">{e.text}</span></div>
+      <div class="tr2-event"><span class="tr2-event-at">{clockTime(e.at)}</span><span class="tr2-event-text">{e.text}</span></div>
     {/each}
   </div>
 

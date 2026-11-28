@@ -35,12 +35,6 @@ export function eventAttributes(event: { attributes?: { data?: unknown[] } }): R
 
 const iso = (nanos: number) => new Date(Math.floor(nanos / 1e6)).toISOString();
 
-function clock(nanos: number): string {
-  const d = new Date(Math.floor(nanos / 1e6));
-  const two = (n: number, w = 2) => String(n).padStart(w, '0');
-  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}.${two(d.getUTCMilliseconds(), 3)}`;
-}
-
 /** What an event says, in the words of the call detail. */
 function eventText(name: string, a: Record<string, unknown>): string {
   switch (name) {
@@ -106,7 +100,7 @@ export function callOfSpans(spans: readonly SpanInput[], seq: number, lookup: Se
   const mediaType = str(firstOf(events, 'response_selected', 'response.mediaType'));
   const route = str(a['http.route']) ?? '';
 
-  const traceEvents: TraceEvent[] = events.map((e) => ({ at: clock(e.at), text: eventText(e.name, e.a) }));
+  const traceEvents: TraceEvent[] = events.map((e) => ({ at: iso(e.at), text: eventText(e.name, e.a) }));
   return {
     seq,
     callId: `trace-${server.spanContext.traceId}`,

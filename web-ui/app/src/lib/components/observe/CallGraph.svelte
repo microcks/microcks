@@ -15,11 +15,14 @@
 
   let { topology, counts, filter, focus, onFocus, flash }: Props = $props();
 
-  // Graph geometry: 56px nodes on a 72px slot, six slots per 416px column.
+  // Graph geometry: 56px nodes on a 72px slot (16px gap). Every column is as tall as the longest one needs, six slots at
+  // least, and centres its nodes: the CSS lays them out exactly where the edges start and end.
   const SLOT = 72;
   const NODE = 56;
-  const HEIGHT = 416;
-  const yOf = (len: number, idx: number) => ((6 - len) * SLOT) / 2 + idx * SLOT + NODE / 2;
+  const GAP = SLOT - NODE;
+  const ROWS = $derived(Math.max(6, topology.clients.length, topology.endpoints.length, topology.examples.length));
+  const HEIGHT = $derived(ROWS * SLOT - GAP);
+  const yOf = (len: number, idx: number) => ((ROWS - len) * SLOT) / 2 + idx * SLOT + NODE / 2;
 
   interface EdgeView {
     id: string;
@@ -104,7 +107,7 @@
     <span class="tr2-muted">Edge labels count the calls Microcks recorded. Select a node to focus on its calls.</span>
   </div>
   <div class="tr2-graph-scroll">
-    <div class="tr2-graph-grid">
+    <div class="tr2-graph-grid" style:--tr2-graph-height={`${HEIGHT}px`}>
       <p class="section-label" data-size="sm">Clients</p>
       <span aria-hidden="true"></span>
       <p class="section-label" data-size="sm">Mock endpoints</p>
@@ -173,7 +176,7 @@
   </table>
 
   <div class="tr2-legend">
-    {#each [['rest', 'HTTP call'], ['mcp', 'MCP tool call'], ['event', 'Kafka message to a subscriber'], ['live', 'latest call']] as [tone, label] (tone)}
+    {#each [['rest', 'HTTP call'], ['mcp', 'MCP tool call'], ['event', 'Kafka message to a subscriber'], ['miss', 'no example matched'], ['live', 'latest call']] as [tone, label] (tone)}
       <span><svg width="28" height="8" viewBox="0 0 28 8" aria-hidden="true"><path d="M0 4h28" data-tone={tone} /></svg>{label}</span>
     {/each}
     <span class="tr2-legend-end">

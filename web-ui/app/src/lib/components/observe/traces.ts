@@ -5,6 +5,7 @@ export type TraceKind = 'REST' | 'MCP' | 'EVENT';
 
 /** Something Microcks did while answering a call: an event of its spans. */
 export interface TraceEvent {
+  /** When, as an ISO date: shown in the viewer's time zone. */
   at: string;
   text: string;
 }
@@ -153,10 +154,11 @@ export function statusLabel(call: Pick<TraceCall, 'status' | 'kind'>): string {
   return String(call.status);
 }
 
+/** The time of a call in the viewer's own time zone, to the millisecond ("23:54:17.720"). */
 export function clockTime(iso: string): string {
   const d = new Date(iso);
   const two = (n: number, w = 2) => String(n).padStart(w, '0');
-  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}.${two(d.getUTCMilliseconds(), 3)}`;
+  return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${two(d.getMilliseconds(), 3)}`;
 }
 
 /** Span events of a call (what Microcks did), in order. */

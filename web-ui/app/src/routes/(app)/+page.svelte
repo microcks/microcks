@@ -62,7 +62,7 @@
 
   const TRACE_ROWS = 5;
   const traceRows = $derived(
-    (empty ? [] : calls).slice(0, TRACE_ROWS).map((t) => ({ id: t.callId, time: t.at.slice(11, 19), method: t.method, protocol: t.protocol, path: t.path, status: t.status, ms: t.ms }))
+    (empty ? [] : calls).slice(0, TRACE_ROWS).map((t) => ({ id: t.callId, time: new Date(t.at).toLocaleTimeString('en-GB', { hour12: false }), method: t.method, protocol: t.protocol, path: t.path, status: t.status, ms: t.ms }))
   );
 
   // The same calls as Live traces: the recent ones Microcks keeps, then each new one as it records it.
