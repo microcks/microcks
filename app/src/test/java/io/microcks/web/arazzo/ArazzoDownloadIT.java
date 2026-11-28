@@ -22,7 +22,6 @@ import io.microcks.testsupport.http.HttpStatus;
 import io.microcks.testsupport.http.HttpHeaders;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -60,9 +59,6 @@ class ArazzoDownloadIT extends AbstractBaseIT {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
-
    /** Serves the fixture named by the last segment of the requested path, whatever the directories and query. */
    @BeforeAll
    static void startArtifactServer() throws IOException {
@@ -77,9 +73,8 @@ class ArazzoDownloadIT extends AbstractBaseIT {
    }
 
    @AfterEach
-   void deleteDocumentsAndOverlays() {
+   void deleteDocuments() {
       workflowDocumentRepository.deleteAll();
-      workflowMetadataRepository.deleteAll();
    }
 
    @Test
@@ -91,8 +86,8 @@ class ArazzoDownloadIT extends AbstractBaseIT {
       assertEquals("{\"name\": \"API Pastry scenarios:1.0.0\"}", response.getBody());
       WorkflowDocument imported = workflowDocumentRepository.findByTitleAndVersion("API Pastry scenarios", "1.0.0");
       assertNotNull(imported);
-      assertEquals(List.of("readThenReprice", "listThenReadFirst"), imported.getWorkflowIds());
-      assertEquals("pastry scenarios.arazzo.yaml", imported.getFileName());
+      assertEquals(List.of("readThenReprice", "listThenReadFirst"), imported.workflowIds());
+      assertEquals("pastry scenarios.arazzo.yaml", imported.getSourceArtifact());
    }
 
    @Test
@@ -106,11 +101,14 @@ class ArazzoDownloadIT extends AbstractBaseIT {
 
    @Test
    void downloadingAnOverlayAsASecondaryArtifactImportsIt() {
+      download(artifactUrl("/order-fulfilment.arazzo.yaml"), true);
+
       ResponseEntity<String> response = download(artifactUrl("/order-fulfilment.arazzo-metadata.yaml"), false);
 
       assertEquals(201, response.getStatusCode().value());
       assertEquals("{\"name\": \"Order fulfilment:1.0.0\"}", response.getBody());
-      assertNotNull(workflowMetadataRepository.findByNameAndVersion("Order fulfilment", "1.0.0"));
+      assertEquals(List.of("customerApi", "orderApi"), List.copyOf(
+            workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0").getSources().keySet()));
    }
 
    private ResponseEntity<String> download(String url, boolean mainArtifact) {

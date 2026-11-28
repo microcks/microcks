@@ -25,7 +25,6 @@ import io.microcks.repository.ServiceStateRepository;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowSessionRecordedCallRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 import io.microcks.service.ServiceStateStore;
 import io.microcks.service.arazzo.ArazzoDocumentService;
 import io.microcks.service.arazzo.ArazzoSessionAnswerService;
@@ -86,8 +85,6 @@ class ArazzoSessionStateRaceIT extends AbstractBaseIT {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
 
    @Inject
    private WorkflowSessionRepository workflowSessionRepository;
@@ -125,7 +122,6 @@ class ArazzoSessionStateRaceIT extends AbstractBaseIT {
    void deleteDocumentsSessionsAndState() {
       writers.shutdownNow();
       workflowDocumentRepository.deleteAll();
-      workflowMetadataRepository.deleteAll();
       workflowSessionRepository.deleteAll();
       workflowSessionRecordedCallRepository.deleteAll();
       serviceStateRepository.deleteAll();

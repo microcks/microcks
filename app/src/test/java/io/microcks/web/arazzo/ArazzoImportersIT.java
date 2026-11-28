@@ -15,11 +15,11 @@
  */
 package io.microcks.web.arazzo;
 
+import io.microcks.domain.ServiceRef;
 import io.microcks.web.AbstractBaseIT;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 import io.microcks.repository.ImportJobRepository;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
@@ -46,6 +46,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -74,9 +75,6 @@ class ArazzoImportersIT extends AbstractBaseIT {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
-
    @TempDir
    private Path importedContracts;
 
@@ -98,7 +96,6 @@ class ArazzoImportersIT extends AbstractBaseIT {
       jobRepository.deleteAll();
       serviceRepository.deleteAll();
       workflowDocumentRepository.deleteAll();
-      workflowMetadataRepository.deleteAll();
    }
 
    @Test
@@ -126,7 +123,7 @@ class ArazzoImportersIT extends AbstractBaseIT {
 
       assertEquals("Order fulfilment []",
             job.at("/arazzoDocumentRef/title").asText() + " " + job.at("/arazzoDocumentRef/unlinkedSources"));
-      assertEquals(2, workflowMetadataRepository.findByNameAndVersion("Order fulfilment", "1.0.0").getSources().size());
+      assertEquals(2, linkedSources().size());
    }
 
    @Test
@@ -142,7 +139,7 @@ class ArazzoImportersIT extends AbstractBaseIT {
       JsonNode analysis = new ObjectMapper().readTree(response.getBody());
       assertEquals("./order-api.openapi.yaml MATCHED Order API", analysis.at("/sources/1/declaredUrl").asText() + " "
             + analysis.at("/sources/1/match/status").asText() + " " + analysis.at("/sources/1/link/apiName").asText());
-      assertEquals(1, workflowMetadataRepository.findByNameAndVersion("Order fulfilment", "1.0.0").getSources().size());
+      assertEquals(1, linkedSources().size());
    }
 
    @Test
@@ -177,8 +174,7 @@ class ArazzoImportersIT extends AbstractBaseIT {
       JsonNode summary = new ObjectMapper().readTree(response.getBody());
       assertEquals("false true", summary.at("/workflows/0/status/runnable").asText() + " "
             + summary.at("/workflows/1/status/runnable").asText());
-      assertEquals(List.of("orderApi"), List.copyOf(
-            workflowMetadataRepository.findByNameAndVersion("Order fulfilment", "1.0.0").getSources().keySet()));
+      assertEquals(List.of("orderApi"), List.copyOf(linkedSources().keySet()));
    }
 
    @Test
@@ -191,8 +187,7 @@ class ArazzoImportersIT extends AbstractBaseIT {
 
       assertEquals(400, response.getStatusCode().value());
       assertEquals("Unknown source description: paymentApi", response.getBody());
-      assertEquals(List.of("customerApi"), List.copyOf(
-            workflowMetadataRepository.findByNameAndVersion("Order fulfilment", "1.0.0").getSources().keySet()));
+      assertEquals(List.of("customerApi"), List.copyOf(linkedSources().keySet()));
    }
 
    @Test
@@ -263,5 +258,12 @@ class ArazzoImportersIT extends AbstractBaseIT {
       return Arrays.stream(Files.readString(FIXTURES.resolve(fileName)).split("\n---\n"))
             .filter(document -> document.contains(marker)).findFirst()
             .orElseThrow(() -> new IllegalArgumentException(example + " is not in " + fileName));
+   }
+
+   /** The links of the sources of the document, those of a source linked to no API being left out. */
+   private Map<String, ServiceRef> linkedSources() {
+      Map<String, ServiceRef> links = new LinkedHashMap<>(
+            workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0").links());
+      return links;
    }
 }

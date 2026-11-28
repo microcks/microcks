@@ -21,7 +21,6 @@ import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.service.arazzo.view.ArazzoDocumentSummary;
 import io.microcks.service.arazzo.view.ArazzoSourceLink;
 import io.microcks.service.arazzo.view.ArazzoWorkflowStatus;
-import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.ServiceRepository;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -39,7 +38,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Acceptance tests of the list of Arazzo documents the Workflows page shows, one per acceptance criterion of the story.
@@ -58,9 +56,6 @@ class ArazzoDocumentSummaryTest {
 
    @Inject
    private ServiceRepository serviceRepository;
-
-   @Inject
-   private WorkflowDocumentRepository workflowDocumentRepository;
 
    @Test
    void documentsAreListedWithTheirWorkflowsApisAndLastResult() throws Exception {
@@ -112,28 +107,7 @@ class ArazzoDocumentSummaryTest {
       WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
 
       assertEquals("API Pastry scenarios 1.0.0 (null)",
-            imported.getTitle() + " " + imported.getVersion() + " (" + imported.getFileName() + ")");
-   }
-
-   @Test
-   void aDocumentStoredBeforeTheWorkflowsPageIsListedWithoutWhatWasNotStored() throws Exception {
-      arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"), "pastry.arazzo.yaml");
-      WorkflowDocument storedBefore = workflowDocumentRepository.findByTitleAndVersion("API Pastry scenarios", "1.0.0");
-      storedBefore.setFormatVersion(null);
-      storedBefore.setFileName(null);
-      storedBefore.setImportDate(null);
-      storedBefore.setWorkflowDescriptions(null);
-      workflowDocumentRepository.persistOrUpdate(storedBefore);
-
-      List<ArazzoDocumentSummary> documents = arazzoDocumentService.getDocumentSummaries(null);
-
-      assertEquals(List.of("API Pastry scenarios 1.0.0 (null, ARAZZO null)"),
-            documents.stream().map(ArazzoDocumentSummaryTest::describe).toList());
-      assertNull(documents.get(0).importDate());
-      assertEquals(List.of(
-            "readThenReprice: 'null' 2 steps, not runnable [no API name and version for this source], NEVER_RUN",
-            "listThenReadFirst: 'null' 2 steps, not runnable [no API name and version for this source], NEVER_RUN"),
-            workflows(documents.get(0)));
+            imported.getTitle() + " " + imported.getVersion() + " (" + imported.getSourceArtifact() + ")");
    }
 
    @Test
@@ -149,8 +123,8 @@ class ArazzoDocumentSummaryTest {
       apiIsImported("api-pastry-2.0.openapi.yaml");
       apiIsImported("customer-api.openapi.yaml");
       arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
       arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
+      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
       arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       List<ArazzoDocumentSummary> documents = arazzoDocumentService.getDocumentSummaries(apiName);

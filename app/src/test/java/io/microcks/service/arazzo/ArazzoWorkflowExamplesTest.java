@@ -18,13 +18,12 @@ package io.microcks.service.arazzo;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.domain.workflow.WorkflowExamples;
-import io.microcks.domain.workflow.WorkflowMetadata;
+import io.microcks.service.arazzo.view.ArazzoWorkflowDetail;
 import io.microcks.domain.workflow.WorkflowStepExpectation;
 import io.microcks.domain.workflow.WorkflowExample;
 import io.microcks.domain.ServiceRef;
-import io.microcks.repository.workflow.WorkflowExamplesRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
+import io.microcks.repository.workflow.WorkflowDocumentRepository;
+import io.microcks.repository.workflow.WorkflowExampleRepository;
 import io.microcks.artifact.MockRepositoryImportException;
 
 import org.junit.jupiter.api.Test;
@@ -53,6 +52,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *   Scenario: Examples of a document that is not imported are refused
  *   Scenario: Re-importing the examples replaces those of the document
  *   Scenario: Linking the sources again leaves the examples as they are
+ *   Scenario: An example removed from its file is gone when the file is imported again
+ *   Scenario: Importing the file of a document again leaves the examples of its other files
+ *   Scenario: Importing the document again keeps its examples
  * </pre>
  * @author SebastienDegodez
  */
@@ -72,25 +74,25 @@ class ArazzoWorkflowExamplesTest {
    private ArazzoImportService arazzoImportService;
 
    @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
+   private WorkflowDocumentRepository workflowDocumentRepository;
 
    @Inject
-   private WorkflowExamplesRepository workflowExamplesRepository;
+   private WorkflowExampleRepository workflowExampleRepository;
 
    @Test
    void theExamplesAreImportedForTheDocumentWithoutTouchingTheLinksOfItsSources() throws Exception {
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
       arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
-      WorkflowExamples imported = arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"));
+      WorkflowDocument document = arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"));
 
       assertEquals(List.of(
             "readThenReprice/eclair-repriced inputs {newPrice=2.6, pastry=Eclair Cafe} outputs {after=2.6, before=2.5}",
             "readThenReprice/millefeuille-repriced inputs {newPrice=4.5, pastry=Millefeuille}",
             "listThenReadFirst/unknown-first-pastry steps [list 200 {first=Baba Rhum}, readFirst 404] stops at readFirst"),
-            imported.getExamples().stream().map(ArazzoWorkflowExamplesTest::describe).toList());
+            examplesOf(document));
       assertEquals(Map.of("pastryApi", "API Pastry - 2.0 2.0.0"),
-            sourcesOf(workflowMetadataRepository.findByNameAndVersion("API Pastry scenarios", "1.0.0")));
+            sourcesOf(workflowDocumentRepository.findByTitleAndVersion("API Pastry scenarios", "1.0.0")));
    }
 
    @Test
@@ -111,17 +113,53 @@ class ArazzoWorkflowExamplesTest {
 
       assertEquals(List.of("tartelette-repriced"), exampleNames(document, "readThenReprice"));
       assertEquals(List.of(), exampleNames(document, "listThenReadFirst"));
-      assertEquals(1, workflowExamplesRepository.count());
+      assertEquals(1, workflowExampleRepository.count());
+   }
+
+   @Test
+   void anExampleRemovedFromItsFileIsGoneWhenTheFileIsImportedAgain() throws Exception {
+      WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
+      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"), "recorded.arazzo-examples.yaml");
+
+      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded-without-millefeuille"),
+            "recorded.arazzo-examples.yaml");
+
+      assertEquals(List.of("eclair-repriced"), exampleNames(document, "readThenReprice"));
+      assertEquals(List.of("unknown-first-pastry"), exampleNames(document, "listThenReadFirst"));
+   }
+
+   @Test
+   void importingTheFileOfADocumentAgainLeavesTheExamplesOfItsOtherFiles() throws Exception {
+      WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
+      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"), "recorded.arazzo-examples.yaml");
+      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "numbers"), "numbers.arazzo-examples.yaml");
+
+      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded-without-millefeuille"),
+            "recorded.arazzo-examples.yaml");
+
+      assertEquals(List.of("eclair-repriced", "tartelette-repriced"),
+            exampleNames(document, "readThenReprice").stream().sorted().toList());
+   }
+
+   @Test
+   void importingTheDocumentAgainKeepsItsExamples() throws Exception {
+      WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
+      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"));
+
+      arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
+
+      assertEquals(List.of("eclair-repriced", "millefeuille-repriced"), exampleNames(document, "readThenReprice"));
+      assertEquals(List.of("unknown-first-pastry"), exampleNames(document, "listThenReadFirst"));
    }
 
    @Test
    void anExpectedStatusIsAnyExactHttpStatusCode() throws Exception {
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
 
-      WorkflowExamples imported = arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "status-bounds"));
+      WorkflowDocument document = arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "status-bounds"));
 
       assertEquals(List.of("listThenReadFirst/unknown-first-pastry steps [list 100, readFirst 599]"),
-            imported.getExamples().stream().map(ArazzoWorkflowExamplesTest::describe).toList());
+            examplesOf(document));
    }
 
    /** Examples with one that does not fit its workflow, or for a document that is not imported, are refused whole. */
@@ -146,7 +184,7 @@ class ArazzoWorkflowExamplesTest {
             () -> arazzoDocumentService.importArazzoExamples(content));
 
       assertEquals(reason, refusal.getMessage());
-      assertEquals(0, workflowExamplesRepository.count());
+      assertEquals(0, workflowExampleRepository.count());
    }
 
    @Test
@@ -165,42 +203,50 @@ class ArazzoWorkflowExamplesTest {
    void changingTheLinkOfTheSourcesKeepsTheExamples() throws Exception {
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
       arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"));
-      String examplesId = workflowExamplesRepository.listAll().get(0).getId();
+      List<String> exampleIds = workflowExampleRepository.listAll().stream().map(WorkflowExample::getId).sorted()
+            .toList();
 
       arazzoImportService.relinkSources(document.getId(),
             Map.of("pastryApi", new ServiceRef(null, "API Pastry - 2.0", "2.0.0")));
 
       assertEquals(List.of("eclair-repriced", "millefeuille-repriced"), exampleNames(document, "readThenReprice"));
       assertEquals(List.of("unknown-first-pastry"), exampleNames(document, "listThenReadFirst"));
-      assertEquals(List.of(examplesId),
-            workflowExamplesRepository.listAll().stream().map(WorkflowExamples::getId).toList());
+      assertEquals(exampleIds,
+            workflowExampleRepository.listAll().stream().map(WorkflowExample::getId).sorted().toList());
    }
 
    private List<String> exampleNames(WorkflowDocument document, String workflowId) {
       return arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId).orElseThrow().examples().stream()
-            .map(WorkflowExample::name).toList();
+            .map(ArazzoWorkflowDetail.Example::name).toList();
    }
 
-   private static Map<String, String> sourcesOf(WorkflowMetadata metadata) {
-      return metadata.getSources().entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
+   /** The examples of a document, by workflow in the order of the document. */
+   private List<String> examplesOf(WorkflowDocument document) {
+      return document.workflowIds().stream()
+            .flatMap(workflowId -> arazzoDocumentService.getExamples(document, workflowId).stream())
+            .map(ArazzoWorkflowExamplesTest::describe).toList();
+   }
+
+   private static Map<String, String> sourcesOf(WorkflowDocument document) {
+      return document.links().entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
             source -> source.getValue().getName() + " " + source.getValue().getVersion()));
    }
 
    /** An example as its workflow, name, then what it gives and expects, each part only when the examples give it. */
    static String describe(WorkflowExample example) {
-      StringBuilder description = new StringBuilder(example.workflowId() + "/" + example.name());
-      if (!example.inputs().isEmpty()) {
-         description.append(" inputs ").append(sorted(example.inputs()));
+      StringBuilder description = new StringBuilder(example.getWorkflowId() + "/" + example.getName());
+      if (!example.getInputs().isEmpty()) {
+         description.append(" inputs ").append(sorted(example.getInputs()));
       }
-      if (!example.outputs().isEmpty()) {
-         description.append(" outputs ").append(sorted(example.outputs()));
+      if (!example.getOutputs().isEmpty()) {
+         description.append(" outputs ").append(sorted(example.getOutputs()));
       }
-      if (!example.steps().isEmpty()) {
+      if (!example.getSteps().isEmpty()) {
          description.append(" steps ")
-               .append(example.steps().stream().map(ArazzoWorkflowExamplesTest::describe).toList());
+               .append(example.getSteps().stream().map(ArazzoWorkflowExamplesTest::describe).toList());
       }
-      if (example.stopsAt() != null) {
-         description.append(" stops at ").append(example.stopsAt());
+      if (example.getStopsAt() != null) {
+         description.append(" stops at ").append(example.getStopsAt());
       }
       return description.toString();
    }

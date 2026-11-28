@@ -228,9 +228,9 @@ public class ArazzoRunService {
          return Optional.empty();
       }
       WorkflowExample example = arazzoDocumentService.getExamples(found.get(), workflowId).stream()
-            .filter(candidate -> candidate.name().equals(exampleName)).findFirst().orElseThrow(
+            .filter(candidate -> candidate.getName().equals(exampleName)).findFirst().orElseThrow(
                   () -> new ArazzoRunRefusedException("Workflow " + workflowId + " has no example " + exampleName));
-      return Optional.of(launch(found.get(), workflowId, example.inputs(), timeout, implementations, validateSchema,
+      return Optional.of(launch(found.get(), workflowId, example.getInputs(), timeout, implementations, validateSchema,
             ArazzoExampleJudge.expecting(example)));
    }
 
@@ -255,11 +255,11 @@ public class ArazzoRunService {
       List<ArazzoExampleLaunch> launches = new ArrayList<>();
       for (WorkflowExample example : arazzoDocumentService.getExamples(found.get(), workflowId)) {
          try {
-            WorkflowResult run = launch(found.get(), workflowId, example.inputs(), timeout, implementations,
+            WorkflowResult run = launch(found.get(), workflowId, example.getInputs(), timeout, implementations,
                   validateSchema, ArazzoExampleJudge.expecting(example));
-            launches.add(new ArazzoExampleLaunch(example.name(), run.getId(), run.getNumber(), null));
+            launches.add(new ArazzoExampleLaunch(example.getName(), run.getId(), run.getNumber(), null));
          } catch (ArazzoRunRefusedException arre) {
-            launches.add(new ArazzoExampleLaunch(example.name(), null, null, arre.getMessage()));
+            launches.add(new ArazzoExampleLaunch(example.getName(), null, null, arre.getMessage()));
          }
       }
       return Optional.of(launches);
@@ -269,7 +269,7 @@ public class ArazzoRunService {
    private Optional<WorkflowDocument> documentWith(String documentId, String workflowId)
          throws ArazzoRunRefusedException {
       Optional<WorkflowDocument> found = arazzoDocumentService.getDocument(documentId);
-      if (found.isPresent() && !found.get().getWorkflowIds().contains(workflowId)) {
+      if (found.isPresent() && !found.get().workflowIds().contains(workflowId)) {
          throw new ArazzoRunRefusedException("Unknown workflow: " + workflowId);
       }
       return found;
@@ -291,7 +291,7 @@ public class ArazzoRunService {
       }
       Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
       ArazzoWorkflowStatus status = ArazzoDocumentService.status(workflowId,
-            document.getWorkflowCalls().get(workflowId), sources);
+            document.calls(workflowId), sources);
       if (!status.runnable()) {
          throw new ArazzoRunRefusedException(
                "Workflow " + workflowId + " cannot run: " + String.join(", ", status.reasons()));
@@ -329,9 +329,9 @@ public class ArazzoRunService {
       run.setOrigin(origin);
       WorkflowResult launched = workflowResultRepository.save(run);
       try {
-         arazzoMinionClient.launch(new ArazzoRunRequest(launched.getId(), workflowId, document.getContent(),
-               givenInputs, targets(linked, baseUrls, validateSchema), launched.getTimeout(), authorizationOf(secret),
-               validateSchema));
+         arazzoMinionClient.launch(new ArazzoRunRequest(launched.getId(), workflowId,
+               arazzoDocumentService.contentOf(document), givenInputs, targets(linked, baseUrls, validateSchema),
+               launched.getTimeout(), authorizationOf(secret), validateSchema));
       } catch (ArazzoMinionException ame) {
          launched.setStatus(WorkflowRunStatus.FAILURE);
          launched.setMessage(ame.getMessage());
@@ -344,14 +344,14 @@ public class ArazzoRunService {
    /**
     * The inputs a run of the workflow needs that are not given, or given as null; in the order the kernel gives them.
     */
-   private static List<String> missingInputs(WorkflowDocument document, String workflowId,
+   private List<String> missingInputs(WorkflowDocument document, String workflowId,
          Map<String, Object> givenInputs) {
       return workflowOf(document, workflowId).map(ArazzoDataFlow::neededInputs).orElse(List.of()).stream()
             .filter(inputName -> givenInputs.get(inputName) == null).toList();
    }
 
-   private static Optional<ArazzoWorkflow> workflowOf(WorkflowDocument document, String workflowId) {
-      return ArazzoWorkflowReader.workflow(ArazzoWorkflowService.parse(document.getContent()), workflowId);
+   private Optional<ArazzoWorkflow> workflowOf(WorkflowDocument document, String workflowId) {
+      return arazzoDocumentService.workflowOf(document, workflowId);
    }
 
    /**

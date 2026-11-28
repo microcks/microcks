@@ -15,6 +15,7 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.domain.workflow.WorkflowStep;
 import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.service.arazzo.view.ArazzoApiUsage;
 import io.microcks.domain.workflow.WorkflowDocument;
@@ -79,8 +80,8 @@ public class ArazzoWorkflowService {
     * @return The workflow, empty if the document or the workflow does not exist
     */
    public Optional<ArazzoWorkflowDetail> getWorkflowDetail(String documentId, String workflowId) {
-      return workflowDocumentRepository.findByIdOptional(documentId).flatMap(document -> ArazzoWorkflowReader
-            .workflow(parse(document.getContent()), workflowId).map(workflow -> detail(document, workflow)));
+      return workflowDocumentRepository.findByIdOptional(documentId).flatMap(document -> arazzoDocumentService
+            .workflowOf(document, workflowId).map(workflow -> detail(document, workflow)));
    }
 
    /**
@@ -94,8 +95,8 @@ public class ArazzoWorkflowService {
       for (WorkflowDocument document : workflowDocumentRepository.findAllSorted()) {
          Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
          List<ArazzoApiUsage.Workflow> workflows = new ArrayList<>();
-         for (String workflowId : document.getWorkflowIds()) {
-            List<WorkflowStepOperation> apiCalls = document.getWorkflowCalls().get(workflowId).stream()
+         for (String workflowId : document.workflowIds()) {
+            List<WorkflowStepOperation> apiCalls = document.calls(workflowId).stream()
                   .filter(call -> serviceId.equals(sources.get(call.sourceName()).serviceId())).toList();
             if (!apiCalls.isEmpty()) {
                workflows.add(new ArazzoApiUsage.Workflow(workflowId, ArazzoLastResult.NEVER_RUN));
@@ -131,8 +132,8 @@ public class ArazzoWorkflowService {
    private ArazzoWorkflowDetail detail(WorkflowDocument document, ArazzoWorkflow workflow) {
       Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
       return new ArazzoWorkflowDetail(document.getId(), document.getTitle(), document.getVersion(),
-            document.getFormat(), document.getFormatVersion(), document.getFileName(), document.getImportDate(),
-            document.getWorkflowIds(),
+            document.getFormat(), document.getFormatVersion(), document.getSourceArtifact(), document.getImportDate(),
+            document.workflowIds(),
             sources.values().stream().map(source -> sourceDescription(source, document)).toList(),
             workflow.workflowId(), workflow.summary(), workflow.description(), inputs(workflow),
             workflow.steps().stream().map(step -> step(step, workflow, sources)).toList(), workflow.outputs(),
@@ -142,9 +143,10 @@ public class ArazzoWorkflowService {
                   .toList(),
             ArazzoDocumentService.withAsyncSteps(
                   ArazzoDocumentService.status(workflow.workflowId(),
-                        document.getWorkflowCalls().get(workflow.workflowId()), sources),
+                        document.calls(workflow.workflowId()), sources),
                   ArazzoDocumentService.asyncStepIds(workflow)),
-            arazzoDocumentService.getExamples(document, workflow.workflowId()));
+            arazzoDocumentService.getExamples(document, workflow.workflowId()).stream()
+                  .map(ArazzoWorkflowDetail.Example::of).toList());
    }
 
    /** The inputs steps use or the workflow declares, then those only its outputs use or its schema requires. */
@@ -168,11 +170,10 @@ public class ArazzoWorkflowService {
     */
    private static ArazzoWorkflowDetail.Source sourceDescription(ResolvedSource source, WorkflowDocument document) {
       Set<String> usedOperationIds = new HashSet<>();
-      document.getWorkflowCalls().values()
-            .forEach(calls -> calls.stream()
-                  .filter(call -> call.sourceName().equals(source.link().sourceName()) && call.operationId() != null
-                        && source.operations().containsKey(call.operationId()))
-                  .forEach(call -> usedOperationIds.add(call.operationId())));
+      document.getWorkflows().forEach(workflow -> workflow.steps().stream().map(WorkflowStep::operation)
+            .filter(call -> call.sourceName().equals(source.link().sourceName()) && call.operationId() != null
+                  && source.operations().containsKey(call.operationId()))
+            .forEach(call -> usedOperationIds.add(call.operationId())));
       return new ArazzoWorkflowDetail.Source(source.link(), source.serviceId(),
             ArazzoDocumentService.unlinkedReason(source.link()), source.operations().size(), usedOperationIds.size());
    }

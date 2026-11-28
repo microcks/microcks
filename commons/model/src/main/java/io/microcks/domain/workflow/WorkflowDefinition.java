@@ -13,21 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.microcks.repository.workflow;
+package io.microcks.domain.workflow;
 
-import io.microcks.repository.ObjectIdRepository;
-import io.microcks.domain.workflow.WorkflowExamples;
-
-import jakarta.enterprise.context.ApplicationScoped;
+import java.util.List;
 
 /**
- * Repository for the ArazzoExamples imported into Microcks.
+ * A workflow of a document, as Microcks deduces it when the document is imported: its id and its steps in order.
+ * @param workflowId The id of the workflow in its document
+ * @param steps      The steps of the workflow, in the order of the document
  * @author SebastienDegodez
  */
-@ApplicationScoped
-public class WorkflowExamplesRepository implements ObjectIdRepository<WorkflowExamples> {
-
-   public WorkflowExamples findByNameAndVersion(String name, String version) {
-      return find("name = ?1 and version = ?2", name, version).firstResult();
-   }
+public record WorkflowDefinition(String workflowId, List<WorkflowStep> steps) {
 }

@@ -53,7 +53,7 @@ class ArazzoDocumentServiceTest {
 
       WorkflowDocument imported = repository.findByTitleAndVersion("API Pastry scenarios", "1.0.0");
       assertNotNull(imported);
-      assertEquals(List.of("readThenReprice", "listThenReadFirst"), imported.getWorkflowIds());
+      assertEquals(List.of("readThenReprice", "listThenReadFirst"), imported.workflowIds());
    }
 
    /** The stored model does not assume a workflow is Arazzo: it says which format, in which version. */
@@ -73,7 +73,7 @@ class ArazzoDocumentServiceTest {
 
       WorkflowDocument imported = repository.findByTitleAndVersion("API Pastry scenarios", "1.0.0");
       assertNotNull(imported);
-      assertEquals(content, imported.getContent());
+      assertEquals(content, service.contentOf(imported));
    }
 
    @Test
@@ -85,7 +85,7 @@ class ArazzoDocumentServiceTest {
 
       WorkflowDocument imported = repository.findByTitleAndVersion("API Pastry scenarios", "1.0.0");
       assertNotNull(imported);
-      assertEquals(revision, imported.getContent());
+      assertEquals(revision, service.contentOf(imported));
    }
 
    @Test
@@ -129,7 +129,7 @@ class ArazzoDocumentServiceTest {
       service.importArazzoDocument(fixture("pastry-revision.arazzo.yaml"));
 
       assertEquals(List.of("API Pastry scenarios 1.0.0: [readThenReprice, listThenReadFirst, repriceAll]"), repository
-            .findAll().stream().map(d -> d.getTitle() + " " + d.getVersion() + ": " + d.getWorkflowIds()).toList());
+            .findAll().stream().map(d -> d.getTitle() + " " + d.getVersion() + ": " + d.workflowIds()).toList());
    }
 
    @Test

@@ -15,27 +15,24 @@
  */
 package io.microcks.repository.workflow;
 
+import io.microcks.domain.workflow.WorkflowResource;
 import io.microcks.repository.ObjectIdRepository;
-import io.microcks.domain.workflow.WorkflowMetadata;
 
-import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
-
-import java.util.List;
+import org.bson.Document;
 
 /**
- * Repository for the ArazzoMetadata imported into Microcks.
+ * Repository for the raw artifacts of the workflow documents.
  * @author SebastienDegodez
  */
 @ApplicationScoped
-public class WorkflowMetadataRepository implements ObjectIdRepository<WorkflowMetadata> {
+public class WorkflowResourceRepository implements ObjectIdRepository<WorkflowResource> {
 
-   public WorkflowMetadata findByNameAndVersion(String name, String version) {
-      return find("name = ?1 and version = ?2", name, version).firstResult();
-   }
-
-   /** @return Every stored item, sorted by name then version. */
-   public List<WorkflowMetadata> findAllSorted() {
-      return listAll(Sort.by("name", "version"));
+   /**
+    * @param documentId The id of a workflow document
+    * @return Its main artifact, as it was imported; null when it has none
+    */
+   public WorkflowResource findMainByDocumentId(String documentId) {
+      return find(new Document("documentId", documentId).append("mainArtifact", true)).firstResult();
    }
 }

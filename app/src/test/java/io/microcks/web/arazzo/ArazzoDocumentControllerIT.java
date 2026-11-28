@@ -18,7 +18,6 @@ package io.microcks.web.arazzo;
 import io.microcks.web.AbstractBaseIT;
 import io.microcks.testsupport.http.ResponseEntity;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 import io.microcks.util.ObjectMapperFactory;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -46,13 +45,10 @@ class ArazzoDocumentControllerIT extends AbstractBaseIT {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
 
    @AfterEach
    void deleteDocumentsAndOverlays() {
       workflowDocumentRepository.deleteAll();
-      workflowMetadataRepository.deleteAll();
    }
 
    @Test

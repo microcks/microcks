@@ -20,9 +20,12 @@ import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.service.arazzo.view.ArazzoDocumentSummary;
 import io.microcks.service.arazzo.view.ArazzoSourceLink;
-import io.microcks.domain.workflow.WorkflowExamples;
-import io.microcks.domain.workflow.WorkflowMetadata;
+import io.microcks.domain.workflow.WorkflowDefinition;
 import io.microcks.domain.workflow.WorkflowExample;
+import io.microcks.domain.workflow.WorkflowResource;
+import io.microcks.domain.workflow.WorkflowSource;
+import io.microcks.domain.workflow.WorkflowStep;
+import io.microcks.domain.workflow.WorkflowStepParameter;
 import io.microcks.service.arazzo.view.ArazzoWorkflowStatus;
 import io.microcks.domain.Resource;
 import io.microcks.domain.ResourceType;
@@ -30,8 +33,8 @@ import io.microcks.domain.Service;
 import io.microcks.domain.ServiceRef;
 import io.microcks.service.arazzo.view.WorkflowRunSummary;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowExamplesRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
+import io.microcks.repository.workflow.WorkflowExampleRepository;
+import io.microcks.repository.workflow.WorkflowResourceRepository;
 import io.microcks.repository.ResourceRepository;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.artifact.MockRepositoryImportException;
@@ -74,8 +77,8 @@ public class ArazzoDocumentService {
    private static final String NO_API_NAME_AND_VERSION = "no API name and version for this source";
 
    private final WorkflowDocumentRepository workflowDocumentRepository;
-   private final WorkflowMetadataRepository workflowMetadataRepository;
-   private final WorkflowExamplesRepository workflowExamplesRepository;
+   private final WorkflowResourceRepository workflowResourceRepository;
+   private final WorkflowExampleRepository workflowExampleRepository;
    private final ServiceRepository serviceRepository;
    private final ResourceRepository resourceRepository;
    private final ArazzoRunHistoryService arazzoRunHistoryService;
@@ -83,20 +86,20 @@ public class ArazzoDocumentService {
    /**
     * Build a new ArazzoDocumentService with its required dependencies.
     * @param workflowDocumentRepository The repository of imported Arazzo documents
-    * @param workflowMetadataRepository The repository of imported ArazzoMetadata
-    * @param workflowExamplesRepository The repository of imported ArazzoExamples
-    * @param serviceRepository        The repository of the APIs the source descriptions are linked to
-    * @param resourceRepository       The repository of the contracts that define the operations of these APIs
-    * @param arazzoRunHistoryService  The service reading the runs history, for the last run of each workflow
+    * @param workflowResourceRepository The repository of the raw Arazzo documents
+    * @param workflowExampleRepository  The repository of the examples of the workflows
+    * @param serviceRepository          The repository of the APIs the source descriptions are linked to
+    * @param resourceRepository         The repository of the contracts that define the operations of these APIs
+    * @param arazzoRunHistoryService    The service reading the runs history, for the last run of each workflow
     */
    @Inject
    public ArazzoDocumentService(WorkflowDocumentRepository workflowDocumentRepository,
-         WorkflowMetadataRepository workflowMetadataRepository, WorkflowExamplesRepository workflowExamplesRepository,
+         WorkflowResourceRepository workflowResourceRepository, WorkflowExampleRepository workflowExampleRepository,
          ServiceRepository serviceRepository, ResourceRepository resourceRepository,
          ArazzoRunHistoryService arazzoRunHistoryService) {
       this.workflowDocumentRepository = workflowDocumentRepository;
-      this.workflowMetadataRepository = workflowMetadataRepository;
-      this.workflowExamplesRepository = workflowExamplesRepository;
+      this.workflowResourceRepository = workflowResourceRepository;
+      this.workflowExampleRepository = workflowExampleRepository;
       this.serviceRepository = serviceRepository;
       this.resourceRepository = resourceRepository;
       this.arazzoRunHistoryService = arazzoRunHistoryService;
@@ -153,54 +156,111 @@ public class ArazzoDocumentService {
 
    /**
     * Import an Arazzo document uploaded from a file, so that its workflows are kept in Microcks with that file name.
-    * @param content  The document as uploaded, in YAML or JSON
-    * @param fileName The name of the file the document was uploaded from; null when it is not known
+    * Importing the document again keeps the links of its sources and its examples.
+    * @param content        The document as uploaded, in YAML or JSON
+    * @param sourceArtifact The name of the file the document was uploaded from; null when it is not known
     * @return The imported document
     * @throws MockRepositoryImportException if the document cannot be imported
     */
-   public WorkflowDocument importArazzoDocument(String content, String fileName) throws MockRepositoryImportException {
-      return save(document(parse(content), content), fileName);
+   public WorkflowDocument importArazzoDocument(String content, String sourceArtifact)
+         throws MockRepositoryImportException {
+      return save(document(parse(content)), content, sourceArtifact);
    }
 
    /**
-    * Read an Arazzo document without storing it.
-    * @param parsed  The document, parsed from YAML or JSON
-    * @param content The document as uploaded
+    * Read an Arazzo document without storing it: its workflows with the operation each step calls, and its source
+    * descriptions, linked to no API.
+    * @param parsed The document, parsed from YAML or JSON
     * @return The document, not stored yet
     * @throws MockRepositoryImportException if the document is outside of the subset Microcks supports
     */
-   static WorkflowDocument document(JsonNode parsed, String content) throws MockRepositoryImportException {
+   static WorkflowDocument document(JsonNode parsed) throws MockRepositoryImportException {
       ArazzoDescription description = read(parsed);
       WorkflowDocument document = new WorkflowDocument();
       document.setTitle(description.title());
       document.setVersion(description.version());
-      document.setWorkflowIds(description.workflowIds());
-      document.setSourceNames(ArazzoDocumentReader.sourceDescriptionNames(parsed));
-      document.setWorkflowCalls(stepCalls(ArazzoDocumentReader.workflowCalls(parsed)));
       document.setFormat(WorkflowFormat.ARAZZO);
       document.setFormatVersion(ArazzoDocumentReader.arazzoVersion(parsed));
-      document.setWorkflowDescriptions(ArazzoDocumentReader.workflowDescriptions(parsed));
-      document.setContent(content);
+      document.setWorkflows(description.workflowIds().stream().map(workflowId -> new WorkflowDefinition(workflowId,
+            ArazzoWorkflowReader.workflow(parsed, workflowId).map(ArazzoDocumentService::stepsOf).orElse(List.of())))
+            .toList());
+      LinkedHashMap<String, WorkflowSource> sources = new LinkedHashMap<>();
+      ArazzoDocumentReader.sourceDescriptionNames(parsed)
+            .forEach(sourceName -> sources.put(sourceName, new WorkflowSource(null, null)));
+      document.setSources(sources);
       return document;
    }
 
+   private static List<WorkflowStep> stepsOf(ArazzoWorkflow workflow) {
+      return workflow.steps().stream()
+            .map(step -> new WorkflowStep(step.stepId(), declaredOf(step.call()),
+                  step.parameters().stream()
+                        .map(parameter -> new WorkflowStepParameter(parameter.name(), parameter.in(),
+                              parameter.value()))
+                        .toList(),
+                  step.requestBody() == null ? Map.of() : step.requestBody().replacements(), step.outputs()))
+            .toList();
+   }
+
    /**
-    * Store a document read by {@link #document(JsonNode, String)}.
-    * @param document The document to store
-    * @param fileName The name of the file the document was uploaded from; null when it is not known
+    * Store a document read by {@link #document(JsonNode)}, with its raw contract. A document already imported with the
+    * same title and version is updated: it keeps the links of the sources it still describes, and its examples.
+    * @param document       The document to store
+    * @param content        The document as uploaded
+    * @param sourceArtifact The name of the file the document was uploaded from; null when it is not known
     * @return The stored document
     */
-   WorkflowDocument save(WorkflowDocument document, String fileName) {
-      // Re-importing the same title and version updates the existing document.
+   WorkflowDocument save(WorkflowDocument document, String content, String sourceArtifact) {
       WorkflowDocument existing = workflowDocumentRepository.findByTitleAndVersion(document.getTitle(),
             document.getVersion());
       if (existing != null) {
          document.setId(existing.getId());
+         document.setSources(document.sourcesLinkedTo(existing.links()));
       }
-      document.setFileName(fileName);
+      document.setSourceArtifact(sourceArtifact);
       document.setImportDate(new Date());
       workflowDocumentRepository.persistOrUpdate(document);
+      WorkflowResource resource = workflowResourceRepository.findMainByDocumentId(document.getId());
+      if (resource == null) {
+         resource = new WorkflowResource();
+         resource.setDocumentId(document.getId());
+         resource.setMainArtifact(true);
+      }
+      resource.setName(sourceArtifact == null ? document.getTitle() + "-" + document.getVersion() : sourceArtifact);
+      resource.setFormat(document.getFormat());
+      resource.setContent(content);
+      resource.setSourceArtifact(sourceArtifact);
+      workflowResourceRepository.persistOrUpdate(resource);
       return document;
+   }
+
+   /**
+    * @param document An imported Arazzo document
+    * @return The document as it was imported, read from its raw contract; null when it has none
+    */
+   public String contentOf(WorkflowDocument document) {
+      WorkflowResource resource = document.getId() == null ? null
+            : workflowResourceRepository.findMainByDocumentId(document.getId());
+      return resource == null ? null : resource.getContent();
+   }
+
+   /**
+    * @param document An imported Arazzo document
+    * @return The document as it was imported, parsed; a missing node when it has no contract or it cannot be read
+    */
+   JsonNode parsedContentOf(WorkflowDocument document) {
+      String content = contentOf(document);
+      return content == null ? MissingNode.getInstance() : ArazzoWorkflowService.parse(content);
+   }
+
+   /**
+    * A workflow of an imported document, read from its raw contract.
+    * @param document   An imported Arazzo document
+    * @param workflowId The id of one of its workflows
+    * @return The workflow; empty if the document has no contract or no such workflow
+    */
+   Optional<ArazzoWorkflow> workflowOf(WorkflowDocument document, String workflowId) {
+      return ArazzoWorkflowReader.workflow(parsedContentOf(document), workflowId);
    }
 
    /**
@@ -235,12 +295,6 @@ public class ArazzoDocumentService {
       return workflowDocumentRepository.findByIdOptional(documentId);
    }
 
-   /** A document stored before workflow descriptions were kept has none. */
-   private static String description(WorkflowDocument document, String workflowId) {
-      Map<String, String> descriptions = document.getWorkflowDescriptions();
-      return descriptions == null ? null : descriptions.get(workflowId);
-   }
-
    /** A document uses an API when its ArazzoMetadata maps one of its sources to it, whether this API exists or not. */
    private static boolean mapsToApi(Map<String, ResolvedSource> sources, String apiName) {
       return sources.values().stream().anyMatch(source -> apiName.equals(source.link().apiName()));
@@ -257,93 +311,104 @@ public class ArazzoDocumentService {
    private ArazzoDocumentSummary summary(WorkflowDocument document, Map<String, ResolvedSource> sources) {
       List<ArazzoDocumentSummary.Source> sourceSummaries = sources.values().stream().map(ResolvedSource::summary)
             .toList();
-      List<ArazzoDocumentSummary.Workflow> workflowSummaries = statuses(document, sources).stream().map(status -> {
-         WorkflowRunSummary lastRun = arazzoRunHistoryService.getLastRun(document.getId(), status.workflowId());
-         return new ArazzoDocumentSummary.Workflow(status, description(document, status.workflowId()),
-               document.getWorkflowCalls().get(status.workflowId()).size(), ArazzoRunHistoryService.lastResult(lastRun),
-               lastRun);
-      }).toList();
+      JsonNode content = parsedContentOf(document);
+      Map<String, String> descriptions = ArazzoDocumentReader.workflowDescriptions(content);
+      List<ArazzoDocumentSummary.Workflow> workflowSummaries = statuses(document, content, sources).stream()
+            .map(status -> {
+               WorkflowRunSummary lastRun = arazzoRunHistoryService.getLastRun(document.getId(), status.workflowId());
+               return new ArazzoDocumentSummary.Workflow(status, descriptions.get(status.workflowId()),
+                     document.calls(status.workflowId()).size(), ArazzoRunHistoryService.lastResult(lastRun), lastRun);
+            }).toList();
       return new ArazzoDocumentSummary(document.getId(), document.getTitle(), document.getVersion(),
-            document.getFormat(), document.getFormatVersion(), document.getFileName(), document.getImportDate(),
+            document.getFormat(), document.getFormatVersion(), document.getSourceArtifact(), document.getImportDate(),
             sourceSummaries, workflowSummaries);
    }
 
    /**
     * Import an ArazzoMetadata, that gives the Microcks API name and version of each source description of the Arazzo
-    * document with the same title and version. Re-importing the same name and version replaces the existing one.
+    * document with the same title and version, which must be imported first: the links are merged into that document,
+    * replacing its existing links.
     * @param content The ArazzoMetadata as uploaded, in YAML or JSON
-    * @return The imported ArazzoMetadata
+    * @return The document the ArazzoMetadata links the sources of
     * @throws MockRepositoryImportException if the ArazzoMetadata cannot be imported
     */
-   public WorkflowMetadata importArazzoMetadata(String content) throws MockRepositoryImportException {
+   public WorkflowDocument importArazzoMetadata(String content) throws MockRepositoryImportException {
       JsonNode artifact = parse(content);
-      Map<String, ServiceRef> sources = new HashMap<>();
+      String name = requiredMetadata(artifact, "name", ARAZZO_METADATA_KIND);
+      String version = requiredMetadata(artifact, "version", ARAZZO_METADATA_KIND);
+      WorkflowDocument document = workflowDocumentRepository.findByTitleAndVersion(name, version);
+      if (document == null) {
+         throw new MockRepositoryImportException(
+               "Import the Arazzo document " + name + " " + version + " before its metadata");
+      }
+      Map<String, ServiceRef> links = new HashMap<>();
       for (Map.Entry<String, JsonNode> source : artifact.path("sources").properties()) {
-         sources.put(source.getKey(), new ServiceRef(null, source.getValue().path("name").asText(),
+         links.put(source.getKey(), new ServiceRef(null, source.getValue().path("name").asText(),
                source.getValue().path("version").asText()));
       }
-      String name = requiredMetadata(artifact, "name", "ArazzoMetadata");
-      String version = requiredMetadata(artifact, "version", "ArazzoMetadata");
-      saveSources(name, version, sources);
-      return workflowMetadataRepository.findByNameAndVersion(name, version);
+      return saveSources(document, links);
    }
 
    /**
     * Import an ArazzoExamples, that records examples of the workflows of the Arazzo document with the same title and
-    * version, which must be imported first. Re-importing replaces the examples of that document.
+    * version, which must be imported first. Importing the file again replaces the examples it gave before, the
+    * examples of the other files of the document being kept.
     * @param content The ArazzoExamples as uploaded, in YAML or JSON
-    * @return The imported ArazzoExamples
+    * @return The document the ArazzoExamples records examples of
     * @throws MockRepositoryImportException if the ArazzoExamples cannot be imported
     */
-   public WorkflowExamples importArazzoExamples(String content) throws MockRepositoryImportException {
+   public WorkflowDocument importArazzoExamples(String content) throws MockRepositoryImportException {
+      return importArazzoExamples(content, null);
+   }
+
+   /**
+    * Import an ArazzoExamples uploaded from a file, as {@link #importArazzoExamples(String)} does.
+    * @param content        The ArazzoExamples as uploaded, in YAML or JSON
+    * @param sourceArtifact The name of the file the ArazzoExamples was uploaded from; null when it is not known
+    * @return The document the ArazzoExamples records examples of
+    * @throws MockRepositoryImportException if the ArazzoExamples cannot be imported
+    */
+   public WorkflowDocument importArazzoExamples(String content, String sourceArtifact)
+         throws MockRepositoryImportException {
       JsonNode artifact = parse(content);
-      String name = requiredMetadata(artifact, "name", "ArazzoExamples");
-      String version = requiredMetadata(artifact, "version", "ArazzoExamples");
+      String name = requiredMetadata(artifact, "name", ARAZZO_EXAMPLES_KIND);
+      String version = requiredMetadata(artifact, "version", ARAZZO_EXAMPLES_KIND);
       WorkflowDocument document = workflowDocumentRepository.findByTitleAndVersion(name, version);
       if (document == null) {
          throw new MockRepositoryImportException(
                "Import the Arazzo document " + name + " " + version + " before its examples");
       }
-      WorkflowExamples arazzoExamples = workflowExamplesRepository.findByNameAndVersion(name, version);
-      if (arazzoExamples == null) {
-         arazzoExamples = new WorkflowExamples();
-         arazzoExamples.setName(name);
-         arazzoExamples.setVersion(version);
+      List<WorkflowExample> examples = ArazzoExamplesReader.read(artifact.path("workflows"),
+            parsedContentOf(document));
+      workflowExampleRepository.deleteByDocumentIdAndSourceArtifact(document.getId(), sourceArtifact);
+      for (WorkflowExample example : examples) {
+         example.setDocumentId(document.getId());
+         example.setSourceArtifact(sourceArtifact);
+         workflowExampleRepository.persist(example);
       }
-      arazzoExamples.setExamples(ArazzoExamplesReader.read(artifact.path("workflows"), document));
-      workflowExamplesRepository.persistOrUpdate(arazzoExamples);
-      return arazzoExamples;
+      return document;
    }
 
    /**
-    * Store the links of the source descriptions of an Arazzo document in its ArazzoMetadata, replacing the existing
-    * links.
-    * @param name    The title of the Arazzo document
-    * @param version The version of the Arazzo document
-    * @param sources The Microcks API each linked source description is linked to, by name
+    * Store the links of the source descriptions of an Arazzo document in the document, replacing the existing links.
+    * @param document The Arazzo document
+    * @param links    The Microcks API each linked source description is linked to, by name; a source absent or mapped
+    *                 to null is linked to no API
+    * @return The document, with these links
     */
-   void saveSources(String name, String version, Map<String, ServiceRef> sources) {
-      WorkflowMetadata arazzoMetadata = workflowMetadataRepository.findByNameAndVersion(name, version);
-      if (arazzoMetadata == null) {
-         arazzoMetadata = new WorkflowMetadata();
-         arazzoMetadata.setName(name);
-         arazzoMetadata.setVersion(version);
-      }
-      arazzoMetadata.setSources(sources);
-      workflowMetadataRepository.persistOrUpdate(arazzoMetadata);
+   WorkflowDocument saveSources(WorkflowDocument document, Map<String, ServiceRef> links) {
+      document.setSources(document.sourcesLinkedTo(links));
+      workflowDocumentRepository.persistOrUpdate(document);
+      return document;
    }
 
    /**
     * @param document   An imported Arazzo document
     * @param workflowId The id of a workflow of that document
-    * @return The recorded examples of that workflow, in the order of the ArazzoExamples of the document
+    * @return The recorded examples of that workflow, in the order they were imported
     */
    public List<WorkflowExample> getExamples(WorkflowDocument document, String workflowId) {
-      WorkflowExamples arazzoExamples = workflowExamplesRepository.findByNameAndVersion(document.getTitle(),
-            document.getVersion());
-      return arazzoExamples == null ? List.of()
-            : arazzoExamples.getExamples().stream().filter(example -> example.workflowId().equals(workflowId))
-                  .toList();
+      return workflowExampleRepository.findByDocumentIdAndWorkflowId(document.getId(), workflowId);
    }
 
    /** An artifact is matched to its Arazzo document by its metadata name and version: without them, it is refused. */
@@ -376,13 +441,13 @@ public class ArazzoDocumentService {
     */
    public List<ArazzoWorkflowStatus> getWorkflowStatuses(String title, String version) {
       WorkflowDocument document = workflowDocumentRepository.findByTitleAndVersion(title, version);
-      return statuses(document, resolveSources(document));
+      return statuses(document, parsedContentOf(document), resolveSources(document));
    }
 
-   private static List<ArazzoWorkflowStatus> statuses(WorkflowDocument document, Map<String, ResolvedSource> sources) {
-      JsonNode content = ArazzoWorkflowService.parse(document.getContent());
-      return document.getWorkflowIds().stream()
-            .map(workflowId -> withAsyncSteps(status(workflowId, document.getWorkflowCalls().get(workflowId), sources),
+   private static List<ArazzoWorkflowStatus> statuses(WorkflowDocument document, JsonNode content,
+         Map<String, ResolvedSource> sources) {
+      return document.workflowIds().stream()
+            .map(workflowId -> withAsyncSteps(status(workflowId, document.calls(workflowId), sources),
                   ArazzoWorkflowReader.workflow(content, workflowId).map(ArazzoDocumentService::asyncStepIds)
                         .orElse(List.of())))
             .toList();
@@ -487,9 +552,7 @@ public class ArazzoDocumentService {
 
    /** Resolve each source description of a document, in the order of the document. */
    Map<String, ResolvedSource> resolveSources(WorkflowDocument document) {
-      WorkflowMetadata metadata = workflowMetadataRepository.findByNameAndVersion(document.getTitle(),
-            document.getVersion());
-      return resolveSources(document.getSourceNames(), metadata == null ? Map.of() : metadata.getSources());
+      return resolveSources(document.sourceNames(), document.links());
    }
 
    /**
@@ -594,14 +657,6 @@ public class ArazzoDocumentService {
          // A contract that cannot be read defines no operation.
          return MissingNode.getInstance();
       }
-   }
-
-   private static Map<String, List<WorkflowStepOperation>> stepCalls(
-         Map<String, List<ArazzoOperationCall>> workflowCalls) {
-      Map<String, List<WorkflowStepOperation>> stepCalls = new HashMap<>();
-      workflowCalls.forEach((workflowId, calls) -> stepCalls.put(workflowId,
-            calls.stream().map(ArazzoDocumentService::declaredOf).toList()));
-      return stepCalls;
    }
 
    /**

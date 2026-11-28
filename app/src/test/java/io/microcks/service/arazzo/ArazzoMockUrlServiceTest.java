@@ -15,6 +15,7 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.domain.workflow.WorkflowDefinition;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowRunStatus;
@@ -48,7 +49,7 @@ class ArazzoMockUrlServiceTest {
    void readThenRepriceIsLaunchedInProgress() throws Exception {
       WorkflowDocument document = new WorkflowDocument();
       document.setId("doc-1");
-      document.setWorkflowIds(List.of("readThenReprice"));
+      document.setWorkflows(List.of(new WorkflowDefinition("readThenReprice", List.of())));
       when(workflowDocumentRepository.findByTitleAndVersion("API Pastry scenarios", "1.0.0")).thenReturn(document);
       when(arazzoRunService.launchMockUrlRun("doc-1", "readThenReprice", Map.of())).thenReturn(Optional.of(inProgress));
       service.timeout = 2000L;

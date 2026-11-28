@@ -143,7 +143,7 @@ public class JobService {
       } else if (arazzoDocumentService.isArazzoMetadata(content)) {
          job.setArazzoDocumentRef(arazzoImportService.importArazzoMetadata(content));
       } else if (arazzoDocumentService.isArazzoExamples(content)) {
-         job.setArazzoDocumentRef(arazzoImportService.importArazzoExamples(content));
+         job.setArazzoDocumentRef(arazzoImportService.importArazzoExamples(content, artifactName));
       } else {
          List<Service> services = serviceService.importServiceDefinition(localFile, referenceResolver,
                new ArtifactInfo(artifactName, job.isMainArtifact()));

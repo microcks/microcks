@@ -17,6 +17,7 @@ package io.microcks.service.arazzo.view;
 
 import io.microcks.domain.workflow.WorkflowExample;
 import io.microcks.domain.workflow.WorkflowFormat;
+import io.microcks.domain.workflow.WorkflowStepExpectation;
 import io.microcks.domain.workflow.WorkflowStepOperation;
 import java.util.Date;
 import java.util.List;
@@ -49,7 +50,30 @@ public record ArazzoWorkflowDetail(String documentId, String title, String versi
       String formatVersion, String fileName, Date importDate, List<String> workflowIds, List<Source> sources,
       String workflowId, String summary, String description, List<Input> inputs,
       List<Step> steps, Map<String, String> outputs, List<DataPassing> dataPassings,
-      ArazzoWorkflowStatus status, List<WorkflowExample> examples) {
+      ArazzoWorkflowStatus status, List<Example> examples) {
+
+   /**
+    * A recorded example of the workflow, as its ArazzoExamples give it.
+    * @param workflowId The id of the workflow the example plays
+    * @param name       The name of the example in that workflow
+    * @param inputs     The inputs to run the workflow with, by name
+    * @param outputs    The outputs the workflow is expected to produce, by name; only those listed are checked
+    * @param steps      What each listed step is expected to show, in the order of the ArazzoExamples
+    * @param stopsAt    The step the workflow is expected to stop at; null when it is expected to run to its end
+    * @author SebastienDegodez
+    */
+   public record Example(String workflowId, String name, Map<String, Object> inputs, Map<String, Object> outputs,
+         List<WorkflowStepExpectation> steps, String stopsAt) {
+
+      /**
+       * @param example A recorded example of a workflow
+       * @return The example as the API shows it
+       */
+      public static Example of(WorkflowExample example) {
+         return new Example(example.getWorkflowId(), example.getName(), example.getInputs(), example.getOutputs(),
+               example.getSteps(), example.getStopsAt());
+      }
+   }
 
    /**
     * A step of an Arazzo workflow, as the API developer reads it.

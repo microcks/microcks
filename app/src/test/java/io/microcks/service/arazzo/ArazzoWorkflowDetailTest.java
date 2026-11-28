@@ -19,9 +19,10 @@ import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import io.microcks.domain.workflow.WorkflowDocument;
+import io.microcks.domain.workflow.WorkflowResource;
 import io.microcks.service.arazzo.view.ArazzoSourceLink;
 import io.microcks.service.arazzo.view.ArazzoWorkflowDetail;
-import io.microcks.repository.workflow.WorkflowDocumentRepository;
+import io.microcks.repository.workflow.WorkflowResourceRepository;
 import io.microcks.repository.ServiceRepository;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -61,7 +62,7 @@ class ArazzoWorkflowDetailTest {
    private ServiceService serviceService;
 
    @Inject
-   private WorkflowDocumentRepository workflowDocumentRepository;
+   private WorkflowResourceRepository workflowResourceRepository;
 
    @Inject
    private ServiceRepository serviceRepository;
@@ -136,9 +137,9 @@ class ArazzoWorkflowDetailTest {
    @Test
    void eachInputTellsWhetherARunNeedsIt() throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
       WorkflowDocument document = arazzoDocumentService
             .importArazzoDocument(fixture("pastry-needed-inputs.arazzo.yaml"));
+      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       ArazzoWorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), "readAndTell")
             .orElseThrow();
@@ -157,8 +158,9 @@ class ArazzoWorkflowDetailTest {
                + "2.0 2.0.0]" })
    void theWorkflowTellsWhetherItCanRun(String fixture, String status) throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture(fixture));
+      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      document = arazzoDocumentService.getDocument(document.getId()).orElseThrow();
 
       ArazzoWorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), "readThenReprice")
             .orElseThrow();
@@ -182,10 +184,10 @@ class ArazzoWorkflowDetailTest {
       if (apiImported) {
          apiIsImported("api-pastry-2.0.openapi.yaml");
       }
+      WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture(fixture));
       if (overlayImported) {
          arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
       }
-      WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture(fixture));
 
       ArazzoWorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), "readThenReprice")
             .orElseThrow();
@@ -247,10 +249,10 @@ class ArazzoWorkflowDetailTest {
       if (apiImported) {
          apiIsImported("api-pastry-2.0.openapi.yaml");
       }
+      WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture(fixture));
       if (overlayImported) {
          arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
       }
-      WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture(fixture));
       String serviceId = apiImported ? serviceRepository.findByNameAndVersion("API Pastry - 2.0", "2.0.0").getId()
             : null;
 
@@ -273,16 +275,18 @@ class ArazzoWorkflowDetailTest {
    @Test
    void aStoredDocumentThatCannotBeReadHasNoWorkflow() throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked();
-      document.setContent("workflows: [ readThenReprice");
-      workflowDocumentRepository.persistOrUpdate(document);
+      WorkflowResource resource = workflowResourceRepository.findMainByDocumentId(document.getId());
+      resource.setContent("workflows: [ readThenReprice");
+      workflowResourceRepository.persistOrUpdate(resource);
 
       assertEquals(Optional.empty(), arazzoWorkflowService.getWorkflowDetail(document.getId(), "readThenReprice"));
    }
 
    private WorkflowDocument pastryScenariosAreImportedAndLinked() throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
+      WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
       arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
-      return arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
+      return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 
    private static List<String> describe(ArazzoWorkflowDetail.Step step) {

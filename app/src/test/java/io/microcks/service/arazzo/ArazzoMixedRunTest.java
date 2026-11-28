@@ -243,8 +243,9 @@ class ArazzoMixedRunTest {
    private WorkflowDocument orderFulfilmentIsImportedAndLinked() throws Exception {
       apiIsImported("customer-api.openapi.yaml");
       apiIsImported("order-api.openapi.yaml");
+      WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
       arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
-      return arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
+      return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 
    private void apiIsImported(String fileName) throws Exception {

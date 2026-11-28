@@ -31,7 +31,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.microcks.domain.Secret;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 import io.microcks.repository.SecretRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import org.junit.jupiter.api.AfterAll;
@@ -59,8 +58,6 @@ class ArazzoRunControllerIT extends AbstractBaseIT {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
 
    @Inject
    private WorkflowResultRepository workflowResultRepository;
@@ -77,7 +74,6 @@ class ArazzoRunControllerIT extends AbstractBaseIT {
    @AfterEach
    void deleteDocumentsAndRuns() {
       workflowDocumentRepository.deleteAll();
-      workflowMetadataRepository.deleteAll();
       workflowResultRepository.deleteAll();
       MINION.runRequests().clear();
    }

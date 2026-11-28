@@ -501,8 +501,9 @@ class ArazzoSessionVerificationTest {
          Files.writeString(contract, example("order-saga.contracts.yaml", api));
          serviceService.importServiceDefinition(contract.toFile(), null, new ArtifactInfo(api + ".yaml", true));
       }
+      WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(example("order-saga.arazzo.yaml", saga));
       arazzoDocumentService.importArazzoMetadata(example("order-saga.arazzo.yaml", saga + "-metadata"));
-      return arazzoDocumentService.importArazzoDocument(example("order-saga.arazzo.yaml", saga));
+      return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 
    /** One YAML document per example of a fixture, each announced by a {@code # example: <name> - <what>} comment. */

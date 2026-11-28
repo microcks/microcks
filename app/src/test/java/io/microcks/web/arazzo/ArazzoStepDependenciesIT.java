@@ -16,7 +16,6 @@
 package io.microcks.web.arazzo;
 
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 import io.microcks.testsupport.http.ResponseEntity;
 import io.microcks.web.AbstractBaseIT;
 
@@ -45,13 +44,10 @@ class ArazzoStepDependenciesIT extends AbstractBaseIT {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
 
    @AfterEach
    void deleteDocumentsAndOverlays() {
       workflowDocumentRepository.deleteAll();
-      workflowMetadataRepository.deleteAll();
    }
 
    /**

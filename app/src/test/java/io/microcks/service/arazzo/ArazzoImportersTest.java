@@ -24,14 +24,12 @@ import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.workflow.WorkflowDocumentRef;
 import io.microcks.service.arazzo.view.ArazzoDocumentSummary;
 import io.microcks.service.arazzo.view.ArazzoImportAnalysis;
-import io.microcks.domain.workflow.WorkflowMetadata;
 import io.microcks.domain.workflow.WorkflowExample;
 import io.microcks.domain.ImportJob;
 import io.microcks.domain.Secret;
 import io.microcks.domain.SecretRef;
 import io.microcks.domain.ServiceRef;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 import io.microcks.repository.ImportJobRepository;
 import io.microcks.repository.SecretRepository;
 import io.microcks.artifact.MockRepositoryImportException;
@@ -114,9 +112,6 @@ class ArazzoImportersTest {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
-
    @TempDir
    private Path importedContracts;
 
@@ -175,7 +170,6 @@ class ArazzoImportersTest {
       assertEquals(reason, imported.getLastImportError());
       assertNull(imported.getArazzoDocumentRef());
       assertEquals(0, workflowDocumentRepository.count());
-      assertEquals(0, workflowMetadataRepository.count());
    }
 
    @Test
@@ -242,7 +236,7 @@ class ArazzoImportersTest {
       assertEquals(List.of("ada-found"), arazzoDocumentService
             .getExamples(workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0"),
                   "searchThenRead")
-            .stream().map(WorkflowExample::name).toList());
+            .stream().map(WorkflowExample::getName).toList());
    }
 
    @Test
@@ -258,14 +252,15 @@ class ArazzoImportersTest {
    }
 
    @Test
-   void anOverlayJobImportedBeforeItsDocumentNamesTheDocumentToCome() throws Exception {
+   void anOverlayJobImportedBeforeItsDocumentFailsAndTellsToImportTheDocumentFirst() throws Exception {
       ImportJob overlayJob = job("Order fulfilment links", repositoryUrl(OVERLAY), false);
 
       jobService.doImportJob(overlayJob);
 
-      assertEquals(new WorkflowDocumentRef(null, "Order fulfilment", "1.0.0", List.of()),
-            jobRepository.findByIdOptional(overlayJob.getId()).orElseThrow().getArazzoDocumentRef());
-      assertEquals(1, workflowMetadataRepository.count());
+      ImportJob refused = jobRepository.findByIdOptional(overlayJob.getId()).orElseThrow();
+      assertEquals("Import the Arazzo document Order fulfilment 1.0.0 before its metadata",
+            refused.getLastImportError());
+      assertNull(refused.getArazzoDocumentRef());
    }
 
    @Test
@@ -323,12 +318,12 @@ class ArazzoImportersTest {
    void noOverlayIsWrittenWhenNoSourceIsMatchedSoThatARefreshLinksThemLater() throws Exception {
       ImportJob job = job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true);
       jobService.doImportJob(job);
-      long overlaysBefore = workflowMetadataRepository.count();
+      List<String> overlaysBefore = overlays();
 
       apiIsImported("contracts/customers.yaml");
       jobService.doImportJob(job);
 
-      assertEquals(0, overlaysBefore);
+      assertEquals(List.of("Order fulfilment 1.0.0: {}"), overlaysBefore);
       assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0}"), overlays());
    }
 
@@ -336,6 +331,7 @@ class ArazzoImportersTest {
    void aJobImportNeverOverwritesAnExistingOverlay() throws Exception {
       apiIsImported("contracts/customers.yaml");
       apiIsImported("journeys/order-api.openapi.yaml");
+      arazzoImportService.importArazzoDocument(exampleOf(ARAZZO, DOCUMENT), "place-order.arazzo.yaml", Map.of());
       arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
       ImportJob job = job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true);
 
@@ -378,7 +374,6 @@ class ArazzoImportersTest {
       ImportJob imported = jobRepository.findByIdOptional(job.getId()).orElseThrow();
       assertNull(imported.getLastImportError());
       assertEquals(List.of("customerApi"), imported.getArazzoDocumentRef().unlinkedSources());
-      assertEquals(0, workflowMetadataRepository.count());
    }
 
    @Test
@@ -438,8 +433,8 @@ class ArazzoImportersTest {
    void changeLinkIsPrefilledWithTheLinksOfTheOverlay() throws Exception {
       apiIsImported("contracts/customers.yaml");
       apiIsImported("journeys/order-api.openapi.yaml");
-      arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
       jobService.doImportJob(job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true));
+      arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
 
       ArazzoImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), null);
 
@@ -477,12 +472,12 @@ class ArazzoImportersTest {
    }
 
    @Test
-   void savingTheLinksReplacesTheSourcesOfTheOverlayAndKeepsTheOverlay() throws Exception {
+   void savingTheLinksReplacesTheSourcesOfTheDocumentAndKeepsTheDocument() throws Exception {
       apiIsImported("contracts/customers.yaml");
       apiIsImported("journeys/order-api.openapi.yaml");
-      arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
-      String overlayId = workflowMetadataRepository.listAll().get(0).getId();
       jobService.doImportJob(job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true));
+      arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
+      String documentId = documentId();
       Map<String, ServiceRef> links = new HashMap<>();
       links.put("customerApi", null);
       links.put("orderApi", api("Order API", "1.0.0"));
@@ -490,7 +485,7 @@ class ArazzoImportersTest {
       ArazzoDocumentSummary summary = arazzoImportService.relinkSources(documentId(), links);
 
       assertEquals(List.of("Order fulfilment 1.0.0: {orderApi=Order API 1.0.0}"), overlays());
-      assertEquals(overlayId, workflowMetadataRepository.listAll().get(0).getId());
+      assertEquals(documentId, documentId());
       assertEquals(
             List.of("searchThenRead: not runnable [no API name and version for this source]", "placeOrder: runnable"),
             workflowsOnTheWorkflowsPage());
@@ -498,10 +493,9 @@ class ArazzoImportersTest {
    }
 
    @Test
-   void savingTheLinksOfADocumentWithoutOverlayCreatesIt() throws Exception {
+   void savingTheLinksOfADocumentLinkedToNoApiLinksIt() throws Exception {
       apiIsImported("journeys/order-api.openapi.yaml");
       arazzoImportService.importArazzoDocument(exampleOf(ARAZZO, DOCUMENT), "place-order.arazzo.yaml", Map.of());
-      workflowMetadataRepository.deleteAll();
 
       arazzoImportService.relinkSources(documentId(), Map.of("orderApi", api("Order API", "1.0.0")));
 
@@ -509,9 +503,9 @@ class ArazzoImportersTest {
    }
 
    @Test
-   void aLinkToAnUnknownSourceIsRefusedAndKeepsTheOverlay() throws Exception {
-      arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
+   void aLinkToAnUnknownSourceIsRefusedAndKeepsTheLinks() throws Exception {
       jobService.doImportJob(job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true));
+      arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
       String documentId = documentId();
       Map<String, ServiceRef> links = Map.of("orderApi", api("Order API", "1.0.0"), "paymentApi",
             api("Payment API", "1.0.0"));
@@ -528,7 +522,6 @@ class ArazzoImportersTest {
    void anUnknownDocumentHasNothingToLink() throws Exception {
       assertNull(arazzoImportService.analyseImportedDocument("unknown", null));
       assertNull(arazzoImportService.relinkSources("unknown", Map.of()));
-      assertEquals(0, workflowMetadataRepository.count());
    }
 
    private ImportJob job(String name, String url, boolean mainArtifact) {
@@ -552,8 +545,8 @@ class ArazzoImportersTest {
    }
 
    private static String describe(WorkflowDocument document) {
-      return document.getTitle() + " " + document.getVersion() + " from " + document.getFileName() + ": "
-            + document.getWorkflowIds();
+      return document.getTitle() + " " + document.getVersion() + " from " + document.getSourceArtifact() + ": "
+            + document.workflowIds();
    }
 
    private static List<String> sources(ArazzoImportAnalysis analysis) {
@@ -571,14 +564,19 @@ class ArazzoImportersTest {
       return source.sourceName() + " " + source.declaredUrl() + " -> " + link + " [" + matched + "]";
    }
 
+   /** The links of the sources of each document, those of a source linked to no API being left out. */
    private List<String> overlays() {
-      return workflowMetadataRepository.listAll().stream().map(ArazzoImportersTest::describe).toList();
+      return workflowDocumentRepository.listAll().stream().map(ArazzoImportersTest::links).toList();
    }
 
-   private static String describe(WorkflowMetadata overlay) {
+   private static String links(WorkflowDocument document) {
       Map<String, String> sources = new TreeMap<>();
-      overlay.getSources().forEach((name, api) -> sources.put(name, api.getName() + " " + api.getVersion()));
-      return overlay.getName() + " " + overlay.getVersion() + ": " + sources;
+      document.links().forEach((name, api) -> {
+         if (api != null) {
+            sources.put(name, api.getName() + " " + api.getVersion());
+         }
+      });
+      return document.getTitle() + " " + document.getVersion() + ": " + sources;
    }
 
    private List<String> workflowsOnTheWorkflowsPage() {

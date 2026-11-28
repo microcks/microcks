@@ -105,7 +105,7 @@ class ArazzoStepDependenciesTest {
       ArazzoWorkflowDetail workflow = arazzoWorkflowService.getWorkflowDetail(document.getId(), WORKFLOW).orElseThrow();
 
       assertEquals("Pastry tasting 1.0.0 1.1.0 [tasteThenReprice]", document.getTitle() + " " + document.getVersion()
-            + " " + document.getFormatVersion() + " " + document.getWorkflowIds());
+            + " " + document.getFormatVersion() + " " + document.workflowIds());
       assertTrue(workflow.status().runnable(), workflow.status().reasons().toString());
    }
 
@@ -177,7 +177,7 @@ class ArazzoStepDependenciesTest {
       }
 
       WorkflowResult run = workflowResultRepository.listAll().get(0);
-      assertEquals(document.getContent(), minion.requests().get(0).arazzoDocument());
+      assertEquals(arazzoDocumentService.contentOf(document), minion.requests().get(0).arazzoDocument());
       assertEquals(WorkflowRunStatus.SUCCESS, run.getStatus());
       assertEquals(STEPS, run.getSteps().stream().map(WorkflowStepResult::stepId).toList());
    }
@@ -208,8 +208,9 @@ class ArazzoStepDependenciesTest {
       File contract = new File(
             ArazzoStepDependenciesTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
+      WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("pastry-tasting.arazzo.yaml"));
       arazzoDocumentService.importArazzoMetadata(fixture("pastry-tasting.arazzo-metadata.yaml"));
-      return arazzoDocumentService.importArazzoDocument(fixture("pastry-tasting.arazzo.yaml"));
+      return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 
    private static String fixture(String fileName) throws IOException {

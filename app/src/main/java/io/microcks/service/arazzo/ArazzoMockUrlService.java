@@ -78,7 +78,7 @@ public class ArazzoMockUrlService {
       if (document == null) {
          return refusal(404, "Unknown Arazzo document: " + documentTitle + " " + documentVersion);
       }
-      if (!document.getWorkflowIds().contains(workflowId)) {
+      if (!document.workflowIds().contains(workflowId)) {
          return refusal(404, "Unknown workflow: " + workflowId);
       }
       Map<String, Object> givenInputs = parse(inputs);

@@ -63,8 +63,8 @@ final class ArazzoExampleJudge {
     * @return What a run playing the example expects, not judged yet
     */
    static WorkflowExampleCheck expecting(WorkflowExample example) {
-      return new WorkflowExampleCheck(example.name(), example.outputs(), example.steps(), example.stopsAt(), null,
-            List.of());
+      return new WorkflowExampleCheck(example.getName(), example.getOutputs(), example.getSteps(),
+            example.getStopsAt(), null, List.of());
    }
 
    /**

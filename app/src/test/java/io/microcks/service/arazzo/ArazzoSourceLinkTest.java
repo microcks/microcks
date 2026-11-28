@@ -18,10 +18,10 @@ package io.microcks.service.arazzo;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import io.microcks.service.arazzo.view.ArazzoSourceLink;
-import io.microcks.domain.workflow.WorkflowMetadata;
+import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.service.arazzo.view.ArazzoWorkflowStatus;
 import io.microcks.domain.Resource;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
+import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.ResourceRepository;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.artifact.MockRepositoryImportException;
@@ -47,6 +47,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * Acceptance tests of the link between the source descriptions of an Arazzo document and the APIs of Microcks, one per
  * acceptance criterion of the story.
+ *
+ * <pre>
+ * Feature: Links of the sources of an Arazzo document, merged into the document
+ *   Scenario: An ArazzoMetadata imported before its document is refused
+ *   Scenario: Importing the document again keeps the links of its sources
+ * </pre>
  * @author SebastienDegodez
  */
 @QuarkusTest
@@ -67,7 +73,7 @@ class ArazzoSourceLinkTest {
    private ResourceRepository resourceRepository;
 
    @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
+   private WorkflowDocumentRepository workflowDocumentRepository;
 
    @Test
    void theOverlayLinksASourceToTheApiWithThatNameAndVersion() throws Exception {
@@ -110,9 +116,8 @@ class ArazzoSourceLinkTest {
    @Test
    void aStepCallingAnOperationTheLinkedApiDoesNotDefineIsReported() throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
-
       arazzoDocumentService.importArazzoDocument(fixture("pastry-delete.arazzo.yaml"));
+      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       assertEquals(List.of("pastryApi -> API Pastry - 2.0 2.0.0: linked"),
             sourceLinks("API Pastry scenarios", "1.0.0"));
@@ -182,14 +187,36 @@ class ArazzoSourceLinkTest {
    }
 
    @Test
+   void aMetadataImportedBeforeItsDocumentIsRefused() throws Exception {
+      String metadata = fixture("pastry.arazzo-metadata.yaml");
+
+      MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
+            () -> arazzoDocumentService.importArazzoMetadata(metadata));
+
+      assertEquals("Import the Arazzo document API Pastry scenarios 1.0.0 before its metadata", refusal.getMessage());
+   }
+
+   @Test
+   void importingTheDocumentAgainKeepsTheLinksOfItsSources() throws Exception {
+      arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
+      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+
+      arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
+
+      assertEquals(List.of("pastryApi -> API Pastry - 2.0 2.0.0: not linked"),
+            sourceLinks("API Pastry scenarios", "1.0.0"));
+   }
+
+   @Test
    void reImportingAnOverlayWithTheSameNameAndVersionReplacesIt() throws Exception {
+      arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
       arazzoDocumentService.importArazzoMetadata(fixture("pastry-previous.arazzo-metadata.yaml"));
 
-      WorkflowMetadata imported = arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      WorkflowDocument imported = arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       assertEquals("API Pastry scenarios 1.0.0: {pastryApi=API Pastry - 2.0 2.0.0}", describe(imported));
       assertEquals(List.of("API Pastry scenarios 1.0.0: {pastryApi=API Pastry - 2.0 2.0.0}"),
-            workflowMetadataRepository.listAll().stream().map(ArazzoSourceLinkTest::describe).toList());
+            workflowDocumentRepository.listAll().stream().map(ArazzoSourceLinkTest::describe).toList());
    }
 
    /**
@@ -207,7 +234,6 @@ class ArazzoSourceLinkTest {
             () -> arazzoDocumentService.importArazzoMetadata(content));
 
       assertEquals(reason, refusal.getMessage());
-      assertEquals(0, workflowMetadataRepository.count());
    }
 
    @ParameterizedTest
@@ -230,10 +256,14 @@ class ArazzoSourceLinkTest {
       return link.sourceName() + api + ": " + (link.linked() ? "linked" : "not linked");
    }
 
-   private static String describe(WorkflowMetadata overlay) {
+   private static String describe(WorkflowDocument document) {
       Map<String, String> sources = new TreeMap<>();
-      overlay.getSources().forEach((name, api) -> sources.put(name, api.getName() + " " + api.getVersion()));
-      return overlay.getName() + " " + overlay.getVersion() + ": " + sources;
+      document.links().forEach((name, api) -> {
+         if (api != null) {
+            sources.put(name, api.getName() + " " + api.getVersion());
+         }
+      });
+      return document.getTitle() + " " + document.getVersion() + ": " + sources;
    }
 
    private static String describe(ArazzoWorkflowStatus status) {

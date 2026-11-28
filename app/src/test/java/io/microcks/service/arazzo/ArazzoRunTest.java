@@ -109,7 +109,8 @@ class ArazzoRunTest {
 
       String serviceId = serviceRepository.findByNameAndVersion("API Pastry - 2.0", "2.0.0").getId();
       assertEquals(
-            List.of(new ArazzoRunRequest(run.getId(), "readThenReprice", document.getContent(), pastryInputs(),
+            List.of(new ArazzoRunRequest(run.getId(), "readThenReprice", arazzoDocumentService.contentOf(document),
+                  pastryInputs(),
                   Map.of("pastryApi",
                         new ArazzoRunRequest.Source(MOCKS,
                               Map.of("GetPastries", new ArazzoRunRequest.Operation("GET", "/pastry"), "GetPastryByName",
@@ -401,8 +402,9 @@ class ArazzoRunTest {
    @Test
    void onlyTheSourcesLinkedToAnApiAreTargeted() throws Exception {
       apiIsImported("customer-api.openapi.yaml");
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
+      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      document = arazzoDocumentService.getDocument(document.getId()).orElseThrow();
 
       WorkflowResult run = launch(document, "searchThenRead", Map.of("name", "Jane"), 10000L);
 
@@ -484,8 +486,9 @@ class ArazzoRunTest {
 
    private WorkflowDocument pastryScenariosAreImportedAndLinked(String fixture) throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
+      WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture(fixture));
       arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
-      return arazzoDocumentService.importArazzoDocument(fixture(fixture));
+      return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 
    private void apiIsImported(String fileName) throws Exception {

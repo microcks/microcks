@@ -17,7 +17,6 @@ package io.microcks.service.arazzo;
 
 import io.microcks.artifact.arazzo.ArazzoStep;
 import io.microcks.artifact.arazzo.ArazzoWorkflow;
-import io.microcks.artifact.arazzo.ArazzoWorkflowReader;
 import io.microcks.artifact.openapi.OpenAPISchemaValidator;
 import io.microcks.domain.Request;
 import io.microcks.domain.Response;
@@ -160,12 +159,11 @@ public class ArazzoSessionService {
          return Optional.empty();
       }
       WorkflowDocument document = found.get();
-      if (!document.getWorkflowIds().contains(workflowId)) {
+      if (!document.workflowIds().contains(workflowId)) {
          throw new ArazzoRunRefusedException("Unknown workflow: " + workflowId);
       }
       Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
-      ArazzoWorkflowStatus status = ArazzoDocumentService.status(workflowId,
-            document.getWorkflowCalls().get(workflowId), sources);
+      ArazzoWorkflowStatus status = ArazzoDocumentService.status(workflowId, document.calls(workflowId), sources);
       if (!status.runnable()) {
          throw new ArazzoRunRefusedException(
                "Workflow " + workflowId + " cannot be verified: " + String.join(", ", status.reasons()));
@@ -189,7 +187,6 @@ public class ArazzoSessionService {
       if (!failures.isEmpty()) {
          session
                .setInjectedFailures(arazzoSessionFailures.resolve(failures, workflowOf(document, workflowId), sources));
-         session.setFailures(new LinkedHashMap<>(failures));
       }
       return Optional.of(workflowSessionRepository.save(session));
    }
@@ -354,9 +351,8 @@ public class ArazzoSessionService {
       }
    }
 
-   private static ArazzoWorkflow workflowOf(WorkflowDocument document, String workflowId) {
-      return ArazzoWorkflowReader.workflow(ArazzoWorkflowService.parse(document.getContent()), workflowId)
-            .orElseThrow();
+   private ArazzoWorkflow workflowOf(WorkflowDocument document, String workflowId) {
+      return arazzoDocumentService.workflowOf(document, workflowId).orElseThrow();
    }
 
    /**

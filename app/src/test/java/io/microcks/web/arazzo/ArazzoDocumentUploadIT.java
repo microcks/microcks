@@ -83,6 +83,6 @@ class ArazzoDocumentUploadIT extends AbstractBaseIT {
    }
 
    private static String describe(WorkflowDocument document) {
-      return document.getTitle() + " " + document.getVersion() + ": " + document.getWorkflowIds();
+      return document.getTitle() + " " + document.getVersion() + ": " + document.workflowIds();
    }
 }

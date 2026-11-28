@@ -15,7 +15,6 @@
  */
 package io.microcks.service.arazzo;
 
-import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.workflow.WorkflowStepExpectation;
 import io.microcks.domain.workflow.WorkflowExample;
 import io.microcks.artifact.MockRepositoryImportException;
@@ -51,13 +50,11 @@ final class ArazzoExamplesReader {
 
    /**
     * @param examples The workflows section of an ArazzoExamples: examples by name, by workflow id
-    * @param document The imported Arazzo document the ArazzoExamples names
-    * @return The examples, in the order of the ArazzoExamples
+    * @param parsed   The imported Arazzo document the ArazzoExamples names, parsed
+    * @return The examples, in the order of the ArazzoExamples, tied to no document yet
     * @throws MockRepositoryImportException if an example does not fit its workflow
     */
-   static List<WorkflowExample> read(JsonNode examples, WorkflowDocument document)
-         throws MockRepositoryImportException {
-      JsonNode parsed = ArazzoWorkflowService.parse(document.getContent());
+   static List<WorkflowExample> read(JsonNode examples, JsonNode parsed) throws MockRepositoryImportException {
       List<WorkflowExample> read = new ArrayList<>();
       for (Map.Entry<String, JsonNode> workflowExamples : examples.properties()) {
          Optional<ArazzoWorkflow> workflow = ArazzoWorkflowReader.workflow(parsed, workflowExamples.getKey());
@@ -97,7 +94,14 @@ final class ArazzoExamplesReader {
       if (stopsAt != null && !steps.containsKey(stopsAt)) {
          throw new MockRepositoryImportException(refusal + "stops at the unknown step " + stopsAt);
       }
-      return new WorkflowExample(workflow.workflowId(), name, inputs, outputs, expectations, stopsAt);
+      WorkflowExample recorded = new WorkflowExample();
+      recorded.setWorkflowId(workflow.workflowId());
+      recorded.setName(name);
+      recorded.setInputs(inputs);
+      recorded.setOutputs(outputs);
+      recorded.setSteps(expectations);
+      recorded.setStopsAt(stopsAt);
+      return recorded;
    }
 
    /** The values of a map of the example, each name being one of the known names. */

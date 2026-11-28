@@ -22,10 +22,8 @@ import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.service.arazzo.view.ArazzoDocumentSummary;
 import io.microcks.service.arazzo.view.ArazzoImportAnalysis;
-import io.microcks.domain.workflow.WorkflowMetadata;
 import io.microcks.domain.ServiceRef;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.artifact.MockRepositoryImportException;
 
@@ -86,9 +84,6 @@ class ArazzoImportDialogTest {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
-
    @TempDir
    private Path importedContracts;
 
@@ -132,7 +127,6 @@ class ArazzoImportDialogTest {
       assertEquals("Refused: " + reason, validation(analysis));
       assertEquals(reason, refusal.getMessage());
       assertEquals(0, workflowDocumentRepository.count());
-      assertEquals(0, workflowMetadataRepository.count());
    }
 
    // AC-02: A source is matched on the title and version of the contract it declares
@@ -253,15 +247,16 @@ class ArazzoImportDialogTest {
    @Test
    void importStoresTheDocumentAndItsLinksReplacingAnExistingOverlay() throws Exception {
       apiIsImported("customer-api");
+      arazzoDocumentService.importArazzoDocument(document("place-order"));
       arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
 
       ArazzoDocumentSummary summary = arazzoImportService.importArazzoDocument(document("place-order"),
             "place-order.arazzo.yaml", Map.of("customerApi", api("Customer API", "1.0.0")));
 
       WorkflowDocument imported = workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0");
-      assertEquals("place-order.arazzo.yaml", imported.getFileName());
+      assertEquals("place-order.arazzo.yaml", imported.getSourceArtifact());
       assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0}"),
-            workflowMetadataRepository.listAll().stream().map(ArazzoImportDialogTest::describe).toList());
+            workflowDocumentRepository.listAll().stream().map(ArazzoImportDialogTest::describe).toList());
       assertEquals(
             List.of("searchThenRead: runnable", "placeOrder: not runnable [no API name and version for this source]"),
             workflowsOnTheWorkflowsPage());
@@ -270,6 +265,7 @@ class ArazzoImportDialogTest {
 
    @Test
    void anImportRefusedForOneOfItsLinksStoresNothing() throws Exception {
+      arazzoDocumentService.importArazzoDocument(document("place-order"), "first.arazzo.yaml");
       arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
 
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
@@ -277,9 +273,10 @@ class ArazzoImportDialogTest {
                   Map.of("paymentApi", api("Payment API", "1.0.0"))));
 
       assertEquals("Unknown source description: paymentApi", refusal.getMessage());
-      assertNull(workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0"));
+      assertEquals("first.arazzo.yaml",
+            workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0").getSourceArtifact());
       assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0, orderApi=Order API 1.0.0}"),
-            workflowMetadataRepository.listAll().stream().map(ArazzoImportDialogTest::describe).toList());
+            workflowDocumentRepository.listAll().stream().map(ArazzoImportDialogTest::describe).toList());
    }
 
    private static String validation(ArazzoImportAnalysis analysis) {
@@ -328,10 +325,14 @@ class ArazzoImportDialogTest {
       return analysis.apis().stream().map(api -> api.getName() + " " + api.getVersion()).toList();
    }
 
-   private static String describe(WorkflowMetadata overlay) {
+   private static String describe(WorkflowDocument document) {
       Map<String, String> sources = new TreeMap<>();
-      overlay.getSources().forEach((name, api) -> sources.put(name, api.getName() + " " + api.getVersion()));
-      return overlay.getName() + " " + overlay.getVersion() + ": " + sources;
+      document.links().forEach((name, api) -> {
+         if (api != null) {
+            sources.put(name, api.getName() + " " + api.getVersion());
+         }
+      });
+      return document.getTitle() + " " + document.getVersion() + ": " + sources;
    }
 
    private List<String> workflowsOnTheWorkflowsPage() {

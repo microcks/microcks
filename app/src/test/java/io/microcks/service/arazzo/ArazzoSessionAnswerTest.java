@@ -27,6 +27,7 @@ import io.microcks.repository.ResponseRepository;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.ServiceStateRepository;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
+import io.microcks.repository.workflow.WorkflowResourceRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
@@ -97,6 +98,9 @@ class ArazzoSessionAnswerTest {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
+   @Inject
+   private WorkflowResourceRepository workflowResourceRepository;
+
    /** Walking skeleton, AC-02: the order reserveStock receives flows into the reservation the mock answers. */
    @Test
    void theValuesAStepReceivesFlowIntoItsAnswer() throws Exception {
@@ -127,6 +131,21 @@ class ArazzoSessionAnswerTest {
       // The answer keeps the headers of its example.
       assertEquals(List.of("Location=[/orders/o-42]"),
             placed.getHeaders().stream().map(header -> header.getName() + "=" + header.getValues()).toList());
+   }
+
+   /**
+    * Calls the mocks answer in a session never read the raw document, not even the first one: the document keeps what
+    * the session needs, so it can lose its raw contract and the session still answers.
+    */
+   @Test
+   void theCallsOfASessionDoNotReadTheRawDocumentAgain() throws Exception {
+      WorkflowSession session = sessionOnTheSaga();
+      workflowResourceRepository.deleteAll();
+
+      Response answer = arazzoSessionAnswerService
+            .answer(session.getId(), reserveStock("o-42"), dispatched("Stock API", "POST /reservations")).orElseThrow();
+
+      assertJson("{\"id\": \"r-9\", \"orderId\": \"o-42\"}", answer.getContent());
    }
 
    /** A value a step does not send is taken from the outputs of the earlier steps of the session. */
@@ -396,8 +415,10 @@ class ArazzoSessionAnswerTest {
          Files.writeString(contract, example("stateful-saga.contracts.yaml", api));
          serviceService.importServiceDefinition(contract.toFile(), null, new ArtifactInfo(api + ".yaml", true));
       }
+      WorkflowDocument imported = arazzoDocumentService
+            .importArazzoDocument(example("stateful-saga.arazzo.yaml", "order-saga"));
       arazzoDocumentService.importArazzoMetadata(example("stateful-saga.arazzo.yaml", "order-saga-metadata"));
-      return arazzoDocumentService.importArazzoDocument(example("stateful-saga.arazzo.yaml", "order-saga"));
+      return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 
    /** One YAML document per example of a fixture, each announced by a {@code # example: <name> - <what>} comment. */

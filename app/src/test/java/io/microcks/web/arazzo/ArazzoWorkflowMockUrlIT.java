@@ -16,7 +16,6 @@
 package io.microcks.web.arazzo;
 
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.arazzo.ArazzoMinionClient;
 import io.microcks.service.arazzo.HttpArazzoMinionClient;
@@ -60,8 +59,6 @@ class ArazzoWorkflowMockUrlIT extends AbstractBaseIT {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
 
    @Inject
    private WorkflowResultRepository workflowResultRepository;
@@ -80,7 +77,6 @@ class ArazzoWorkflowMockUrlIT extends AbstractBaseIT {
    @AfterEach
    void deleteDocumentsAndRuns() {
       workflowDocumentRepository.deleteAll();
-      workflowMetadataRepository.deleteAll();
       workflowResultRepository.deleteAll();
    }
 

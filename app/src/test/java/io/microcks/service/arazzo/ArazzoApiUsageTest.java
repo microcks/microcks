@@ -91,10 +91,10 @@ class ArazzoApiUsageTest {
          throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
       helloApiIsImported();
+      arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
       if (overlayImported) {
          arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
       }
-      arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
 
       ArazzoApiUsage usage = arazzoWorkflowService.getApiUsage(serviceId(apiName, apiVersion));
 
@@ -109,8 +109,8 @@ class ArazzoApiUsageTest {
    @Test
    void aWorkflowCallingAnOperationTwiceCountsOnceAndOneCallingAnUndefinedOperationStillUsesTheApi() throws Exception {
       pastryScenariosAreImportedAndLinked();
-      arazzoDocumentService.importArazzoMetadata(example(API_USAGE, "pastry-checks-metadata"));
       arazzoDocumentService.importArazzoDocument(example(API_USAGE, "pastry-checks"));
+      arazzoDocumentService.importArazzoMetadata(example(API_USAGE, "pastry-checks-metadata"));
 
       ArazzoApiUsage usage = arazzoWorkflowService.getApiUsage(serviceId("API Pastry - 2.0", "2.0.0"));
 
@@ -124,15 +124,16 @@ class ArazzoApiUsageTest {
 
    private WorkflowDocument pastryScenariosAreImportedAndLinked() throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
+      WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
       arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
-      return arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
+      return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 
    private void orderFulfilmentIsImportedAndLinked() throws Exception {
       apiIsImported("customer-api.openapi.yaml");
       apiIsImported("order-api.openapi.yaml");
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
       arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
+      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
    }
 
    private String serviceId(String apiName, String apiVersion) {

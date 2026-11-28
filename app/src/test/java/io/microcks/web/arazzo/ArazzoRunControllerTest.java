@@ -174,8 +174,9 @@ class ArazzoRunControllerTest {
       File contract = new File(
             ArazzoRunControllerTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
+      WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture(fixture));
       arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
-      return arazzoDocumentService.importArazzoDocument(fixture(fixture));
+      return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 
    private static String fixture(String fileName) throws IOException {

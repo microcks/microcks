@@ -15,17 +15,25 @@
  */
 package io.microcks.domain.workflow;
 
+import io.microcks.domain.ServiceRef;
+
 import io.quarkus.mongodb.panache.common.MongoEntity;
 import org.bson.BsonType;
 import org.bson.codecs.pojo.annotations.BsonId;
+import org.bson.codecs.pojo.annotations.BsonIgnore;
 import org.bson.codecs.pojo.annotations.BsonRepresentation;
 
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * A workflow document imported into Microcks, identified by its title and version; its format tells how to read it.
+ * Like a Service, it holds what Microcks deduces when the document is imported and needs to function: the workflows
+ * with their steps and the operation each step calls, and the links of its source descriptions to Microcks APIs. The
+ * raw contract is a {@link WorkflowResource}, the recorded examples are {@link WorkflowExample}s.
  * @author SebastienDegodez
  */
 @MongoEntity(collection = "workflowDocument")
@@ -38,14 +46,10 @@ public class WorkflowDocument {
    private String version;
    private WorkflowFormat format;
    private String formatVersion;
-   private String fileName;
+   private String sourceArtifact;
    private Date importDate;
-   private Map<String, String> workflowDescriptions;
-   private List<String> workflowIds;
-   private List<String> sourceNames;
-   private Map<String, List<WorkflowStepOperation>> workflowCalls;
-   private String content;
-   private Map<String, String> sourceUrls;
+   private List<WorkflowDefinition> workflows = List.of();
+   private LinkedHashMap<String, WorkflowSource> sources = new LinkedHashMap<>();
 
    public String getId() {
       return id;
@@ -87,12 +91,13 @@ public class WorkflowDocument {
       this.formatVersion = formatVersion;
    }
 
-   public String getFileName() {
-      return fileName;
+   /** The name of the file the document was imported from; null when it is not known. */
+   public String getSourceArtifact() {
+      return sourceArtifact;
    }
 
-   public void setFileName(String fileName) {
-      this.fileName = fileName;
+   public void setSourceArtifact(String sourceArtifact) {
+      this.sourceArtifact = sourceArtifact;
    }
 
    public Date getImportDate() {
@@ -103,55 +108,102 @@ public class WorkflowDocument {
       this.importDate = importDate;
    }
 
-   public Map<String, String> getWorkflowDescriptions() {
-      return workflowDescriptions;
+   /** The workflows of the document, in its order, each with its steps and the operation each step calls. */
+   public List<WorkflowDefinition> getWorkflows() {
+      return workflows;
    }
 
-   public void setWorkflowDescriptions(Map<String, String> workflowDescriptions) {
-      this.workflowDescriptions = workflowDescriptions;
-   }
-
-   public List<String> getWorkflowIds() {
-      return workflowIds;
-   }
-
-   public void setWorkflowIds(List<String> workflowIds) {
-      this.workflowIds = workflowIds;
-   }
-
-   public List<String> getSourceNames() {
-      return sourceNames;
-   }
-
-   public void setSourceNames(List<String> sourceNames) {
-      this.sourceNames = sourceNames;
-   }
-
-   public Map<String, List<WorkflowStepOperation>> getWorkflowCalls() {
-      return workflowCalls;
-   }
-
-   public void setWorkflowCalls(Map<String, List<WorkflowStepOperation>> workflowCalls) {
-      this.workflowCalls = workflowCalls;
-   }
-
-   public String getContent() {
-      return content;
-   }
-
-   public void setContent(String content) {
-      this.content = content;
+   public void setWorkflows(List<WorkflowDefinition> workflows) {
+      this.workflows = workflows;
    }
 
    /**
-    * @return The url the contract of each source description is read from, by name: its declared url resolved against
-    *         the url the document was imported from; null when the document was not imported from a url
+    * The source descriptions of the document, in its order, each with the Microcks API it is linked to; a source linked
+    * to no API is kept with a null link, so that the names of the sources do not have to be read in the contract again.
     */
-   public Map<String, String> getSourceUrls() {
-      return sourceUrls;
+   public LinkedHashMap<String, WorkflowSource> getSources() {
+      return sources;
    }
 
-   public void setSourceUrls(Map<String, String> sourceUrls) {
-      this.sourceUrls = sourceUrls;
+   public void setSources(LinkedHashMap<String, WorkflowSource> sources) {
+      this.sources = sources;
+   }
+
+   /** @return The ids of the workflows of the document, in its order */
+   @BsonIgnore
+   public List<String> workflowIds() {
+      return workflows.stream().map(WorkflowDefinition::workflowId).toList();
+   }
+
+   /**
+    * @param workflowId The id of a workflow
+    * @return The workflow, empty if the document has none with this id
+    */
+   public Optional<WorkflowDefinition> workflow(String workflowId) {
+      return workflows.stream().filter(workflow -> workflow.workflowId().equals(workflowId)).findFirst();
+   }
+
+   /**
+    * @param workflowId The id of a workflow of the document
+    * @return The operation each of its steps calls, in the order of the steps; none when the document has no such
+    *         workflow
+    */
+   public List<WorkflowStepOperation> calls(String workflowId) {
+      return workflow(workflowId).map(workflow -> workflow.steps().stream().map(WorkflowStep::operation).toList())
+            .orElse(List.of());
+   }
+
+   /** @return The names of the source descriptions of the document, in its order */
+   @BsonIgnore
+   public List<String> sourceNames() {
+      return List.copyOf(sources.keySet());
+   }
+
+   /**
+    * @return The Microcks API each source description is linked to, by name, in the order of the document; the sources
+    *         linked to none are left out
+    */
+   @BsonIgnore
+   public Map<String, ServiceRef> links() {
+      Map<String, ServiceRef> links = new LinkedHashMap<>();
+      sources.forEach((sourceName, source) -> {
+         if (source != null && source.service() != null) {
+            links.put(sourceName, source.service());
+         }
+      });
+      return links;
+   }
+
+   /**
+    * @param sourceName The name of a source description of the document
+    * @return The url of its contract resolved at the import, null when the document keeps none
+    */
+   public String urlOf(String sourceName) {
+      WorkflowSource source = sources.get(sourceName);
+      return source == null ? null : source.url();
+   }
+
+   /**
+    * @param links The Microcks API each source description is linked to, by name; a name that is not a source of the
+    *              document, and a null link, link nothing
+    * @return The sources of the document with these links and the url they keep, in the order of the document
+    */
+   public LinkedHashMap<String, WorkflowSource> sourcesLinkedTo(Map<String, ServiceRef> links) {
+      LinkedHashMap<String, WorkflowSource> linked = new LinkedHashMap<>();
+      sources.forEach((sourceName, source) -> linked.put(sourceName,
+            new WorkflowSource(source == null ? null : source.url(), links.get(sourceName))));
+      return linked;
+   }
+
+   /**
+    * @param urls The url of the contract of each source description, by name, resolved at the import; a name that is
+    *             not a source of the document links nothing
+    * @return The sources of the document with these urls and the links they keep, in the order of the document
+    */
+   public LinkedHashMap<String, WorkflowSource> sourcesReadAt(Map<String, String> urls) {
+      LinkedHashMap<String, WorkflowSource> read = new LinkedHashMap<>();
+      sources.forEach((sourceName, source) -> read.put(sourceName,
+            new WorkflowSource(urls.get(sourceName), source == null ? null : source.service())));
+      return read;
    }
 }

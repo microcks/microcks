@@ -18,11 +18,12 @@ package io.microcks.service.arazzo;
 import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.artifact.arazzo.ArazzoExpressionEvaluator;
 import io.microcks.artifact.arazzo.ArazzoExpressionException;
+import io.microcks.artifact.arazzo.ArazzoOperationCall;
+import io.microcks.artifact.arazzo.ArazzoParameter;
+import io.microcks.artifact.arazzo.ArazzoRequestBody;
 import io.microcks.artifact.arazzo.ArazzoStep;
-import io.microcks.artifact.arazzo.ArazzoWorkflow;
-import io.microcks.artifact.arazzo.ArazzoWorkflowReader;
+import io.microcks.domain.workflow.WorkflowStep;
 import io.microcks.domain.Response;
-import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.workflow.WorkflowSession;
 import io.microcks.domain.workflow.WorkflowSessionRecordedCall;
 import io.microcks.repository.RequestRepository;
@@ -163,27 +164,35 @@ public class ArazzoSessionAnswerService {
       }));
    }
 
-   /** The steps of the workflow of a session; empty when it names no document, or its document or workflow is gone. */
+   /**
+    * The steps of the workflow of a session, as the document keeps them: the raw document is not read. Empty when the
+    * session names no document, or its document or workflow is gone.
+    */
    private Optional<SessionSteps> stepsOf(WorkflowSession session) {
       return Optional.ofNullable(session.getDocumentId()).flatMap(arazzoDocumentService::getDocument)
-            .flatMap(document -> workflowOf(document, session.getWorkflowId()).map(workflow -> {
+            .flatMap(document -> document.workflow(session.getWorkflowId()).map(workflow -> {
                Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
                List<ExpectedStep> steps = new ArrayList<>();
-               for (ArazzoStep step : workflow.steps()) {
-                  ResolvedSource source = sources.get(step.call().sourceName());
-                  steps.add(new ExpectedStep(steps.size(), step,
-                        ArazzoDocumentService.operationOf(WorkflowStepOperation.declared(step.call().sourceName(),
-                              step.call().operationId(), step.call().channel()), sources),
-                        source.link().apiName(), source.link().apiVersion(), null));
+               for (WorkflowStep step : workflow.steps()) {
+                  ResolvedSource source = sources.get(step.operation().sourceName());
+                  steps.add(new ExpectedStep(steps.size(), arazzoStepOf(step),
+                        ArazzoDocumentService.operationOf(step.operation(), sources), source.link().apiName(),
+                        source.link().apiVersion(), null));
                }
                return new SessionSteps(session.getId(), session.getInputs() == null ? Map.of() : session.getInputs(),
                      sources, steps, serviceStateRepository);
             }));
    }
 
-   private static Optional<ArazzoWorkflow> workflowOf(WorkflowDocument document, String workflowId) {
-      return Optional.ofNullable(document.getContent()).map(ArazzoWorkflowService::parse)
-            .flatMap(content -> ArazzoWorkflowReader.workflow(content, workflowId));
+   /** The step as the filler and the verifier read it: what a session needs is all it carries. */
+   private static ArazzoStep arazzoStepOf(WorkflowStep step) {
+      WorkflowStepOperation call = step.operation();
+      return new ArazzoStep(step.stepId(), null,
+            new ArazzoOperationCall(call.sourceName(), call.operationId(), call.channel()),
+            step.parameters().stream()
+                  .map(parameter -> new ArazzoParameter(parameter.name(), parameter.in(), parameter.value())).toList(),
+            step.bodyReplacements().isEmpty() ? null : new ArazzoRequestBody(null, null, step.bodyReplacements()),
+            List.of(), step.outputs(), List.of(), List.of(), null, List.of());
    }
 
    /**

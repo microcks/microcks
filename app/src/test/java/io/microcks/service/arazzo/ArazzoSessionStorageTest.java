@@ -15,12 +15,15 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.domain.workflow.WorkflowDefinition;
 import io.microcks.domain.workflow.WorkflowDocument;
+import io.microcks.domain.workflow.WorkflowResource;
 import io.microcks.domain.workflow.WorkflowSession;
 import io.microcks.domain.workflow.WorkflowSessionRecordedCall;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowRunStatus;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
+import io.microcks.repository.workflow.WorkflowResourceRepository;
 import io.microcks.repository.workflow.WorkflowSessionRecordedCallRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
 
@@ -69,6 +72,9 @@ class ArazzoSessionStorageTest {
    private WorkflowDocumentRepository workflowDocumentRepository;
 
    @Inject
+   private WorkflowResourceRepository workflowResourceRepository;
+
+   @Inject
    private WorkflowSessionRepository workflowSessionRepository;
 
    @Inject
@@ -81,10 +87,11 @@ class ArazzoSessionStorageTest {
       saga = new WorkflowDocument();
       saga.setTitle("Order saga");
       saga.setVersion("1.0.0");
-      saga.setWorkflowIds(List.of("placeOrderSaga"));
-      saga.setSourceNames(List.of());
-      saga.setWorkflowCalls(Map.of("placeOrderSaga", List.of()));
-      saga.setContent("""
+      saga.setWorkflows(List.of(new WorkflowDefinition("placeOrderSaga", List.of())));
+      saga = workflowDocumentRepository.save(saga);
+      WorkflowResource resource = new WorkflowResource();
+      resource.setDocumentId(saga.getId());
+      resource.setContent("""
             arazzo: 1.0.1
             info:
               title: Order saga
@@ -94,7 +101,7 @@ class ArazzoSessionStorageTest {
               - workflowId: placeOrderSaga
                 steps: []
             """);
-      saga = workflowDocumentRepository.save(saga);
+      workflowResourceRepository.save(resource);
    }
 
    @Test

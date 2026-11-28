@@ -53,7 +53,6 @@ public class WorkflowSession {
    private long callCount;
    private Date expireAt;
    private String verificationRunId;
-   private Map<String, String> failures = new LinkedHashMap<>();
    private List<WorkflowInjectedFailure> injectedFailures = new ArrayList<>();
 
    public String getId() {
@@ -164,13 +163,16 @@ public class WorkflowSession {
       this.inputs = inputs;
    }
 
-   /** The steps set to fail in this session, by step id, with the name of the example each one answers with. */
+   /**
+    * The steps set to fail in this session, by step id, with the name of the example each one answers with; the
+    * session keeps them as its injected failures, this view is worked out from them.
+    */
+   @BsonIgnore
+   @JsonProperty(value = "failures", access = JsonProperty.Access.READ_ONLY)
    public Map<String, String> getFailures() {
+      Map<String, String> failures = new LinkedHashMap<>();
+      injectedFailures.forEach(failure -> failures.put(failure.stepId(), failure.exampleName()));
       return failures;
-   }
-
-   public void setFailures(Map<String, String> failures) {
-      this.failures = failures;
    }
 
    /** The failures of this session, each with the operation of the mocks that answers it; not shown to clients. */

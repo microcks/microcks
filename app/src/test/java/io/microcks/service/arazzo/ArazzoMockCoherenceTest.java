@@ -271,8 +271,9 @@ class ArazzoMockCoherenceTest {
 
    private WorkflowResult launch(String workflowId, Map<String, Object> inputs) throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
+      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      document = arazzoDocumentService.getDocument(document.getId()).orElseThrow();
       return arazzoRunService.launchRun(document.getId(), workflowId, inputs, 10000L).orElseThrow();
    }
 

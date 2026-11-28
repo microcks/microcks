@@ -29,6 +29,32 @@ workflows:
           status: 404
       stopsAt: readFirst
 ---
+# example: recorded-without-millefeuille - the examples of recorded, minus millefeuille-repriced
+apiVersion: mocks.microcks.io/v1alpha1
+kind: ArazzoExamples
+metadata:
+  name: API Pastry scenarios
+  version: 1.0.0
+workflows:
+  readThenReprice:
+    eclair-repriced:
+      inputs:
+        pastry: Eclair Cafe
+        newPrice: 2.6
+      outputs:
+        before: 2.5
+        after: 2.6
+  listThenReadFirst:
+    unknown-first-pastry:
+      steps:
+        list:
+          status: 200
+          outputs:
+            first: Baba Rhum
+        readFirst:
+          status: 404
+      stopsAt: readFirst
+---
 # example: missing-input - a third example of readThenReprice that gives no newPrice, which the workflow needs
 apiVersion: mocks.microcks.io/v1alpha1
 kind: ArazzoExamples

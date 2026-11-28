@@ -94,8 +94,8 @@ class ArazzoStepActionsTest {
       WorkflowDocument document = orderTrackingIsImportedAndLinked();
 
       assertEquals("Order tracking 1.0.0 [waitUntilReady, giveUpQuickly, readUnlessPreparing]",
-            document.getTitle() + " " + document.getVersion() + " " + document.getWorkflowIds());
-      for (String workflowId : document.getWorkflowIds()) {
+            document.getTitle() + " " + document.getVersion() + " " + document.workflowIds());
+      for (String workflowId : document.workflowIds()) {
          assertTrue(
                arazzoWorkflowService.getWorkflowDetail(document.getId(), workflowId).orElseThrow().status().runnable(),
                workflowId + " cannot run");
@@ -134,7 +134,7 @@ class ArazzoStepActionsTest {
                .orElseThrow();
       }
 
-      assertEquals(document.getContent(), minion.requests().get(0).arazzoDocument());
+      assertEquals(arazzoDocumentService.contentOf(document), minion.requests().get(0).arazzoDocument());
       assertEquals(List.of("0 pollStatus FAILED", "1 pollStatus FAILED", "2 pollStatus PASSED"),
             run.getSteps().stream().map(step -> step.index() + " " + step.stepId() + " " + step.status()).toList());
       List<String> exchanges = new ArrayList<>();
@@ -227,8 +227,9 @@ class ArazzoStepActionsTest {
    private WorkflowDocument orderTrackingIsImportedAndLinked() throws Exception {
       File contract = new File(ArazzoStepActionsTest.class.getResource(FIXTURES + "order-status.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("order-status.openapi.yaml", true));
+      WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("order-tracking.arazzo.yaml"));
       arazzoDocumentService.importArazzoMetadata(fixture("order-tracking.arazzo-metadata.yaml"));
-      return arazzoDocumentService.importArazzoDocument(fixture("order-tracking.arazzo.yaml"));
+      return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 
    private static String fixture(String fileName) throws IOException {

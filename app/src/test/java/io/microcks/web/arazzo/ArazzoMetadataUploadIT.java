@@ -24,8 +24,7 @@ import io.microcks.service.arazzo.view.ArazzoSourceLink;
 import io.microcks.service.arazzo.view.ArazzoWorkflowStatus;
 import io.microcks.domain.Service;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowExamplesRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
+import io.microcks.repository.workflow.WorkflowExampleRepository;
 import io.microcks.service.arazzo.ArazzoDocumentService;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -54,17 +53,14 @@ class ArazzoMetadataUploadIT extends AbstractBaseIT {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
 
    @Inject
-   private WorkflowExamplesRepository workflowExamplesRepository;
+   private WorkflowExampleRepository workflowExampleRepository;
 
    @AfterEach
    void deleteDocumentsAndMetadata() {
       workflowDocumentRepository.deleteAll();
-      workflowMetadataRepository.deleteAll();
-      workflowExamplesRepository.deleteAll();
+      workflowExampleRepository.deleteAll();
       // Order API is missing at the start of each test.
       Service orderApi = serviceRepository.findByNameAndVersion("Order API", "1.0.0");
       if (orderApi != null) {
@@ -106,14 +102,22 @@ class ArazzoMetadataUploadIT extends AbstractBaseIT {
       ResponseEntity<String> refused = upload("recorded-examples.arazzo-examples.yaml");
 
       assertEquals(400, refused.getStatusCode().value());
-      assertEquals(0, workflowExamplesRepository.count());
+      assertEquals(0, workflowExampleRepository.count());
 
       uploadArtifactFile(FIXTURES + "recorded-examples.arazzo.yaml", true);
       ResponseEntity<String> accepted = upload("recorded-examples.arazzo-examples.yaml");
 
       assertEquals(201, accepted.getStatusCode().value());
       assertEquals("Pastry examples:1.0.0", accepted.getBody());
-      assertEquals(1, workflowExamplesRepository.count());
+      assertEquals(2, workflowExampleRepository.count());
+   }
+
+   @Test
+   void uploadingAnArazzoMetadataBeforeItsDocumentIsRefused() {
+      ResponseEntity<String> refused = upload("order-fulfilment.arazzo-metadata.yaml");
+
+      assertEquals(400, refused.getStatusCode().value());
+      assertEquals("Import the Arazzo document Order fulfilment 1.0.0 before its metadata", refused.getBody());
    }
 
    private ResponseEntity<String> upload(String fixture) {

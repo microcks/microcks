@@ -18,7 +18,6 @@ package io.microcks.web.arazzo;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowSessionRecordedCallRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.testsupport.http.HttpEntity;
 import io.microcks.testsupport.http.HttpHeaders;
@@ -66,8 +65,6 @@ class ArazzoSagaCompensationIT extends AbstractBaseIT {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
 
    @Inject
    private WorkflowResultRepository workflowResultRepository;
@@ -93,7 +90,6 @@ class ArazzoSagaCompensationIT extends AbstractBaseIT {
    @AfterEach
    void deleteDocumentsSessionsAndVerifications() {
       workflowDocumentRepository.deleteAll();
-      workflowMetadataRepository.deleteAll();
       workflowResultRepository.deleteAll();
       workflowSessionRepository.deleteAll();
       workflowSessionRecordedCallRepository.deleteAll();

@@ -22,7 +22,6 @@ import io.microcks.service.arazzo.HttpArazzoMinionClient;
 import io.quarkus.test.junit.QuarkusMock;
 import jakarta.inject.Inject;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.repository.workflow.WorkflowMetadataRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -63,8 +62,6 @@ class ArazzoRunThroughApiIT extends AbstractBaseIT {
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
 
-   @Inject
-   private WorkflowMetadataRepository workflowMetadataRepository;
 
    @Inject
    private WorkflowResultRepository workflowResultRepository;
@@ -89,7 +86,6 @@ class ArazzoRunThroughApiIT extends AbstractBaseIT {
    void deleteDocumentsAndRuns() {
       PASTRY_APP.reset();
       workflowDocumentRepository.deleteAll();
-      workflowMetadataRepository.deleteAll();
       workflowResultRepository.deleteAll();
    }
 

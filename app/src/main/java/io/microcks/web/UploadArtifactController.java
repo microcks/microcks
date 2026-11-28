@@ -16,8 +16,6 @@
 package io.microcks.web;
 
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.domain.workflow.WorkflowExamples;
-import io.microcks.domain.workflow.WorkflowMetadata;
 import io.microcks.domain.Secret;
 import io.microcks.domain.Service;
 import io.microcks.repository.SecretRepository;
@@ -218,12 +216,12 @@ public class UploadArtifactController {
          return Optional.of(document.getTitle() + ":" + document.getVersion());
       }
       if (arazzoDocumentService.isArazzoMetadata(content)) {
-         WorkflowMetadata metadata = arazzoDocumentService.importArazzoMetadata(content);
-         return Optional.of(metadata.getName() + ":" + metadata.getVersion());
+         WorkflowDocument document = arazzoDocumentService.importArazzoMetadata(content);
+         return Optional.of(document.getTitle() + ":" + document.getVersion());
       }
       if (arazzoDocumentService.isArazzoExamples(content)) {
-         WorkflowExamples examples = arazzoDocumentService.importArazzoExamples(content);
-         return Optional.of(examples.getName() + ":" + examples.getVersion());
+         WorkflowDocument document = arazzoDocumentService.importArazzoExamples(content, fileName);
+         return Optional.of(document.getTitle() + ":" + document.getVersion());
       }
       return Optional.empty();
    }
