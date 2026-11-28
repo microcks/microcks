@@ -210,6 +210,22 @@ class ArazzoImplementationRunTest {
             refused.getMessage());
    }
 
+   /** A base URL given for a source the document does not link is refused, as in a mixed run, not ignored. */
+   @Test
+   void aRunAgainstImplementationsNamingAnUnknownSourceIsRefused() throws Exception {
+      WorkflowDocument document = pastryScenariosAreImportedAndLinked();
+      Map<String, String> baseUrls = baseUrls("pastryApi", "https://pastry.staging.example", "nope",
+            "https://nope.staging.example");
+
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
+            () -> launch(document, "readThenReprice", new WorkflowRunImplementations(baseUrls, null)));
+
+      assertEquals("Workflow readThenReprice cannot run: nope is not a linked source of API Pastry scenarios 1.0.0",
+            refused.getMessage());
+      assertEquals(List.of(), workflowResultRepository.listAll());
+      assertEquals(List.of(), minion.requests());
+   }
+
    @Test
    void aRunAgainstTheMocksIsLaunchedWithoutImplementations() throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked();

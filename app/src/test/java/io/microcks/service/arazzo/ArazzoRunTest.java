@@ -369,6 +369,24 @@ class ArazzoRunTest {
       assertEquals(List.of(), minion.requests());
    }
 
+   /**
+    * The inputs of a run follow the rule of a session: an input of the wrong type or that the workflow does not declare
+    * is refused, naming it, and nothing is run.
+    */
+   @ParameterizedTest
+   @CsvSource(delimiter = ';', value = {
+         "pastry=Eclair Cafe|newPrice=cheap; Invalid input newPrice: a number is expected, got cheap",
+         "pastry=Eclair Cafe|newPrice=2.6|price=3; Unknown input: price" })
+   void anInputOfTheWrongTypeOrUnknownIsRefusedAsInASession(String given, String reason) throws Exception {
+      WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
+            () -> arazzoRunService.launchRun(document.getId(), "readThenReprice", inputs(given), 10000L));
+
+      assertEquals(reason, refused.getMessage());
+      assertEquals(List.of(), workflowResultRepository.listAll());
+      assertEquals(List.of(), minion.requests());
+   }
+
    /** S8 AC-02: a workflow that uses no input runs without any. */
    @Test
    void aWorkflowWithoutInputsRunsWithoutInputs() throws Exception {
@@ -469,7 +487,10 @@ class ArazzoRunTest {
       if (given != null) {
          for (String input : given.split("\\|")) {
             String[] nameAndValue = input.split("=");
-            inputs.put(nameAndValue[0], "null".equals(nameAndValue[1]) ? null : nameAndValue[1]);
+            // As a JSON body carries them: null, a number, else a string.
+            String value = nameAndValue[1];
+            inputs.put(nameAndValue[0],
+                  "null".equals(value) ? null : value.matches("-?\\d+(\\.\\d+)?") ? Double.valueOf(value) : value);
          }
       }
       return inputs;

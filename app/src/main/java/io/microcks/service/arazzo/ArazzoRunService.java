@@ -39,7 +39,6 @@ import io.microcks.repository.ResponseRepository;
 import io.microcks.repository.SecretRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.arazzo.ArazzoDocumentService.ResolvedSource;
-import io.microcks.artifact.arazzo.ArazzoDataFlow;
 import io.microcks.artifact.arazzo.ArazzoWorkflow;
 import io.microcks.artifact.arazzo.ArazzoWorkflowReader;
 
@@ -306,10 +305,11 @@ public class ArazzoRunService {
                "Workflow " + workflowId + " cannot run: " + String.join(", ", status.reasons()));
       }
       Map<String, Object> givenInputs = inputs == null ? Map.of() : inputs;
-      List<String> missingInputs = missingInputs(document, workflowId, givenInputs);
-      if (!missingInputs.isEmpty()) {
-         throw new WorkflowRunRefusedException(
-               (missingInputs.size() == 1 ? "Missing input: " : "Missing inputs: ") + String.join(", ", missingInputs));
+      // The inputs of a run follow the rule of a session: unknown, then of the wrong type, then missing.
+      Optional<String> inputsRefusal = workflowOf(document, workflowId)
+            .flatMap(workflow -> ArazzoSessionInputs.refusal(workflow, givenInputs));
+      if (inputsRefusal.isPresent()) {
+         throw new WorkflowRunRefusedException(inputsRefusal.get());
       }
       List<ResolvedSource> linked = sources.values().stream().filter(source -> source.api() != null).toList();
       Map<String, String> baseUrls = baseUrlsOf(document, workflowId, linked, implementations);
@@ -356,11 +356,6 @@ public class ArazzoRunService {
    /**
     * The inputs a run of the workflow needs that are not given, or given as null; in the order the kernel gives them.
     */
-   private List<String> missingInputs(WorkflowDocument document, String workflowId, Map<String, Object> givenInputs) {
-      return workflowOf(document, workflowId).map(ArazzoDataFlow::neededInputs).orElse(List.of()).stream()
-            .filter(inputName -> givenInputs.get(inputName) == null).toList();
-   }
-
    private Optional<ArazzoWorkflow> workflowOf(WorkflowDocument document, String workflowId) {
       return arazzoDocumentService.workflowOf(document, workflowId);
    }
@@ -376,6 +371,8 @@ public class ArazzoRunService {
          List<ResolvedSource> linked, WorkflowRunImplementations implementations) throws WorkflowRunRefusedException {
       if (implementations != null && implementations.mixed()) {
          requireClearTargets(document, workflowId, linked, implementations);
+      } else if (implementations != null) {
+         requireLinkedSources(document, workflowId, linked, implementations.baseUrls().keySet());
       }
       Map<String, String> baseUrls = new LinkedHashMap<>();
       for (ResolvedSource source : linked) {
@@ -399,17 +396,25 @@ public class ArazzoRunService {
     * A mixed run must say clearly where each source goes: only linked sources, sent to {@code mock} or
     * {@code implementation}, and no base URL for a source sent to its mocks.
     */
+   /** Refuses a run naming a source the document does not link: a base URL is never silently ignored. */
+   private static void requireLinkedSources(WorkflowDocument document, String workflowId, List<ResolvedSource> linked,
+         Collection<String> named) throws WorkflowRunRefusedException {
+      List<String> linkedNames = linked.stream().map(source -> source.link().sourceName()).toList();
+      for (String sourceName : named) {
+         if (!linkedNames.contains(sourceName)) {
+            throw new WorkflowRunRefusedException("Workflow " + workflowId + " cannot run: " + sourceName
+                  + " is not a linked source of " + document.getTitle() + " " + document.getVersion());
+         }
+      }
+   }
+
    private static void requireClearTargets(WorkflowDocument document, String workflowId, List<ResolvedSource> linked,
          WorkflowRunImplementations implementations) throws WorkflowRunRefusedException {
       String refusal = "Workflow " + workflowId + " cannot run: ";
       List<String> linkedNames = linked.stream().map(source -> source.link().sourceName()).toList();
       // The names first, those of perSource then those given a base URL, so that the refusal does not depend on order.
-      for (String sourceName : concat(implementations.perSource().keySet(), implementations.baseUrls().keySet())) {
-         if (!linkedNames.contains(sourceName)) {
-            throw new WorkflowRunRefusedException(refusal + sourceName + " is not a linked source of "
-                  + document.getTitle() + " " + document.getVersion());
-         }
-      }
+      requireLinkedSources(document, workflowId, linked,
+            concat(implementations.perSource().keySet(), implementations.baseUrls().keySet()));
       for (Map.Entry<String, String> target : implementations.perSource().entrySet()) {
          if (target.getValue() == null) {
             throw new WorkflowRunRefusedException(refusal + "source " + target.getKey() + " is sent nowhere, say "

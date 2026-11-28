@@ -56,6 +56,22 @@ test('a run on the implementations calls the base URL of each source and reports
   expect(unreachable.steps.map((s) => s.status)).toEqual(['FAILED', 'NOT_RUN']);
 });
 
+test('an input of the wrong type or a source the document does not link is refused, on runs and on the Mock URL', async ({ request }) => {
+  const docId = await documentId(request, 'API Pastry scenarios');
+  const runs = `${MICROCKS}/api/workflows/documents/${docId}/workflows/readThenReprice/runs`;
+  const wrongType = await request.post(runs, { data: { inputs: { pastry: 'Eclair Cafe', newPrice: 'cheap' } } });
+  expect(wrongType.status()).toBe(400);
+  expect(await wrongType.text()).toBe('Invalid input newPrice: a number is expected, got cheap');
+  const mockUrl = await request.post(`${MICROCKS}/workflow/API%20Pastry%20scenarios/1.0.0/readThenReprice`, { data: { pastry: 'Eclair Cafe', newPrice: 'cheap' } });
+  expect(mockUrl.status()).toBe(400);
+  expect(await mockUrl.json()).toEqual({ reason: 'Invalid input newPrice: a number is expected, got cheap' });
+  const unknownSource = await request.post(runs, {
+    data: { inputs: { pastry: 'Eclair Cafe', newPrice: 2.6 }, implementations: { pastryApi: `${MICROCKS}/rest/API+Pastry+-+2.0/2.0.0`, nope: 'http://nope.example' } }
+  });
+  expect(unknownSource.status()).toBe(400);
+  expect(await unknownSource.text()).toBe('Workflow readThenReprice cannot run: nope is not a linked source of API Pastry scenarios 1.0.0');
+});
+
 test('a retry loop polls a stateful mock until it is ready, one slot per attempt', async ({ request }) => {
   await loadSample('OrderStatus-openapi.yaml');
   await loadSample('OrderTracking.arazzo.yaml');

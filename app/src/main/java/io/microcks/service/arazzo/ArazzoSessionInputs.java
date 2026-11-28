@@ -25,8 +25,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Checks the inputs a session is opened with against its workflow: each input must be one the workflow declares or
- * uses, of the JSON schema type it declares, and the inputs a run needs must all be given, as for a run.
+ * Checks the inputs a session is opened with, or a run (and so a Mock URL call) is launched with, against its workflow:
+ * each input must be one the workflow declares or uses, of the JSON schema type it declares, and the inputs a run needs
+ * must all be given.
  * @author SebastienDegodez
  */
 final class ArazzoSessionInputs {
@@ -35,8 +36,8 @@ final class ArazzoSessionInputs {
    }
 
    /**
-    * @param workflow The workflow of the session
-    * @param inputs   The inputs the session is opened with, by name
+    * @param workflow The workflow of the session or the run
+    * @param inputs   The inputs the session is opened with, or the run is launched with, by name
     * @return Why the inputs are refused: the first unknown input, else the first invalid one, else the missing ones;
     *         empty when they are accepted
     */
