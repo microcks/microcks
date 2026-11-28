@@ -28,9 +28,11 @@ Microcks is a Java/Spring Boot backend with an Angular frontend.
 ## 4. Working on Arazzo
 - **Where the code goes.** The stored model stays generic and format-agnostic in `io.microcks.domain.workflow` and
   `io.microcks.repository.workflow`
-  (`Workflow*`, no Arazzo concept, one type per file); views built for the REST API stay in the app
-  (`io.microcks.service.arazzo.view`). Arazzo code of the app stays in the `arazzo` subpackages
-  (`io.microcks.{service,web}.arazzo`, tests mirrored). Reading Arazzo belongs to
+  (`Workflow*`, no Arazzo concept, one type per file). What does not depend on the format is `Workflow*` too, in
+  `io.microcks.{service,web}.workflow` (runs, history, sessions, Mock URL, controllers, DTOs, and the views built for
+  the REST API in `io.microcks.service.workflow.view`). Only code that reads Arazzo (the `artifact-arazzo` kernel, the
+  `ArazzoMetadata` and `ArazzoExamples` kinds) or talks to the Arazzo minion stays `Arazzo*` in
+  `io.microcks.{service,web}.arazzo`; tests mirrored. Reading Arazzo belongs to
   `artifacts/artifact-arazzo`, which depends on Jackson only (an ArchUnit test enforces it). Playing a run belongs to
   `minions/arazzo`. See the Arazzo section of @ARCHITECTURE.md.
 - **Follow the Arazzo specification.** Arazzo 1.0.1 and 1.1.0 are the reference. When the specification is ambiguous or
@@ -38,7 +40,9 @@ Microcks is a Java/Spring Boot backend with an Angular frontend.
   its reason, never ignored.
 - **URLs say workflow, not Arazzo.** The REST API is `/api/workflows/**`, the Mock URL
   `POST /workflow/{title}/{version}/{workflowId}` (header `X-Microcks-Workflow-Run-Id`, property `workflow.mock-url.timeout`). The views of the API tell the format with
-  `format` and `formatVersion`, never `arazzoVersion`. No `arazzo` in a URL.
+  `format` and `formatVersion`, never `arazzoVersion`. No `arazzo` in a URL, nor in a property, an environment
+  variable, a baggage entry or a trace attribute that does not depend on the format (`workflow-minion.url`,
+  `workflow.sessions.*`, `microcks-workflow-*`).
 - **App ↔ minion contract.** A change to the run request or to the reports changes `arazzo-minion-contract.json` and
   `ArazzoMinionContractTest` on both sides, in the same commit.
 - **Artifacts.** `ArazzoMetadata` (source links) and `ArazzoExamples` (expected runs) are Microcks kinds detected by

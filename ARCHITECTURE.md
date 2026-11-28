@@ -52,8 +52,11 @@ called together, and reuses the APIs it already mocks to run, mock and verify th
 - **Kernel.** `artifacts/artifact-arazzo` reads documents, the step order and the runtime expressions. It depends on
   Jackson only, so both the app and the minion use it.
 - **App.** The stored model is generic, in `io.microcks.domain.workflow` (`WorkflowDocument` carries its `format`,
-  `ARAZZO` today); the Arazzo code lives in `io.microcks.{service,web}.arazzo`, the views of the API in
-  `io.microcks.service.arazzo.view`. It exposes the REST API under
+  `ARAZZO` today); what does not depend on the format lives in `io.microcks.{service,web}.workflow` (runs, history,
+  sessions, Mock URL, controllers, DTOs, and the views of the API in `service.workflow.view`); only what reads Arazzo
+  (kernel, `ArazzoMetadata`, `ArazzoExamples`) or talks to the minion is in `io.microcks.{service,web}.arazzo`. The
+  minion is reached at `workflow-minion.url` and receives the calls to the mocks through the `microcks-workflow-*`
+  baggage, which Live Traces turns into `workflow.*` attributes. It exposes the REST API under
   `/api/workflows` (documents, workflows, runs, history, examples, sessions), described in
   `api/microcks-openapi-v2.0.yaml`, the Mock URL
   `POST /workflow/{title}/{version}/{workflowId}` that plays a workflow on the mocks and answers its outputs, and
@@ -63,5 +66,5 @@ called together, and reuses the APIs it already mocks to run, mock and verify th
   (see its README). The app sends it, per source, a base URL (relative for the mocks), the request media types of
   each operation and, when asked, the OpenAPI contract for schema validation.
 - **Web UI.** The Workflows screens of the SvelteKit app read `/api/workflows` through the BFF (`lib/server/workflows.ts`,
-  `runs-arazzo.ts`, `sessions-arazzo.ts`). Features not served yet are disabled through one rule,
+  `workflow-runs.ts`, `workflow-sessions.ts`). Features not served yet are disabled through one rule,
   `lib/workflows/availability.ts`.

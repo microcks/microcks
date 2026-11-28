@@ -215,7 +215,7 @@ Architecture: see the Arazzo section of `ARCHITECTURE.md` and `minions/arazzo/RE
 | 1.x (`feature/arazzo`) | 2.0 |
 |---|---|
 | `commons/util` `io.github.microcks.util.arazzo` (reader, expressions) | `artifacts/artifact-arazzo` (`io.microcks.artifact.arazzo`), Jackson only (ArchUnit test); the minion's expression evaluator and JSON Pointer moved there too |
-| Flat `domain`, `repository`, `service`, `web` | stored model generic in `io.microcks.domain.workflow` (`Workflow*`, `WorkflowDocument.format` = `ARAZZO`, collections `workflow*`); API views in `io.microcks.service.arazzo.view`; `io.microcks.{repository,service,web}.arazzo` (+ `web.arazzo.dto`), tests mirrored; moved by pure-rename commits |
+| Flat `domain`, `repository`, `service`, `web` | stored model generic in `io.microcks.domain.workflow` (`Workflow*`, `WorkflowDocument.format` = `ARAZZO`, collections `workflow*`); `io.microcks.repository.workflow`; what does not depend on the format is `Workflow*` in `io.microcks.{service,web}.workflow` (views in `service.workflow.view`, DTOs in `web.workflow.dto`: runs, history, sessions, Mock URL, `/api/workflows` controllers); what reads Arazzo (the `artifact-arazzo` kernel, the `ArazzoMetadata` / `ArazzoExamples` kinds) or talks to the minion stays `Arazzo*` in `io.microcks.{service,web}.arazzo`; tests mirrored; moved by pure-rename commits |
 | Spring Data entities and `Custom*Repository` + `MongoTemplate` | `@MongoEntity` + Panache `ObjectIdRepository` (same collection names); `ObjectIdRepository.save` added; `Object` values need `config.AnyValueCodecProvider`; TTL and unique indexes created at startup by the repositories (no `MongoConfiguration`) |
 | `@Service`, `@Value`, Spring MVC controllers | CDI `@ApplicationScoped`, `@ConfigProperty`, JAX-RS `@RunOnVirtualThread` under the same paths; an unknown enum filter still answers 400 |
 | `SecurityConfiguration` matchers | `AccessRule`s of `security.AuthenticationFilter` (MANAGER to import and relink documents) |
@@ -243,13 +243,18 @@ New or different in 2.0:
   are gone. `ArazzoMetadata` needs its document imported first. `DELETE /api/workflows/documents/{id}` cascades.
 - **Other endpoints.** `GET /api/workflows/documents/{id}/source` (the document as uploaded); a document is named by id
   or `<title>:<version>`.
+- **Names.** Format-independent keys say workflow, not Arazzo: `workflow-minion.url` (`WORKFLOW_MINION_URL`),
+  `workflow.sessions.*` (`WORKFLOW_SESSIONS_*`), the baggage `microcks-workflow-{run,workflow,step,attempt}` and the
+  trace attributes `workflow.{run.id,workflow.id,step.id,attempt,via}`; the minion sends the new baggage. The OpenAPI
+  `operationId`s and schemas follow (`ListWorkflowSessions`, `WorkflowDocumentSummary`...); only the minion reports
+  (`ArazzoStepReport`, `ArazzoRunOutcome`) keep Arazzo. Paths and JSON are unchanged.
 - **API description.** The 1.x POC's `microcks-openapi-v1.16.yaml` became `api/microcks-openapi-v2.0.yaml`; the
   `v1.*` descriptions are untouched. It describes the whole 2.0 API (`/keycloak/config` became `/auth/config`, token
   at `/auth/token`, OIDC login at `/auth/login/oidc` and `/auth/callback/oidc`); `MicrocksApiDescriptionCoverageTest`
   fails when an endpoint under `/api` is missing from it, or described but gone.
 
 Web UI:
-- `lib/server/workflows.ts`, `runs-arazzo.ts` and `sessions-arazzo.ts` map `/api/workflows` to the Deep Ink types;
+- `lib/server/workflows.ts`, `workflow-runs.ts` and `workflow-sessions.ts` map `/api/workflows` to the Deep Ink types;
   placeholder (demo) data is used only when the backend is unreachable.
 - Features not served are disabled, not hidden, through `lib/workflows/availability.ts` (today: AI Copilot generation
   and document edit).
