@@ -20,6 +20,8 @@ import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Duration;
@@ -136,23 +138,29 @@ class AuthenticationTest {
 
    /**
     * <pre>
-    * Scenario: Deleting an Arazzo document takes the manager role, like importing it
+    * Scenario Outline: Each rule of /api/workflows takes the manager role
     *   Given a user with the user role only, and a manager
-    *   When each deletes a document through DELETE /api/workflows/documents/{id}
+    *   When each calls an endpoint the rule guards
     *   Then the user is refused with 403 and the manager goes through
+    *
+    *   Examples: POST documents, POST documents/analysis, POST documents/{id}/analysis,
+    *             PUT documents/{id}/sources, DELETE documents/{id}
     * </pre>
     */
-   @Test
-   void deletingAnArazzoDocumentRequiresTheManagerRole() {
+   @ParameterizedTest(name = "{0} {1} requires the manager role")
+   @CsvSource({ "POST,/api/workflows/documents", "POST,/api/workflows/documents/analysis",
+         "POST,/api/workflows/documents/abc/analysis", "PUT,/api/workflows/documents/abc/sources",
+         "DELETE,/api/workflows/documents/abc" })
+   void anArazzoDocumentEndpointRequiresTheManagerRole(String method, String path) {
       AuthConfig config = config(true);
       TokenService tokens = new TokenService(config);
       AuthenticationFilter filter = filter(config, tokens, new CurrentUser());
 
-      ContainerRequestContext asUser = request("DELETE", "/api/workflows/documents/abc", tokens.issue(USER));
+      ContainerRequestContext asUser = request(method, path, tokens.issue(USER));
       filter.filter(asUser);
       assertEquals(403, abortedStatus(asUser));
 
-      ContainerRequestContext asManager = request("DELETE", "/api/workflows/documents/abc", tokens.issue(MANAGER));
+      ContainerRequestContext asManager = request(method, path, tokens.issue(MANAGER));
       filter.filter(asManager);
       verify(asManager, never()).abortWith(any());
    }
