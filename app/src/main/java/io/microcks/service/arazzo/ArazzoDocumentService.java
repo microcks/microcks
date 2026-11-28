@@ -57,6 +57,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.MissingNode;
 
 import java.util.ArrayList;
+import java.util.regex.Pattern;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -117,9 +118,15 @@ public class ArazzoDocumentService {
       try {
          return ArazzoDocumentReader.isArazzoDocument(ObjectMapperFactory.getYamlObjectMapper().readTree(content));
       } catch (JsonProcessingException jpe) {
-         return false;
+         // A document that starts with its arazzo version is one, even unreadable: it is refused as an Arazzo document
+         // that cannot be parsed, rather than read as an API contract.
+         return content != null && DECLARES_ARAZZO.matcher(content).lookingAt();
       }
    }
+
+   /** The first key of a YAML or JSON document is arazzo, after comments and blank lines. */
+   private static final Pattern DECLARES_ARAZZO = Pattern
+         .compile("(?:\\s*(?:#[^\\n]*)?\\n)*\\s*\\{?\\s*[\"']?arazzo[\"']?\\s*:");
 
    /**
     * Tell whether an uploaded artifact is an ArazzoMetadata, to import it with this service rather than as an API.

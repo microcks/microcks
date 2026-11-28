@@ -130,7 +130,8 @@ public class UploadArtifactController {
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
                   .entity("Exception while retrieving remote item").build();
          } catch (MockRepositoryImportException mrie) {
-            log.error("Exception while reading remote item {}", url, mrie);
+            // A refused artifact is the caller's to fix: a warning with the reason, no stack trace.
+            log.warn("Remote item {} refused: {}", url, mrie.getMessage());
             return Response.status(Response.Status.BAD_REQUEST).entity(mrie.getMessage()).build();
          } finally {
             // Cleanup and remove local file.
@@ -182,7 +183,8 @@ public class UploadArtifactController {
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
                   .entity("Exception while writing uploaded item").build();
          } catch (MockRepositoryImportException mrie) {
-            log.error("Exception while reading uploaded item {}", file.fileName(), mrie);
+            // A refused artifact is the caller's to fix: a warning with the reason, no stack trace.
+            log.warn("Uploaded item {} refused: {}", file.fileName(), mrie.getMessage());
             return Response.status(Response.Status.BAD_REQUEST).entity(mrie.getMessage()).build();
          } finally {
             // Cleanup and remove local file.

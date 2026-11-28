@@ -14,7 +14,8 @@ test('documents outside the supported subset are refused whole, with the reason'
   for (const [file, reason] of [
     ['unsupported-version.arazzo.yaml', 'Unsupported Arazzo version: 2.0.0'],
     ['step-goto.arazzo.yaml', 'Unsupported action type: goto'],
-    ['no-info.arazzo.yaml', 'Invalid Arazzo document: info.title is required']
+    ['no-info.arazzo.yaml', 'Invalid Arazzo document: info.title is required'],
+    ['unparseable.arazzo.yaml', 'Arazzo document cannot be parsed as YAML or JSON']
   ]) {
     const res = await uploadFile(request, REFUSED, file);
     expect(res.status(), file).toBe(400);

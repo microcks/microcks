@@ -148,8 +148,12 @@ class ArazzoDocumentServiceTest {
       assertThrows(MockRepositoryImportException.class, () -> service.importArazzoDocument(content));
    }
 
+   /**
+    * A document starting with its arazzo version is an Arazzo document even when it cannot be parsed, so that its
+    * upload is refused as such ("cannot be parsed as YAML or JSON") rather than read as an API contract.
+    */
    @ParameterizedTest
-   @CsvSource({ "pastry.arazzo.yaml, true", "pastry.openapi.yaml, false", "unparseable.arazzo.yaml, false" })
+   @CsvSource({ "pastry.arazzo.yaml, true", "pastry.openapi.yaml, false", "unparseable.arazzo.yaml, true" })
    void onlyADocumentDeclaringAnArazzoVersionIsAnArazzoDocument(String fileName, boolean arazzoDocument)
          throws Exception {
       assertEquals(arazzoDocument, service.isArazzoDocument(fixture(fileName)));
