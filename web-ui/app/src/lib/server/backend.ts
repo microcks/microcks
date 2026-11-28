@@ -760,6 +760,14 @@ export async function fetchWorkflowRun(runId: string, token?: string): Promise<B
   }
 }
 
+/** How many runs a workflow has, all origins and targets together (GET …/documents/{id}/runs/count?workflow=). */
+export async function fetchWorkflowRunCount(docId: string, workflowId: string, token?: string): Promise<number> {
+  const res = await call(`/api/workflows/documents/${encodeURIComponent(docId)}/runs/count?workflow=${encodeURIComponent(workflowId)}`, token, {
+    headers: { accept: 'application/json' }
+  });
+  return ((await res.json()) as { total: number }).total;
+}
+
 export async function fetchWorkflowRuns(docId: string, size: number, token?: string): Promise<BackendWorkflowRunSummary[]> {
   const res = await call(`/api/workflows/documents/${encodeURIComponent(docId)}/runs?page=0&size=${size}`, token, { headers: { accept: 'application/json' } });
   return (await res.json()) as BackendWorkflowRunSummary[];

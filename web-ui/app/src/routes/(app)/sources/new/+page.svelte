@@ -606,7 +606,7 @@
           {#if w.kind === 'arazzo'}
             <div class="done-badges">
               <ApiBadge arazzo name={w.name} version={w.version} />
-              <ApiBadge label="workflows" value={String(w.total ?? 0)} status="success" />
+              <ApiBadge label="workflows" value={`${w.runnable ?? 0} of ${w.total ?? 0} runnable`} status={w.runnable === w.total ? 'success' : 'warning'} />
             </div>
           {/if}
           <div class="step-actions">

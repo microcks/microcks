@@ -70,7 +70,8 @@
   const errors = $derived(
     Object.fromEntries(
       workflow.inputs
-        .filter((i) => isNumber(i.type) && !/^-?\d+(\.\d+)?$/.test((values[i.name] ?? '').trim()))
+        // An input left empty is not checked (the inputs of a session are optional); one that is given must be a number.
+        .filter((i) => isNumber(i.type) && (values[i.name] ?? '').trim() !== '' && !/^-?\d+(\.\d+)?$/.test((values[i.name] ?? '').trim()))
         .map((i) => [i.name, `${i.name} must be a number, such as 3.9.`])
     ) as Record<string, string>
   );

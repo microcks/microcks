@@ -8,6 +8,7 @@ test('a run launched from the form plays the steps on the mocks and shows their 
   await page.goto('/');
   await openFromMenu(page, 'Workflows');
   await page.getByRole('link', { name: 'Run readThenReprice' }).click();
+  await expect(page.getByText('Each step calls the mocks of its linked API, for example /rest/API+Pastry+-+2.0/2.0.0.')).toBeVisible();
   await page.getByRole('textbox', { name: /^pastry/ }).fill('Eclair Cafe');
   await page.getByRole('textbox', { name: /^newPrice/ }).fill('2.6');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -29,6 +30,8 @@ test('the recorded examples are played in one call and judged', async ({ page, r
   await page.goto('/');
   await openFromMenu(page, 'Workflows');
   await page.getByRole('link', { name: /Reads a pastry, then changes its price/ }).first().click();
+  // The Runs tab counts the runs of the workflow: the form run, then the two examples.
+  await expect(page.getByRole('tab', { name: /Runs\W*3$/ })).toBeVisible();
   await page.getByRole('tab', { name: /Examples/ }).click();
   await expect(page.getByText('Matches the example').first()).toBeVisible();
   await expect(page.getByText('eclair-repriced').first()).toBeVisible();

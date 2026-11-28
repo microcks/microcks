@@ -19,6 +19,7 @@
   import LinkSourceDialog from '#lib/components/workflows/LinkSourceDialog.svelte';
   import { filterFeature, isAvailable, isFilterAvailable, unavailableReason } from '#lib/workflows/availability.js';
   import { listWorkflows, type ResultFilter } from '#lib/workflows/list.js';
+  import { pluralize } from '#lib/format.js';
   import type { WorkflowDocument, RunKindFilter, SourceDescription } from '#lib/workflows/types.js';
 
   let { data } = $props();
@@ -111,7 +112,7 @@ workflows:
       ? 'Microcks unreachable'
       : showOnboarding
         ? '0 workflows · 0 Arazzo documents'
-        : `${totalWorkflows} workflows · ${documents.length} Arazzo documents · ${sourceCount} source descriptions (${unlinkedTotal} not linked)`
+        : `${pluralize(totalWorkflows, 'workflow')} · ${pluralize(documents.length, 'Arazzo document')} · ${pluralize(sourceCount, 'source description')} (${unlinkedTotal} not linked)`
   );
   const serviceOf = (id: string) => data.services.find((s) => s.id === id);
   const usesSource = (w: (typeof items)[number], key: string) => callsOneOf(w.workflow, w.document, [key]);

@@ -89,7 +89,7 @@
         tabItem('mock-url', 'Mock URL'),
         tabItem('sessions', 'Sessions', detail.sessions.length || undefined),
         tabItem('examples', 'Examples', detail.examples.length || undefined),
-        tabItem('runs', 'Runs', lastRun?.number)
+        tabItem('runs', 'Runs', detail.runCount || undefined)
       ]}
     >
       {#snippet children()}

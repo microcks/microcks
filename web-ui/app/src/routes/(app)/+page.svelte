@@ -57,7 +57,7 @@
   const dateText = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
 
   const headerText = $derived(
-    `${microcksBaseUrl().replace(/^https?:\/\//, '')} · ${dateText} · ${empty ? 'fresh install, nothing imported yet' : `${pluralize(c?.services ?? 0, 'service')} mocked, ${pluralize(attention.length, 'item')} need attention`}`
+    `${microcksBaseUrl().replace(/^https?:\/\//, '')} · ${dateText} · ${empty ? 'fresh install, nothing imported yet' : `${pluralize(c?.services ?? 0, 'service')} mocked, ${pluralize(attention.length, 'item')} ${attention.length === 1 ? 'needs' : 'need'} attention`}`
   );
 
   const TRACE_ROWS = 5;

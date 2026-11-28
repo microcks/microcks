@@ -19,8 +19,10 @@ test('an Arazzo document imported before its API is stored with its source not l
   expect(docs[0]!.sources[0]!.link.linked).toBe(false);
 
   await openFromMenu(page, 'Workflows');
-  await expect(page.getByText('2 workflows · 1 Arazzo documents')).toBeVisible();
+  await expect(page.getByText('2 workflows · 1 Arazzo document ·')).toBeVisible();
   await expect(page.getByText('pastryApi · not linked')).toBeVisible();
+  // Counted as the mockup does: the distinct operations the steps call, found on the linked API.
+  await expect(page.getByText('0 of 3 found')).toBeVisible();
   // Its contract is a relative path Microcks cannot read: no API is expected, nothing promises a link on import.
   await expect(page.getByText('The contract at ./APIPastry-openapi.yaml could not be read: link the API in the dialog, or import an ArazzoMetadata naming it.')).toBeVisible();
   await expectNoSimulation(page);
@@ -44,6 +46,7 @@ test('the API imported from the UI is linked to the source in the dialog', async
   await dialog.getByText('API Pastry - 2.0').first().click();
   await dialog.getByRole('button', { name: 'Link this API' }).click();
   await expect(page.getByText('pastryApi → API Pastry - 2.0 2.0.0 linked')).toBeVisible();
+  await expect(page.getByText('3 of 3 found')).toBeVisible();
 
   const docs = await documents(request);
   expect(docs[0]!.sources[0]!.link).toMatchObject({ sourceName: 'pastryApi', linked: true, apiName: 'API Pastry - 2.0' });

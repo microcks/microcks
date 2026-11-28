@@ -16,6 +16,7 @@ import {
   type BackendJob,
   fetchWorkflowSource,
   fetchWorkflowDetail,
+  fetchWorkflowRunCount,
   analyseImportedArazzoDocument,
   protocolOf,
   relinkWorkflowDocumentSources,
@@ -42,6 +43,8 @@ export interface WorkflowDetailPayload {
   runs: WorkflowRun[];
   sessions: Session[];
   examples: WorkflowExample[];
+  /** How many runs the workflow has in Microcks (the runs above are the latest ones only). */
+  runCount: number;
 }
 
 /** Documents and workflows of the last read, by id. */
@@ -265,9 +268,13 @@ export async function getWorkflowDetail(docId: string, workflowId: string, token
   const document = real.documents.get(docId);
   const workflow = real.workflows.get(key(docId, workflowId));
   if (!document || !workflow) return undefined;
-  const [listed, sessions] = await Promise.all([realRunsOf([docId], [workflow], token), sessionsOf(docId, workflowId, token)]);
+  const [listed, sessions, runCount] = await Promise.all([
+    realRunsOf([docId], [workflow], token),
+    sessionsOf(docId, workflowId, token),
+    fetchWorkflowRunCount(docId, workflowId, token)
+  ]);
   const runs = withSessionLabels(listed.filter((r) => r.workflowId === workflowId), sessions);
-  return { document, workflow, runs, sessions, examples: real.examples.get(key(docId, workflowId)) ?? [] };
+  return { document, workflow, runs, sessions, examples: real.examples.get(key(docId, workflowId)) ?? [], runCount };
 }
 
 /** Source tab: the document as uploaded. */

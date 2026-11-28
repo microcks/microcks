@@ -62,6 +62,9 @@
   const linkedCount = $derived(doc.sources.length - unlinked.length);
   const synced = $derived(doc.origin.startsWith('Synced'));
   const stepsOn = (name: string) => docWorkflows.reduce((n, w) => n + w.workflow.steps.filter((s) => s.sourceName === name).length, 0);
+  /** The distinct operations the steps call on a source: counted as the mockup does ("3 of 3 found"), linked or not. */
+  const operationsOn = (name: string) =>
+    new Set(docWorkflows.flatMap((w) => w.workflow.steps.filter((s) => s.sourceName === name).map((s) => s.operationId || s.path))).size;
   const blockedBy = $derived(
     docWorkflows
       .filter((w) => w.workflow.steps.some((s) => unlinked.some((u) => u.name === s.sourceName)))
@@ -136,7 +139,7 @@
             </span>
             <span role="cell" class="wf-src-ops" data-tone={s.link.status === 'linked' ? undefined : 'warning'}>
               <Icon name={s.link.status === 'linked' ? 'check-circle' : 'warning'} size={12} />
-              {s.link.status === 'linked' ? s.link.operationsFound : `${stepsOn(s.name)} step${stepsOn(s.name) === 1 ? '' : 's'} unresolved`}
+              <span title={s.link.status === 'linked' ? undefined : `${stepsOn(s.name)} step${stepsOn(s.name) === 1 ? '' : 's'} call this source`}>{s.link.status === 'linked' ? s.link.operationsFound : `0 of ${operationsOn(s.name)} found`}</span>
             </span>
           </div>
         {/each}

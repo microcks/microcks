@@ -110,8 +110,13 @@
     }
   }
 
+  /** The mock base path of the API the first source is linked to, as Microcks serves it (/rest/<name>/<version>). */
+  const mockExample = untrack(() => {
+    const linked = Object.values(setup.services)[0];
+    return linked ? `/rest/${encodeURIComponent(linked.name).replace(/%20/g, '+')}/${encodeURIComponent(linked.version)}` : undefined;
+  });
   const TARGETS: { value: RunTargetKind; label: string; description: string }[] = [
-    { value: 'mocks', label: 'Microcks mocks', description: 'Each step calls the mocks of its linked API, for example /rest/API+Pastry/2.0. Checks that the mock examples form a coherent scenario.' },
+    { value: 'mocks', label: 'Microcks mocks', description: `Each step calls the mocks of its linked API${mockExample ? `, for example ${mockExample}` : ''}. Checks that the mock examples form a coherent scenario.` },
     { value: 'implementations', label: 'Implementations', description: 'Each step calls the base URL you set per source description. Checks the real services against the workflow.' },
     { value: 'mixed', label: 'Mixed', description: 'Per source description: its mocks or its implementation URL.' }
   ];
