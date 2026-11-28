@@ -5,14 +5,14 @@
   import { buildLoomProps, lensOf } from '#lib/workflows/loom-model.js';
   import { workflowPath } from '#lib/workflows/paths.js';
   import { runSummary } from '#lib/workflows/run-facts.js';
-  import type { ArazzoDocument, Session, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Session, Workflow, WorkflowRun } from '#lib/workflows/types.js';
   import Loom from './Loom.svelte';
   import RunPicker from './RunPicker.svelte';
   import StepInspector from './StepInspector.svelte';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     siblings: Workflow[];
     runs: WorkflowRun[];
     run?: WorkflowRun;

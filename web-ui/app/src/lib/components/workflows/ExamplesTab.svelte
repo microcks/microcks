@@ -8,11 +8,11 @@
   import { invalidate } from '$app/navigation';
   import { runPath, runSetupPath } from '#lib/workflows/paths.js';
   import { originWord } from '#lib/workflows/run-facts.js';
-  import type { ArazzoDocument, Workflow, WorkflowExample, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Workflow, WorkflowExample, WorkflowRun } from '#lib/workflows/types.js';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     runs: WorkflowRun[];
     examples: WorkflowExample[];
     serviceLabel: (serviceId: string) => string | undefined;

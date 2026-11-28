@@ -3,18 +3,18 @@ import type { FieldError, StartRunInput, WorkflowRunPayload } from '#lib/runs-wo
 import { typedInputs, timeoutOrDefault, validateRunRequest } from '#lib/runs-workflow.js';
 import {
   BackendError,
-  fetchArazzoRun,
-  fetchArazzoRuns,
+  fetchWorkflowRun,
+  fetchWorkflowRuns,
   fetchBackendTestMessages,
-  launchArazzoExampleRuns,
-  launchArazzoRun,
+  launchWorkflowExampleRuns,
+  launchWorkflowRun,
   type BackendTestMessage,
   type BackendWorkflowResult,
   type BackendWorkflowRunSummary,
   type BackendWorkflowStepResult,
-  type BackendArazzoRunLaunch
+  type BackendWorkflowRunLaunch
 } from './backend';
-import { coherenceOf, schemaOf } from './runs-arazzo-schema';
+import { coherenceOf, schemaOf } from './workflow-runs-schema';
 import { attemptsOf, groupByStep } from '#lib/workflows/attempts.js';
 import { baggage, callsMocks } from '#lib/workflows/baggage.js';
 import { originOf } from '#lib/workflows/mock-url.js';
@@ -22,7 +22,7 @@ import { exampleCheckOf, toWorkflowExample } from '#lib/workflows/examples.js';
 import { failureTextOf, sessionCallsOf } from '#lib/workflows/sessions.js';
 
 /*
- * Real runs of the workflows of imported Arazzo documents (feature/arazzo S5–S11): launched on the Microcks backend,
+ * Real runs of the workflows of imported workflow documents: launched on the Microcks backend,
  * executed by the Arazzo minion, read back from `/api/workflows/runs` and mapped to the run model of the Deep Ink mockup.
  * Response schema validation (S9) and missing mock examples (S10) are read from the run. Recorded examples (S16/S20) and the retries
  * and early ends of the step actions (S17/S21) are read from the run.
@@ -282,12 +282,12 @@ const FULL_RUNS = 20;
 
 /** The runs history of real documents, newest first, mapped for the lists (Workflows page, Runs tab, service page). */
 export async function realRunsOf(docIds: string[], workflows: Workflow[], token?: string): Promise<WorkflowRun[]> {
-  const lists = await Promise.all(docIds.map((id) => fetchArazzoRuns(id, 50, token).then((runs) => ({ id, runs })).catch(() => ({ id, runs: [] }))));
+  const lists = await Promise.all(docIds.map((id) => fetchWorkflowRuns(id, 50, token).then((runs) => ({ id, runs })).catch(() => ({ id, runs: [] }))));
   const runs = await Promise.all(
     lists.flatMap(({ id, runs }) =>
       runs.map(async (summary, i) => {
         const workflow = workflows.find((w) => w.documentId === id && w.workflowId === summary.workflowId);
-        const full = workflow && i < FULL_RUNS ? await fetchArazzoRun(summary.id, token).catch(() => undefined) : undefined;
+        const full = workflow && i < FULL_RUNS ? await fetchWorkflowRun(summary.id, token).catch(() => undefined) : undefined;
         return full && workflow ? uiRunOf(full, workflow, token, false) : uiRunOfSummary(summary, id, workflow);
       })
     )
@@ -301,7 +301,7 @@ export type StartRealResult = { runId: string } | { status: 404 | 422; error: st
  * Where the run goes, as Microcks takes it: the mocks (nothing), the implementations of every source, or a mixed target
  * whose `implementations` hold the sources sent to their implementation (S31). The secret is for the implementations.
  */
-function launchTargetOf(input: StartRunInput, sources: string[]): Pick<BackendArazzoRunLaunch, 'implementations' | 'secretName' | 'target'> {
+function launchTargetOf(input: StartRunInput, sources: string[]): Pick<BackendWorkflowRunLaunch, 'implementations' | 'secretName' | 'target'> {
   if (input.target === 'mocks') return {};
   const secretName = input.secret || undefined;
   if (input.target === 'implementations') return { implementations: input.baseUrls ?? {}, secretName };
@@ -329,7 +329,7 @@ export async function startRealRun(input: StartRunInput, workflow: Workflow, tok
   if (errors.length > 0) return { status: 422, error: errors[0]!.message, errors };
   const inputs = typedInputs(workflow.inputs, input.inputs ?? {});
   try {
-    const run = await launchArazzoRun(
+    const run = await launchWorkflowRun(
       workflow.documentId,
       workflow.workflowId,
       {
@@ -356,7 +356,7 @@ export async function getRealRunPayload(
 ): Promise<WorkflowRunPayload | undefined> {
   let run: BackendWorkflowResult | undefined;
   try {
-    run = await fetchArazzoRun(runId, token);
+    run = await fetchWorkflowRun(runId, token);
   } catch (e) {
     if (e instanceof BackendError && e.status === 503) return undefined;
     throw e;
@@ -380,7 +380,7 @@ export async function startRealExampleRuns(
   token?: string
 ): Promise<StartExamplesResult> {
   try {
-    const launches = await launchArazzoExampleRuns(docId, workflowId, { timeout: options.timeoutMs, validateSchema: options.validateSchemas === true }, token);
+    const launches = await launchWorkflowExampleRuns(docId, workflowId, { timeout: options.timeoutMs, validateSchema: options.validateSchemas === true }, token);
     if (!launches) return { status: 404, error: `Workflow "${workflowId}" does not exist in document "${docId}".` };
     return { launches: launches.map((l) => ({ example: l.example, runId: l.runId ?? undefined, number: l.number ?? undefined, refusal: l.refusal ?? undefined })) };
   } catch (e) {

@@ -19,7 +19,7 @@ export interface TraceCall {
   operationId?: string;
   /** W3C baggage when the call belongs to an Arazzo run. */
   baggage?: string;
-  arazzoRun?: number;
+  workflowRun?: number;
   workflowName?: string;
   kind: TraceKind;
   clientId: string;
@@ -86,7 +86,7 @@ export interface TraceFilter {
   serviceId?: string;
   kind?: TraceKind;
   status?: 'ok' | 'error';
-  arazzoOnly?: boolean;
+  workflowOnly?: boolean;
   runId?: string;
 }
 
@@ -104,21 +104,21 @@ export function parseRunParam(value: string | null | undefined): string | undefi
   } catch {
     return undefined;
   }
-  const id = /microcks-arazzo-run=([^,;\s]+)/.exec(trimmed)?.[1] ?? trimmed;
+  const id = /microcks-workflow-run=([^,;\s]+)/.exec(trimmed)?.[1] ?? trimmed;
   return /^[A-Za-z0-9_-]+$/.test(id) ? id : undefined;
 }
 
-export const arazzoRunId = (c: Pick<TraceCall, 'baggage'>) =>
-  c.baggage ? /microcks-arazzo-run=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
-export const arazzoStep = (c: Pick<TraceCall, 'baggage'>) =>
-  c.baggage ? /microcks-arazzo-step=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
-export const arazzoWorkflow = (c: Pick<TraceCall, 'baggage'>) =>
-  c.baggage ? /microcks-arazzo-workflow=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
-export const arazzoAttempt = (c: Pick<TraceCall, 'baggage'>) =>
-  c.baggage ? /microcks-arazzo-attempt=(\d+)/.exec(c.baggage)?.[1] : undefined;
+export const workflowRunId = (c: Pick<TraceCall, 'baggage'>) =>
+  c.baggage ? /microcks-workflow-run=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
+export const workflowStep = (c: Pick<TraceCall, 'baggage'>) =>
+  c.baggage ? /microcks-workflow-step=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
+export const workflowIdOf = (c: Pick<TraceCall, 'baggage'>) =>
+  c.baggage ? /microcks-workflow-id=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
+export const workflowAttempt = (c: Pick<TraceCall, 'baggage'>) =>
+  c.baggage ? /microcks-workflow-attempt=(\d+)/.exec(c.baggage)?.[1] : undefined;
 
-export function arazzoTitle(c: TraceCall): string {
-  return `From workflow ${c.workflowName ?? arazzoWorkflow(c) ?? ''} · run #${c.arazzoRun ?? ''} · step ${arazzoStep(c) ?? ''} · attempt ${arazzoAttempt(c) ?? '1'}`;
+export function workflowCallTitle(c: TraceCall): string {
+  return `From workflow ${c.workflowName ?? workflowIdOf(c) ?? ''} · run #${c.workflowRun ?? ''} · step ${workflowStep(c) ?? ''} · attempt ${workflowAttempt(c) ?? '1'}`;
 }
 
 export function matchesTraceFilter(call: TraceCall, f: TraceFilter): boolean {
@@ -126,8 +126,8 @@ export function matchesTraceFilter(call: TraceCall, f: TraceFilter): boolean {
   if (f.kind && call.kind !== f.kind) return false;
   if (f.status === 'ok' && call.status >= 400) return false;
   if (f.status === 'error' && call.status < 400) return false;
-  if (f.arazzoOnly && !call.baggage && !call.sessionId) return false;
-  if (f.runId && arazzoRunId(call) !== f.runId) return false;
+  if (f.workflowOnly && !call.baggage && !call.sessionId) return false;
+  if (f.runId && workflowRunId(call) !== f.runId) return false;
   return true;
 }
 
@@ -175,7 +175,7 @@ export function traceEvents(call: TraceCall): { at: string; text: string }[] {
           { at: at(call.ms), text: `response sent · ${call.status}` }
         ];
   const run = call.baggage
-    ? /microcks-arazzo-workflow=([^,]+),microcks-arazzo-step=([^,]+),microcks-arazzo-attempt=(\d+)/.exec(call.baggage)
+    ? /microcks-workflow-id=([^,]+),microcks-workflow-step=([^,]+),microcks-workflow-attempt=(\d+)/.exec(call.baggage)
     : null;
   if (run) events.splice(1, 0, { at: at(0), text: `baggage · workflow ${run[1]} · step ${run[2]} · attempt ${run[3]}` });
   if (call.sessionId) events.splice(1, 0, { at: at(0), text: `session ${call.sessionId} · answered along restock-pastry` });

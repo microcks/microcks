@@ -523,14 +523,14 @@ export async function secretHeaders(secretName: string, token?: string): Promise
 
 /* ---- Arazzo (`/api/workflows`, ported from feature/arazzo S1–S4) ---- */
 
-export interface BackendArazzoSourceLink {
+export interface BackendWorkflowSourceLink {
   sourceName: string;
   apiName?: string | null;
   apiVersion?: string | null;
   linked: boolean;
 }
 
-export interface BackendArazzoDocumentSummary {
+export interface BackendWorkflowDocumentSummary {
   id: string;
   title: string;
   version: string;
@@ -538,7 +538,7 @@ export interface BackendArazzoDocumentSummary {
   formatVersion: string;
   fileName?: string | null;
   importDate?: number | string;
-  sources: { link: BackendArazzoSourceLink; apiId?: string | null; apiType?: string | null }[];
+  sources: { link: BackendWorkflowSourceLink; apiId?: string | null; apiType?: string | null }[];
   workflows: {
     status: { workflowId: string; runnable: boolean; reasons: string[] };
     description?: string | null;
@@ -547,7 +547,7 @@ export interface BackendArazzoDocumentSummary {
   }[];
 }
 
-export interface BackendArazzoStep {
+export interface BackendWorkflowStep {
   stepId: string;
   description?: string | null;
   operation: { sourceName: string; operationId: string; method?: string | null; path?: string | null; channel?: string | null; reason?: string | null };
@@ -560,11 +560,11 @@ export interface BackendArazzoStep {
   requestBody?: { contentType?: string | null; payload?: string | null; replacements?: Record<string, string> | null } | null;
   successCriteria: { condition: string; context?: string | null; type?: string | null }[];
   outputs: Record<string, string>;
-  onSuccess?: BackendArazzoAction[] | null;
-  onFailure?: BackendArazzoAction[] | null;
+  onSuccess?: BackendWorkflowAction[] | null;
+  onFailure?: BackendWorkflowAction[] | null;
 }
 
-export interface BackendArazzoAction {
+export interface BackendWorkflowAction {
   name: string;
   type: string;
   retryAfter?: number | null;
@@ -572,7 +572,7 @@ export interface BackendArazzoAction {
   criteria?: { condition: string; context?: string | null; type?: string | null }[] | null;
 }
 
-export interface BackendArazzoWorkflowDetail {
+export interface BackendWorkflowDetail {
   documentId: string;
   title: string;
   version: string;
@@ -581,35 +581,35 @@ export interface BackendArazzoWorkflowDetail {
   fileName?: string | null;
   importDate?: number | string;
   workflowIds: string[];
-  sources: { link: BackendArazzoSourceLink; serviceId?: string | null; reason?: string | null; operations: number; usedOperations: number }[];
+  sources: { link: BackendWorkflowSourceLink; serviceId?: string | null; reason?: string | null; operations: number; usedOperations: number }[];
   workflowId: string;
   summary?: string | null;
   description?: string | null;
   inputs: { name: string; usedBy: { stepId: string; place: string; target: string }[]; type?: string | null; required?: boolean }[];
-  steps: BackendArazzoStep[];
+  steps: BackendWorkflowStep[];
   outputs: Record<string, string>;
   dataPassings: { fromStepId: string; outputName: string; to: { stepId: string; place: string; target: string } }[];
   /** The examples recorded for this workflow by the ArazzoExamples of its document. */
   examples?: BackendExample[] | null;
 }
 
-export async function fetchArazzoDocuments(token?: string): Promise<BackendArazzoDocumentSummary[]> {
+export async function fetchWorkflowDocuments(token?: string): Promise<BackendWorkflowDocumentSummary[]> {
   const res = await call('/api/workflows/documents', token, { headers: { accept: 'application/json' } });
-  return (await res.json()) as BackendArazzoDocumentSummary[];
+  return (await res.json()) as BackendWorkflowDocumentSummary[];
 }
 
-export async function fetchArazzoWorkflow(docId: string, workflowId: string, token?: string): Promise<BackendArazzoWorkflowDetail | undefined> {
+export async function fetchWorkflowDetail(docId: string, workflowId: string, token?: string): Promise<BackendWorkflowDetail | undefined> {
   try {
     const path = `/api/workflows/documents/${encodeURIComponent(docId)}/workflows/${encodeURIComponent(workflowId)}`;
     const res = await call(path, token, { headers: { accept: 'application/json' } });
-    return (await res.json()) as BackendArazzoWorkflowDetail;
+    return (await res.json()) as BackendWorkflowDetail;
   } catch (e) {
     if (e instanceof BackendError && e.status === 404) return undefined;
     throw e;
   }
 }
 
-export async function fetchArazzoSource(docId: string, token?: string): Promise<string | undefined> {
+export async function fetchWorkflowSource(docId: string, token?: string): Promise<string | undefined> {
   try {
     const res = await call(`/api/workflows/documents/${encodeURIComponent(docId)}/source`, token);
     return await res.text();
@@ -641,8 +641,8 @@ export async function importArazzoDocument(
   fileName: string,
   links: BackendLinks,
   token?: string
-): Promise<BackendArazzoDocumentSummary> {
-  return (await (await jsonCall('/api/workflows/documents', token, 'POST', { content, fileName, links })).json()) as BackendArazzoDocumentSummary;
+): Promise<BackendWorkflowDocumentSummary> {
+  return (await (await jsonCall('/api/workflows/documents', token, 'POST', { content, fileName, links })).json()) as BackendWorkflowDocumentSummary;
 }
 
 /** The same analysis for an imported document; `links` undefined = the links of its ArazzoMetadata. Undefined when unknown. */
@@ -657,10 +657,10 @@ export async function analyseImportedArazzoDocument(docId: string, links: Backen
 }
 
 /** Links the sources of an imported document again (replaces the sources of its ArazzoMetadata). Undefined when unknown. */
-export async function relinkArazzoDocumentSources(docId: string, links: BackendLinks, token?: string): Promise<BackendArazzoDocumentSummary | undefined> {
+export async function relinkWorkflowDocumentSources(docId: string, links: BackendLinks, token?: string): Promise<BackendWorkflowDocumentSummary | undefined> {
   try {
     const res = await jsonCall(`/api/workflows/documents/${encodeURIComponent(docId)}/sources`, token, 'PUT', { links });
-    return (await res.json()) as BackendArazzoDocumentSummary;
+    return (await res.json()) as BackendWorkflowDocumentSummary;
   } catch (e) {
     if (e instanceof BackendError && e.status === 404) return undefined;
     throw e;
@@ -685,7 +685,7 @@ export interface BackendWorkflowRunSummary {
   origin?: 'MOCK_URL' | 'SESSION' | null;
 }
 
-import type { BackendMissingExample } from './runs-arazzo-schema';
+import type { BackendMissingExample } from './workflow-runs-schema';
 import type { BackendSession, BackendSessionCall } from '#lib/workflows/sessions.js';
 
 export interface BackendWorkflowStepResult {
@@ -731,7 +731,7 @@ export interface BackendWorkflowResult {
   example?: (BackendExample & { verdict?: 'MATCHES' | 'DOES_NOT_MATCH' | null; unmetExpectations?: string[] | null }) | null;
 }
 
-export interface BackendArazzoRunLaunch {
+export interface BackendWorkflowRunLaunch {
   inputs: Record<string, unknown>;
   timeout?: number;
   implementations?: Record<string, string>;
@@ -744,13 +744,13 @@ export interface BackendArazzoRunLaunch {
   example?: string;
 }
 
-export async function launchArazzoRun(docId: string, workflowId: string, launch: BackendArazzoRunLaunch, token?: string): Promise<BackendWorkflowResult> {
+export async function launchWorkflowRun(docId: string, workflowId: string, launch: BackendWorkflowRunLaunch, token?: string): Promise<BackendWorkflowResult> {
   const path = `/api/workflows/documents/${encodeURIComponent(docId)}/workflows/${encodeURIComponent(workflowId)}/runs`;
   const res = await call(path, token, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(launch) });
   return (await res.json()) as BackendWorkflowResult;
 }
 
-export async function fetchArazzoRun(runId: string, token?: string): Promise<BackendWorkflowResult | undefined> {
+export async function fetchWorkflowRun(runId: string, token?: string): Promise<BackendWorkflowResult | undefined> {
   try {
     const res = await call(`/api/workflows/runs/${encodeURIComponent(runId)}`, token, { headers: { accept: 'application/json' } });
     return (await res.json()) as BackendWorkflowResult;
@@ -760,7 +760,7 @@ export async function fetchArazzoRun(runId: string, token?: string): Promise<Bac
   }
 }
 
-export async function fetchArazzoRuns(docId: string, size: number, token?: string): Promise<BackendWorkflowRunSummary[]> {
+export async function fetchWorkflowRuns(docId: string, size: number, token?: string): Promise<BackendWorkflowRunSummary[]> {
   const res = await call(`/api/workflows/documents/${encodeURIComponent(docId)}/runs?page=0&size=${size}`, token, { headers: { accept: 'application/json' } });
   return (await res.json()) as BackendWorkflowRunSummary[];
 }
@@ -774,10 +774,10 @@ export interface BackendExampleLaunch {
 }
 
 /** Plays every recorded example of a workflow, one run each (what a CI does in one call). Undefined when unknown. */
-export async function launchArazzoExampleRuns(
+export async function launchWorkflowExampleRuns(
   docId: string,
   workflowId: string,
-  launch: Pick<BackendArazzoRunLaunch, 'timeout' | 'validateSchema' | 'implementations' | 'secretName' | 'target'>,
+  launch: Pick<BackendWorkflowRunLaunch, 'timeout' | 'validateSchema' | 'implementations' | 'secretName' | 'target'>,
   token?: string
 ): Promise<BackendExampleLaunch[] | undefined> {
   try {
@@ -792,33 +792,33 @@ export async function launchArazzoExampleRuns(
 /* ---- Arazzo verification sessions (`/api/workflows/sessions`, stories S15, S16, S17) ---- */
 
 /** A session of Microcks, as `POST`, `GET /api/workflows/sessions` and `GET /api/workflows/sessions/{id}` give it. */
-export type BackendArazzoSession = BackendSession;
+export type BackendWorkflowSession = BackendSession;
 
 /** The sessions of a workflow still kept by Microcks, the latest first. */
-export async function listArazzoSessions(documentId: string, workflowId: string, token?: string): Promise<BackendArazzoSession[]> {
+export async function listWorkflowSessions(documentId: string, workflowId: string, token?: string): Promise<BackendWorkflowSession[]> {
   const query = `documentId=${encodeURIComponent(documentId)}&workflowId=${encodeURIComponent(workflowId)}`;
-  return (await (await call(`/api/workflows/sessions?${query}`, token, { headers: { accept: 'application/json' } })).json()) as BackendArazzoSession[];
+  return (await (await call(`/api/workflows/sessions?${query}`, token, { headers: { accept: 'application/json' } })).json()) as BackendWorkflowSession[];
 }
 
 /** A session read now, with the calls counted so far; undefined when Microcks does not know it (or it expired). */
-export async function fetchArazzoSession(sessionId: string, token?: string): Promise<BackendArazzoSession | undefined> {
+export async function fetchWorkflowSession(sessionId: string, token?: string): Promise<BackendWorkflowSession | undefined> {
   try {
-    return (await (await call(`/api/workflows/sessions/${encodeURIComponent(sessionId)}`, token, { headers: { accept: 'application/json' } })).json()) as BackendArazzoSession;
+    return (await (await call(`/api/workflows/sessions/${encodeURIComponent(sessionId)}`, token, { headers: { accept: 'application/json' } })).json()) as BackendWorkflowSession;
   } catch (e) {
     if (e instanceof BackendError && e.status === 404) return undefined;
     throw e;
   }
 }
 
-export async function openArazzoSession(
+export async function openWorkflowSession(
   request: { documentId: string; workflowId: string; inputs?: Record<string, unknown>; failures?: Record<string, string> },
   token?: string
-): Promise<BackendArazzoSession> {
-  return (await (await jsonCall('/api/workflows/sessions', token, 'POST', request)).json()) as BackendArazzoSession;
+): Promise<BackendWorkflowSession> {
+  return (await (await jsonCall('/api/workflows/sessions', token, 'POST', request)).json()) as BackendWorkflowSession;
 }
 
 /** Closes a session; false when Microcks does not know it. */
-export async function closeArazzoSession(sessionId: string, token?: string): Promise<boolean> {
+export async function closeWorkflowSession(sessionId: string, token?: string): Promise<boolean> {
   try {
     await call(`/api/workflows/sessions/${encodeURIComponent(sessionId)}`, token, { method: 'DELETE' });
     return true;
@@ -829,7 +829,7 @@ export async function closeArazzoSession(sessionId: string, token?: string): Pro
 }
 
 /** The verification of a session: a run of origin `SESSION`; undefined when Microcks does not know the session. */
-export async function verifyArazzoSession(sessionId: string, token?: string): Promise<BackendWorkflowResult | undefined> {
+export async function verifyWorkflowSession(sessionId: string, token?: string): Promise<BackendWorkflowResult | undefined> {
   try {
     return (await (await call(`/api/workflows/sessions/${encodeURIComponent(sessionId)}/verification`, token, { method: 'POST', headers: { accept: 'application/json' } })).json()) as BackendWorkflowResult;
   } catch (e) {

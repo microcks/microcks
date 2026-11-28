@@ -3,10 +3,10 @@
   import { api } from '#lib/api.js';
   import type { Service } from '#lib/types.js';
   import { readiness, sourceVerdict, type ImportAnalysis } from '#lib/workflows/import-analysis.js';
-  import type { ArazzoDocument, SourceDescription } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, SourceDescription } from '#lib/workflows/types.js';
 
   interface Props {
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     source: SourceDescription;
     services: Service[];
     onclose: () => void;

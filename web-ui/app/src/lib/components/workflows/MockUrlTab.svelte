@@ -5,11 +5,11 @@
   import { sampleInputs } from '#lib/workflows/mock-url.js';
   import { workflowPath } from '#lib/workflows/paths.js';
   import { formatDuration } from '#lib/workflows/time.js';
-  import type { ArazzoDocument, Workflow, WorkflowExample, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Workflow, WorkflowExample, WorkflowRun } from '#lib/workflows/types.js';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     runs: WorkflowRun[];
     examples: WorkflowExample[];
     onshowruns: () => void;

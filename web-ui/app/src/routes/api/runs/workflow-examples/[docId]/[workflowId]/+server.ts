@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { BackendError } from '#lib/server/backend.js';
 import { isPlaceholderDocument } from '#lib/server/workflows.js';
-import { startRealExampleRuns } from '#lib/server/runs-arazzo.js';
+import { startRealExampleRuns } from '#lib/server/workflow-runs.js';
 
 // Plays every recorded example of a workflow on the mocks, one run each (POST …/workflows/{wf}/examples/runs).
 // The demo documents have no such endpoint: their examples are played one at a time from the run form.

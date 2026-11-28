@@ -1,4 +1,4 @@
-import type { ArazzoDocument, Session, SourceProtocol, Workflow, WorkflowExample, WorkflowRun } from '#lib/workflows/types.js';
+import type { WorkflowDocument, Session, SourceProtocol, Workflow, WorkflowExample, WorkflowRun } from '#lib/workflows/types.js';
 import type { Service } from '#lib/types.js';
 import {
   DOCUMENTS,
@@ -23,23 +23,23 @@ import { formatRelative } from '#lib/format.js';
 import { MICROCKS_API_URL } from './auth.js';
 import {
   BackendError,
-  fetchArazzoDocuments,
+  fetchWorkflowDocuments,
   fetchBackendJobs,
   type BackendJob,
-  fetchArazzoSource,
-  fetchArazzoWorkflow,
+  fetchWorkflowSource,
+  fetchWorkflowDetail,
   analyseImportedArazzoDocument,
   protocolOf,
-  relinkArazzoDocumentSources,
+  relinkWorkflowDocumentSources,
   type BackendLinks,
-  type BackendArazzoDocumentSummary,
-  type BackendArazzoStep,
-  type BackendArazzoWorkflowDetail
+  type BackendWorkflowDocumentSummary,
+  type BackendWorkflowStep,
+  type BackendWorkflowDetail
 } from './backend';
 import type { Criterion, StepParameter, WorkflowInput } from '#lib/workflows/types.js';
-import { realRunsOf } from './runs-arazzo';
+import { realRunsOf } from './workflow-runs';
 import { withSessionLabels } from '#lib/workflows/sessions.js';
-import { sessionsOf } from './sessions-arazzo';
+import { sessionsOf } from './workflow-sessions';
 import { getService, listServices, refreshServices } from './store';
 
 /*
@@ -69,7 +69,7 @@ const resolveLogical = (id: string): string | undefined => {
 };
 
 const state = {
-  documents: clone(DOCUMENTS) as ArazzoDocument[],
+  documents: clone(DOCUMENTS) as WorkflowDocument[],
   workflows: clone(WORKFLOWS) as Workflow[],
   runs: seedRuns() as WorkflowRun[],
   sessions: seedSessions() as Session[],
@@ -96,7 +96,7 @@ export function listAll(): WorkflowsPayload {
 }
 
 export interface WorkflowDetailPayload {
-  document: ArazzoDocument;
+  document: WorkflowDocument;
   workflow: Workflow;
   runs: WorkflowRun[];
   sessions: Session[];
@@ -149,7 +149,7 @@ export function getExamplesFile(docId: string): string | null | undefined {
   return docId === 'pastry' ? PASTRY_EXAMPLES_YAML : null;
 }
 
-export function linkSource(docId: string, name: string, serviceId: string): ArazzoDocument | { error: string; status: number } {
+export function linkSource(docId: string, name: string, serviceId: string): WorkflowDocument | { error: string; status: number } {
   const doc = getDocument(docId);
   if (!doc) return { error: `Document "${docId}" does not exist.`, status: 404 };
   const src = doc.sources.find((s) => s.name === name);
@@ -206,7 +206,7 @@ export const nextRunNumber = (docId: string, workflowId: string): number =>
  * ------------------------------------------------------------------------------------------------------------- */
 
 /** Real documents and workflows, cached for the synchronous accessors used by the (simulated) run pages. */
-const real = { documents: new Map<string, ArazzoDocument>(), workflows: new Map<string, Workflow>(), examples: new Map<string, WorkflowExample[]>() };
+const real = { documents: new Map<string, WorkflowDocument>(), workflows: new Map<string, Workflow>(), examples: new Map<string, WorkflowExample[]>() };
 const key = (docId: string, workflowId: string) => `${docId}/${workflowId}`;
 
 type Obj = Record<string, any>;
@@ -229,7 +229,7 @@ function sourceDescriptionsOf(content: string | undefined): Map<string, { type: 
 const fileOf = (url: string) => url.split('/').pop() || url;
 
 /** Microcks keeps the links of an ArazzoMetadata, not its file: the file is named after the document it applies to. */
-const metadataFileOf = (summary: BackendArazzoDocumentSummary) =>
+const metadataFileOf = (summary: BackendWorkflowDocumentSummary) =>
   `${summary.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.arazzo-metadata.yaml`;
 
 /** The ArazzoMetadata giving these links, as Microcks imports it. */
@@ -246,7 +246,7 @@ function metadataYaml(title: string, version: string, links: Map<string, readonl
   ].join('\n') + '\n';
 }
 
-const linksOf = (summary: BackendArazzoDocumentSummary) =>
+const linksOf = (summary: BackendWorkflowDocumentSummary) =>
   new Map(
     summary.sources.filter((s) => s.link.apiName).map((s) => [s.link.sourceName, [s.link.apiName!, s.link.apiVersion ?? ''] as const])
   );
@@ -254,7 +254,7 @@ const linksOf = (summary: BackendArazzoDocumentSummary) =>
 /** ArazzoMetadata of a real document, rebuilt from the links Microcks holds; null when it has none. */
 export async function getDocumentMetadata(docId: string, token?: string): Promise<string | null | undefined> {
   if (isPlaceholderDocument(docId)) return getMetadata(docId);
-  const summary = (await fetchArazzoDocuments(token)).find((d) => d.id === docId);
+  const summary = (await fetchWorkflowDocuments(token)).find((d) => d.id === docId);
   if (!summary) return undefined;
   const links = linksOf(summary);
   return links.size ? metadataYaml(summary.title, summary.version, links) : null;
@@ -279,19 +279,19 @@ function examplesYaml(title: string, version: string, examples: BackendExample[]
 /** ArazzoExamples of a real document, rebuilt from the examples Microcks holds; null when it has none. */
 export async function getDocumentExamples(docId: string, token?: string): Promise<string | null | undefined> {
   if (isPlaceholderDocument(docId)) return getExamplesFile(docId);
-  const summary = (await fetchArazzoDocuments(token)).find((d) => d.id === docId);
+  const summary = (await fetchWorkflowDocuments(token)).find((d) => d.id === docId);
   if (!summary) return undefined;
-  const details = await Promise.all(summary.workflows.map((w) => fetchArazzoWorkflow(docId, w.status.workflowId, token)));
+  const details = await Promise.all(summary.workflows.map((w) => fetchWorkflowDetail(docId, w.status.workflowId, token)));
   const examples = details.flatMap((d) => d?.examples ?? []);
   return examples.length ? examplesYaml(summary.title, summary.version, examples) : null;
 }
 
 function toDocument(
-  summary: BackendArazzoDocumentSummary,
-  details: BackendArazzoWorkflowDetail[],
+  summary: BackendWorkflowDocumentSummary,
+  details: BackendWorkflowDetail[],
   content: string | undefined,
   job: BackendJob | undefined
-): ArazzoDocument {
+): WorkflowDocument {
   const described = sourceDescriptionsOf(content);
   const counts = new Map(details[0]?.sources.map((s) => [s.link.sourceName, s]) ?? []);
   const ago = (ms: number) => formatRelative(new Date(ms).toISOString());
@@ -336,7 +336,7 @@ const INPUT_TYPES: WorkflowInput['type'][] = ['string', 'number', 'integer', 'bo
 
 const IN: Record<string, StepParameter['in']> = { path: 'path', query: 'query', header: 'header' };
 
-function toCriterion(c: BackendArazzoStep['successCriteria'][number]): Criterion {
+function toCriterion(c: BackendWorkflowStep['successCriteria'][number]): Criterion {
   return c.type === 'regex' && c.context
     ? { type: 'regex', context: c.context, condition: c.condition }
     : { type: 'simple', condition: c.condition };
@@ -344,7 +344,7 @@ function toCriterion(c: BackendArazzoStep['successCriteria'][number]): Criterion
 
 const named = (m: Record<string, string> | undefined) => Object.entries(m ?? {}).map(([name, expression]) => ({ name, expression }));
 
-function toWorkflow(d: BackendArazzoWorkflowDetail, status: BackendArazzoDocumentSummary['workflows'][number] | undefined): Workflow {
+function toWorkflow(d: BackendWorkflowDetail, status: BackendWorkflowDocumentSummary['workflows'][number] | undefined): Workflow {
   const dependsOn = dependsOnOf(d.steps.map((st) => ({ stepId: st.stepId, dependsOn: st.dependsOn ?? [], prerequisites: st.prerequisites ?? [] })));
   return {
     workflowId: d.workflowId,
@@ -380,25 +380,25 @@ function toWorkflow(d: BackendArazzoWorkflowDetail, status: BackendArazzoDocumen
 }
 
 /** Reads every document with its workflows from the backend; undefined when the backend is unreachable. */
-async function fetchReal(token?: string): Promise<{ documents: ArazzoDocument[]; workflows: Workflow[] } | undefined> {
-  let summaries: BackendArazzoDocumentSummary[];
+async function fetchReal(token?: string): Promise<{ documents: WorkflowDocument[]; workflows: Workflow[] } | undefined> {
+  let summaries: BackendWorkflowDocumentSummary[];
   try {
-    summaries = await fetchArazzoDocuments(token);
+    summaries = await fetchWorkflowDocuments(token);
   } catch (e) {
     if (e instanceof BackendError && (e.status === 503 || e.status === 404)) return undefined;
     throw e;
   }
-  const documents: ArazzoDocument[] = [];
+  const documents: WorkflowDocument[] = [];
   const workflows: Workflow[] = [];
   const examplesByWorkflow: [string, WorkflowExample[]][] = [];
   const jobs = await fetchBackendJobs(token).catch(() => [] as BackendJob[]);
   await Promise.all(
     summaries.map(async (summary) => {
       const [content, ...details] = await Promise.all([
-        fetchArazzoSource(summary.id, token),
-        ...summary.workflows.map((w) => fetchArazzoWorkflow(summary.id, w.status.workflowId, token))
+        fetchWorkflowSource(summary.id, token),
+        ...summary.workflows.map((w) => fetchWorkflowDetail(summary.id, w.status.workflowId, token))
       ]);
-      const found = details.filter((d): d is BackendArazzoWorkflowDetail => d !== undefined);
+      const found = details.filter((d): d is BackendWorkflowDetail => d !== undefined);
       documents.push(toDocument(summary, found, content as string | undefined, jobOfDocument(jobs, summary.id)));
       for (const d of found) examplesByWorkflow.push([key(summary.id, d.workflowId), (d.examples ?? []).map(toWorkflowExample)]);
       for (const d of found) workflows.push(toWorkflow(d, summary.workflows.find((w) => w.status.workflowId === d.workflowId)));
@@ -449,7 +449,7 @@ export async function getWorkflowDetail(
 /** Source tab: the document as uploaded. */
 export async function getDocumentSource(docId: string, token?: string): Promise<string | undefined> {
   if (isPlaceholderDocument(docId)) return getSource(docId);
-  return fetchArazzoSource(docId, token);
+  return fetchWorkflowSource(docId, token);
 }
 
 /**
@@ -462,7 +462,7 @@ async function linksWith(
   serviceId: string,
   token?: string
 ): Promise<{ links: BackendLinks } | { error: string; status: number }> {
-  const summaries = await fetchArazzoDocuments(token);
+  const summaries = await fetchWorkflowDocuments(token);
   const summary = summaries.find((d) => d.id === docId);
   if (!summary) return { error: `Document "${docId}" does not exist.`, status: 404 };
   if (!summary.sources.some((s) => s.link.sourceName === name)) {
@@ -471,7 +471,7 @@ async function linksWith(
   await refreshServices(token);
   const service = getService(serviceId);
   if (!service) return { error: `Service "${serviceId}" does not exist.`, status: 422 };
-  const content = await fetchArazzoSource(docId, token);
+  const content = await fetchWorkflowSource(docId, token);
   const type = sourceDescriptionsOf(content).get(name)?.type ?? 'openapi';
   if ((type === 'asyncapi') !== (service.protocol === 'EVENT')) {
     return { error: `${name} is ${type === 'asyncapi' ? 'an AsyncAPI' : 'an OpenAPI'} source: pick a matching API.`, status: 422 };
@@ -494,16 +494,16 @@ export async function linkRealSource(
   name: string,
   serviceId: string,
   token?: string
-): Promise<ArazzoDocument | { error: string; status: number }> {
+): Promise<WorkflowDocument | { error: string; status: number }> {
   const out = await linksWith(docId, name, serviceId, token);
   if ('error' in out) return out;
-  if (!(await relinkArazzoDocumentSources(docId, out.links, token))) return { error: `Document "${docId}" does not exist.`, status: 404 };
+  if (!(await relinkWorkflowDocumentSources(docId, out.links, token))) return { error: `Document "${docId}" does not exist.`, status: 404 };
   await fetchReal(token);
   return real.documents.get(docId) ?? { error: `Document "${docId}" does not exist.`, status: 404 };
 }
 
 /** A real document as the screens show it, read again from the backend (e.g. right after an import). */
-export async function arazzoDocumentOf(docId: string, token?: string): Promise<ArazzoDocument | undefined> {
+export async function workflowDocumentOf(docId: string, token?: string): Promise<WorkflowDocument | undefined> {
   await fetchReal(token);
   return real.documents.get(docId);
 }

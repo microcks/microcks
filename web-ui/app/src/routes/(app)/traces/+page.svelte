@@ -6,8 +6,8 @@
   import CallDetail from '#lib/components/observe/CallDetail.svelte';
   import CallGraph from '#lib/components/observe/CallGraph.svelte';
   import {
-    arazzoStep,
-    arazzoTitle,
+    workflowStep,
+    workflowCallTitle,
     clockTime,
     flowCounts,
     isMiss,
@@ -37,7 +37,7 @@
   let serviceId = $state(page.url.searchParams.get('service') ?? '');
   let kind = $state<KindFilter>('');
   let status = $state<'' | 'ok' | 'error'>('');
-  let arazzoOnly = $state(Boolean(initialRun));
+  let workflowOnly = $state(Boolean(initialRun));
   let focus = $state('');
   let selectedId = $state<string | undefined>('call-4');
   let clearedAt = $state('');
@@ -97,10 +97,10 @@
     serviceId: serviceId || undefined,
     kind: kind || undefined,
     status: status || undefined,
-    arazzoOnly: arazzoOnly || undefined,
+    workflowOnly: workflowOnly || undefined,
     runId
   });
-  const hasFilters = $derived(Boolean(serviceId || kind || status || arazzoOnly || runId));
+  const hasFilters = $derived(Boolean(serviceId || kind || status || workflowOnly || runId));
   const matching = $derived(
     visible.filter((c) => matchesTraceFilter(c, filter) && (!focus || c.clientId === focus || c.endpointId === focus || c.exampleId === focus))
   );
@@ -119,7 +119,7 @@
   const mcpCalls = $derived(
     topology ? topology.clientEdges.filter((e) => e.kind === 'MCP').reduce((a, e) => a + (counts.clientEdge[`${e.from}>${e.to}`] ?? 0), 0) : 0
   );
-  const arazzoCount = $derived(visible.filter((c) => c.baggage || c.sessionId).length);
+  const workflowCount = $derived(visible.filter((c) => c.baggage || c.sessionId).length);
   const flashCall = $derived(flashId ? pool.find((c) => c.callId === flashId) : undefined);
 
   const serviceOptions = $derived.by(() => {
@@ -137,7 +137,7 @@
     serviceId = '';
     kind = '';
     status = '';
-    arazzoOnly = false;
+    workflowOnly = false;
     runId = undefined;
   }
 
@@ -217,16 +217,16 @@
         <button
           type="button"
           class="tr2-toggle"
-          aria-pressed={arazzoOnly}
-          title={runId ? `Calls of the Arazzo run ${runId}` : 'Calls carrying microcks-arazzo-* baggage entries or an x-microcks-session header'}
+          aria-pressed={workflowOnly}
+          title={runId ? `Calls of the Arazzo run ${runId}` : 'Calls carrying microcks-workflow-* baggage entries or an x-microcks-session header'}
           onclick={() => {
-            if (arazzoOnly) runId = undefined;
-            arazzoOnly = !arazzoOnly;
+            if (workflowOnly) runId = undefined;
+            workflowOnly = !workflowOnly;
           }}
         >
           <Icon name="graph" size={14} />
           From Arazzo runs
-          <span class="tr2-toggle-count">{arazzoCount}</span>
+          <span class="tr2-toggle-count">{workflowCount}</span>
           {#if runId}<span class="sr-only">, run {runId}</span>{/if}
         </button>
         {#if focus}
@@ -272,7 +272,7 @@
               {:else}
                 <ul class="tr2-rows">
                   {#each shown as c (c.callId)}
-                    {@const step = arazzoStep(c)}
+                    {@const step = workflowStep(c)}
                     <li>
                       <button type="button" class="tr2-row" aria-pressed={c.callId === selectedId} data-flash={c.callId === flashId ? '' : undefined} onclick={() => (selectedId = c.callId)}>
                         <span class="tr2-time">{clockTime(c.at)}</span>
@@ -284,7 +284,7 @@
                             {#if c.mcpTool}<span class="tr2-tool">tools/call · {c.mcpTool}</span>{/if}
                           </span>
                           {#if replayedIds.has(c.callId)}<span class="tr2-tag" data-tag="replay">replay</span>{/if}
-                          {#if step}<span class="tr2-arazzo" title={arazzoTitle(c)}><span>ARAZZO</span> <span>{step}</span></span>{/if}
+                          {#if step}<span class="tr2-arazzo" title={workflowCallTitle(c)}><span>ARAZZO</span> <span>{step}</span></span>{/if}
                           {#if c.sessionId}<span class="tr2-tag" data-tag="session" title={`x-microcks-session: ${c.sessionId}`}>session</span>{/if}
                         </span>
                         <span class="tr2-crit tr2-ellipsis">{c.criteria}</span>
@@ -294,7 +294,7 @@
                           <span class="demo-mono">{statusLabel(c)}</span>
                         </span>
                         <span class="tr2-ms">{c.ms}</span>
-                        <span class="sr-only">ms{c.baggage ? `, ${arazzoTitle(c)}` : ''}{c.sessionId ? `, session ${c.sessionId}` : ''}</span>
+                        <span class="sr-only">ms{c.baggage ? `, ${workflowCallTitle(c)}` : ''}{c.sessionId ? `, session ${c.sessionId}` : ''}</span>
                       </button>
                     </li>
                   {/each}

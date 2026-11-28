@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { sessionSetupOf } from '#lib/server/sessions-arazzo.js';
+import { sessionSetupOf } from '#lib/server/workflow-sessions.js';
 import { getWorkflowDetail } from '#lib/server/workflows.js';
 
 // What the session builder offers for each step: the mock to call and the examples the step can be made to fail with.

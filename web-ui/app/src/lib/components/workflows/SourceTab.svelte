@@ -5,11 +5,11 @@
   import { analysisIssues, type ImportAnalysis } from '#lib/workflows/import-analysis.js';
   import { isAvailable, isDemo, unavailableReason } from '#lib/workflows/availability.js';
   import { syncedText } from '#lib/workflows/header.js';
-  import { formatName, type ArazzoDocument, type ImportIssue, type Workflow } from '#lib/workflows/types.js';
+  import { formatName, type WorkflowDocument, type ImportIssue, type Workflow } from '#lib/workflows/types.js';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     step?: string;
     serviceLabel: (serviceId: string) => string | undefined;
     onselectstep: (stepId: string) => void;

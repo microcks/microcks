@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { BackendError } from '#lib/server/backend.js';
-import { verifyRealSession } from '#lib/server/sessions-arazzo.js';
+import { verifyRealSession } from '#lib/server/workflow-sessions.js';
 
 // Verifies the calls a session received (POST /api/workflows/sessions/{id}/verification): a run of origin Session.
 export const POST = async ({ params, locals }) => {

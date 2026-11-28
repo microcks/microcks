@@ -1,13 +1,13 @@
-import type { ArazzoDocument, Session, Workflow } from '#lib/workflows/types.js';
+import type { WorkflowDocument, Session, Workflow } from '#lib/workflows/types.js';
 import {
   BackendError,
-  closeArazzoSession,
-  fetchArazzoRun,
-  fetchArazzoSession,
+  closeWorkflowSession,
+  fetchWorkflowRun,
+  fetchWorkflowSession,
   fetchBackendServiceView,
-  listArazzoSessions,
-  openArazzoSession,
-  verifyArazzoSession,
+  listWorkflowSessions,
+  openWorkflowSession,
+  verifyWorkflowSession,
   type BackendServiceView,
   type BackendWorkflowResult
 } from './backend';
@@ -29,7 +29,7 @@ export interface SessionStepSetup {
 export type SessionSetup = Record<string, SessionStepSetup>;
 
 /** What the session builder offers for each step of a workflow: its mock path and the examples it can fail with. */
-export async function sessionSetupOf(document: ArazzoDocument, workflow: Workflow, token?: string): Promise<SessionSetup> {
+export async function sessionSetupOf(document: WorkflowDocument, workflow: Workflow, token?: string): Promise<SessionSetup> {
   const views = new Map<string, Promise<BackendServiceView | undefined>>();
   const viewOf = (serviceId: string) => {
     if (!views.has(serviceId)) views.set(serviceId, fetchBackendServiceView(serviceId, token).catch(() => undefined));
@@ -55,9 +55,9 @@ export async function sessionSetupOf(document: ArazzoDocument, workflow: Workflo
 
 /** The sessions of a workflow Microcks keeps, latest first, each with its live call count and its verification. */
 export async function sessionsOf(documentId: string, workflowId: string, token?: string): Promise<Session[]> {
-  const backend = await listArazzoSessions(documentId, workflowId, token).catch(() => []);
+  const backend = await listWorkflowSessions(documentId, workflowId, token).catch(() => []);
   return Promise.all(
-    backend.map(async (s) => sessionOf(s, s.verificationRunId ? await fetchArazzoRun(s.verificationRunId, token).catch(() => undefined) : undefined))
+    backend.map(async (s) => sessionOf(s, s.verificationRunId ? await fetchWorkflowRun(s.verificationRunId, token).catch(() => undefined) : undefined))
   );
 }
 
@@ -69,7 +69,7 @@ export async function openRealSession(
   token?: string
 ): Promise<OpenResult> {
   try {
-    return { session: sessionOf(await openArazzoSession(input, token)) };
+    return { session: sessionOf(await openWorkflowSession(input, token)) };
   } catch (e) {
     if (e instanceof BackendError && (e.status === 400 || e.status === 404)) return { status: e.status === 404 ? 404 : 422, error: e.message };
     throw e;
@@ -78,20 +78,20 @@ export async function openRealSession(
 
 /** Closes a session: it records no more calls. Undefined when Microcks does not know it. */
 export async function closeRealSession(sessionId: string, token?: string): Promise<Session | undefined> {
-  if (!(await closeArazzoSession(sessionId, token))) return undefined;
+  if (!(await closeWorkflowSession(sessionId, token))) return undefined;
   return readSession(sessionId, token);
 }
 
 /** Verifies the calls a session received: a run of origin SESSION. Undefined when Microcks does not know the session. */
 export async function verifyRealSession(sessionId: string, token?: string): Promise<Session | undefined> {
-  const run = await verifyArazzoSession(sessionId, token);
+  const run = await verifyWorkflowSession(sessionId, token);
   if (!run) return undefined;
   return readSession(sessionId, token, run);
 }
 
 /** A session as Microcks keeps it now, with its verification run when it has one (the one just made, if given). */
 async function readSession(sessionId: string, token?: string, verification?: BackendWorkflowResult): Promise<Session | undefined> {
-  const backend = await fetchArazzoSession(sessionId, token);
+  const backend = await fetchWorkflowSession(sessionId, token);
   if (!backend) return undefined;
-  return sessionOf(backend, verification ?? (backend.verificationRunId ? await fetchArazzoRun(backend.verificationRunId, token).catch(() => undefined) : undefined));
+  return sessionOf(backend, verification ?? (backend.verificationRunId ? await fetchWorkflowRun(backend.verificationRunId, token).catch(() => undefined) : undefined));
 }

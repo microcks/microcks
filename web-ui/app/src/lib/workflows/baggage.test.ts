@@ -4,10 +4,10 @@ import { callsMocks, traceAttributes } from './baggage.ts';
 
 test('the mocks tag the spans of a call with the run, workflow, step and attempt of its baggage', () => {
   assert.deepEqual(traceAttributes('r1', 'wf', 'getPastry', 2), [
-    { name: 'arazzo.run.id', value: 'r1' },
-    { name: 'arazzo.workflow.id', value: 'wf' },
-    { name: 'arazzo.step.id', value: 'getPastry' },
-    { name: 'arazzo.attempt', value: '2' }
+    { name: 'workflow.run.id', value: 'r1' },
+    { name: 'workflow.id', value: 'wf' },
+    { name: 'workflow.step.id', value: 'getPastry' },
+    { name: 'workflow.attempt', value: '2' }
   ]);
 });
 

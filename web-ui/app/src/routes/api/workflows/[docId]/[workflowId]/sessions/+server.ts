@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { BackendError } from '#lib/server/backend.js';
-import { openRealSession } from '#lib/server/sessions-arazzo.js';
+import { openRealSession } from '#lib/server/workflow-sessions.js';
 import { isPlaceholderDocument } from '#lib/server/workflows.js';
 
 // Opens a verification session on Microcks (POST /api/workflows/sessions) for a workflow of an imported document.

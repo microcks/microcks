@@ -5,10 +5,10 @@
   import { isAvailable, unavailableReason } from '#lib/workflows/availability.js';
   import { download, runHow, syncedText, WEEK_MS } from '#lib/workflows/header.js';
   import { runPath, runSetupPath } from '#lib/workflows/paths.js';
-  import { formatName, type ArazzoDocument, type Workflow, type WorkflowRun } from '#lib/workflows/types.js';
+  import { formatName, type WorkflowDocument, type Workflow, type WorkflowRun } from '#lib/workflows/types.js';
 
   interface Props {
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     workflow: Workflow;
     runs: WorkflowRun[];
     serviceLabel: (serviceId: string) => string | undefined;

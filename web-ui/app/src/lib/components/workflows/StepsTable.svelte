@@ -5,11 +5,11 @@
   import { stepChecksOf, stepStatusOf } from '#lib/workflows/run-facts.js';
   import { formatDuration } from '#lib/workflows/time.js';
   import { STATUS_ICON } from '#lib/workflows/status.js';
-  import type { Action, ArazzoDocument, Step, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { Action, WorkflowDocument, Step, Workflow, WorkflowRun } from '#lib/workflows/types.js';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     run?: WorkflowRun;
     loomLink?: (stepId: string) => string;
   }

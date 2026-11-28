@@ -7,11 +7,11 @@
   import type { WorkflowListItem } from '#lib/workflows/list.js';
   import { runPath, runSetupPath, workflowPath } from '#lib/workflows/paths.js';
   import { sourceColor } from '#lib/workflows/source-color.js';
-  import { formatName, type ArazzoDocument, type RunKindFilter, type SourceDescription, type WorkflowRun } from '#lib/workflows/types.js';
+  import { formatName, type WorkflowDocument, type RunKindFilter, type SourceDescription, type WorkflowRun } from '#lib/workflows/types.js';
   import LoomThumb from './LoomThumb.svelte';
 
   interface Props {
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     rows: WorkflowListItem[];
     /** Every workflow of the document, whatever the filters (step counts of the sources, warning title). */
     docWorkflows: WorkflowListItem[];

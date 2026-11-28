@@ -6,13 +6,13 @@
   import { matchesRunKind, runPath, runSetupPath } from '#lib/workflows/paths.js';
   import { originWord } from '#lib/workflows/run-facts.js';
   import { formatDuration } from '#lib/workflows/time.js';
-  import type { ArazzoDocument, RunKindFilter, Session, StepStatus, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, RunKindFilter, Session, StepStatus, Workflow, WorkflowRun } from '#lib/workflows/types.js';
 
   type Filter = Exclude<RunKindFilter, 'any'> | 'all';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     runs: WorkflowRun[];
     sessions?: Session[];
     initialFilter?: string;

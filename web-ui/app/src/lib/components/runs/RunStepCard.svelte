@@ -20,7 +20,7 @@
   import { J, badFieldText } from '#lib/runs-workflow.js';
   import { criteriaState } from '#lib/workflows/criteria-state.js';
   import { formatDuration } from '#lib/workflows/time.js';
-  import type { ArazzoDocument, Step, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Step, WorkflowRun } from '#lib/workflows/types.js';
   import { operationHref } from '#lib/workflows/operation-link.js';
 
   interface Props {
@@ -31,7 +31,7 @@
     run: WorkflowRun;
     offset: number;
     stop: string;
-    document?: ArazzoDocument;
+    document?: WorkflowDocument;
   }
 
   let { index, step, def, look, run, offset, stop, document }: Props = $props();

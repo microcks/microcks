@@ -1,7 +1,7 @@
 import { criteriaState } from './criteria-state.js';
 import { actionLabel, criteriaText } from './describe.js';
 import { resolveExpression } from './expression.js';
-import type { ArazzoDocument, Step, StepResult, Workflow, WorkflowRun, SourceProtocol as Protocol } from './types.js';
+import type { WorkflowDocument, Step, StepResult, Workflow, WorkflowRun, SourceProtocol as Protocol } from './types.js';
 import { formatDuration } from './time.js';
 import { statusLabel } from './http-status.js';
 
@@ -220,7 +220,7 @@ export function stepResultLine(result: StepResult | undefined): string | undefin
 /** Everything the Loom needs for a workflow and, optionally, the results of one run. */
 export function buildLoomProps(
   workflow: Workflow,
-  document: ArazzoDocument,
+  document: WorkflowDocument,
   run: WorkflowRun | undefined,
   selectedStep: string | undefined,
   serviceLabel: (serviceId: string) => string | undefined = () => undefined,

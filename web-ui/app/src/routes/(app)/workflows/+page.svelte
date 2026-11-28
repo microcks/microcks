@@ -20,7 +20,7 @@
   import LinkSourceDialog from '#lib/components/workflows/LinkSourceDialog.svelte';
   import { filterFeature, isAvailable, isFilterAvailable, unavailableReason } from '#lib/workflows/availability.js';
   import { listWorkflows, type ResultFilter } from '#lib/workflows/list.js';
-  import type { ArazzoDocument, RunKindFilter, SourceDescription } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, RunKindFilter, SourceDescription } from '#lib/workflows/types.js';
 
   let { data } = $props();
 
@@ -74,11 +74,11 @@ workflows:
   let runKind = $state<RunKindFilter>('any');
   let sources = $state<string[]>([]);
   let demo = $state<'loading' | 'empty' | null>(null);
-  let linking = $state<{ document: ArazzoDocument; source: SourceDescription } | null>(null);
+  let linking = $state<{ document: WorkflowDocument; source: SourceDescription } | null>(null);
   let linked = $state<string | null>(null);
 
   const mockUrlOn = $derived(isAvailable('mock-url', data.demo));
-  const documents = $derived<ArazzoDocument[]>(data.documents);
+  const documents = $derived<WorkflowDocument[]>(data.documents);
   const run = (f: Parameters<typeof listWorkflows>[3]) => listWorkflows(data.documents, data.workflows, data.runs, f);
 
   // The counts of a filter are computed with that filter left out (as in the prototype).

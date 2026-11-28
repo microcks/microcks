@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { BackendError } from '#lib/server/backend.js';
-import { closeRealSession } from '#lib/server/sessions-arazzo.js';
+import { closeRealSession } from '#lib/server/workflow-sessions.js';
 
 // Closes a session (DELETE /api/workflows/sessions/{id}): it records no more calls.
 export const DELETE = async ({ params, locals }) => {

@@ -1,10 +1,10 @@
 <script lang="ts">
   import { ApiBadge, Button, Facts, FactRow, Icon } from '@microcks/deep-ink';
   import {
-    arazzoAttempt,
-    arazzoRunId,
-    arazzoStep,
-    arazzoWorkflow,
+    workflowAttempt,
+    workflowRunId,
+    workflowStep,
+    workflowIdOf,
     clockTime,
     isMiss,
     shortPath,
@@ -25,8 +25,8 @@
 
   const miss = $derived(isMiss(c));
   const isEvent = $derived(c.kind === 'EVENT');
-  const runId = $derived(arazzoRunId(c));
-  const workflowId = $derived(arazzoWorkflow(c));
+  const runId = $derived(workflowRunId(c));
+  const workflowId = $derived(workflowIdOf(c));
   const ids = $derived(traceIds(c.seq));
   const title = $derived(c.kind === 'MCP' ? `tools/call · ${c.mcpTool ?? ''}` : isEvent ? `SUBSCRIBE ${c.endpointLabel}` : shortPath(c));
   const tone = $derived(c.kind === 'EVENT' ? 'event' : c.kind === 'MCP' ? 'mcp' : ['PATCH', 'PUT', 'POST'].includes(c.method) ? 'event' : 'rest');
@@ -72,7 +72,7 @@
         <span class="tr2-arazzo-tag">ARAZZO</span>
         <span>
           From workflow <a class="tr2-strong-link" href={`/workflows/pastry/${workflowId ?? 'restock-pastry'}/loom`}>{c.workflowName ?? workflowId}</a>
-          · <a href={`/workflows/runs/${runId ?? ''}`}>run #{c.arazzoRun}</a> · step <span class="demo-mono">{arazzoStep(c)}</span> · attempt {arazzoAttempt(c) ?? '1'}
+          · <a href={`/workflows/runs/${runId ?? ''}`}>run #{c.workflowRun}</a> · step <span class="demo-mono">{workflowStep(c)}</span> · attempt {workflowAttempt(c) ?? '1'}
         </span>
       </div>
       <span class="tr2-note-label">W3C baggage</span>

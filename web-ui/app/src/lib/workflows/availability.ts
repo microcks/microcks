@@ -6,7 +6,7 @@
  * To switch a feature on once its story is ported, flip its entry in `PORTED` to `true`: nothing else changes.
  */
 
-export type ArazzoFeature =
+export type WorkflowFeature =
   /** Generating a missing mock example with the AI Copilot. */
   | 'ai-copilot'
   /** Editing the document or the workflow (the Loom edit): Microcks keeps documents as imported (PUT refused). */
@@ -17,14 +17,14 @@ export type ArazzoFeature =
   | 'sessions';
 
 /** Whether the backend serves the feature for real documents. */
-export const PORTED: Readonly<Record<ArazzoFeature, boolean>> = {
+export const PORTED: Readonly<Record<WorkflowFeature, boolean>> = {
   'ai-copilot': false,
   'document-edit': false,
   'mock-url': true,
   sessions: true
 };
 
-const REASON: Readonly<Record<ArazzoFeature, string>> = {
+const REASON: Readonly<Record<WorkflowFeature, string>> = {
   'ai-copilot': 'Not available yet: AI generation is not connected to imported documents',
   'document-edit': 'Not available yet: Microcks keeps the document as imported, edit the file and import it again',
   'mock-url': 'Not available yet: the Mock URL of workflows is not served by Microcks',
@@ -46,17 +46,17 @@ export function isDemo(scope: AvailabilityScope): boolean {
 }
 
 /** Whether `feature` can be used on this document: always on demo data, once ported on real documents. */
-export function isAvailable(feature: ArazzoFeature, scope: AvailabilityScope): boolean {
+export function isAvailable(feature: WorkflowFeature, scope: AvailabilityScope): boolean {
   return isDemo(scope) || PORTED[feature];
 }
 
 /** The `title` of a disabled control; undefined while the feature is available. */
-export function unavailableReason(feature: ArazzoFeature, scope: AvailabilityScope): string | undefined {
+export function unavailableReason(feature: WorkflowFeature, scope: AvailabilityScope): string | undefined {
   return isAvailable(feature, scope) ? undefined : REASON[feature];
 }
 
 /** The feature behind a run origin or run-target filter (Mock URL, Session); the other filters need none. */
-export function filterFeature(filter: string): ArazzoFeature | undefined {
+export function filterFeature(filter: string): WorkflowFeature | undefined {
   return filter === 'mock-url' ? 'mock-url' : filter === 'session' ? 'sessions' : undefined;
 }
 

@@ -13,7 +13,7 @@
   import SourceTab from '#lib/components/workflows/SourceTab.svelte';
   import StepsTab from '#lib/components/workflows/StepsTab.svelte';
   import WorkflowHeader from '#lib/components/workflows/WorkflowHeader.svelte';
-  import { isAvailable, unavailableReason, type ArazzoFeature } from '#lib/workflows/availability.js';
+  import { isAvailable, unavailableReason, type WorkflowFeature } from '#lib/workflows/availability.js';
   import { stoppedStep } from '#lib/workflows/describe.js';
   import { isWorkflowTab, workflowPath, type WorkflowTab } from '#lib/workflows/paths.js';
 
@@ -24,7 +24,7 @@
   const workflow = $derived(detail?.workflow);
   const runs = $derived(detail?.runs ?? []);
   const rawTab = $derived(page.params.tab);
-  const TAB_FEATURE: Partial<Record<WorkflowTab, ArazzoFeature>> = { 'mock-url': 'mock-url', sessions: 'sessions' };
+  const TAB_FEATURE: Partial<Record<WorkflowTab, WorkflowFeature>> = { 'mock-url': 'mock-url', sessions: 'sessions' };
   const tabOff = (id: WorkflowTab) => {
     const feature = TAB_FEATURE[id];
     return feature !== undefined && !isAvailable(feature, doc ?? data.detail?.demo);

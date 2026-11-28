@@ -1,4 +1,4 @@
-import type { ArazzoDocument, Workflow, WorkflowExample, WorkflowInput, WorkflowRun, StepResult, SourceProtocol } from '#lib/workflows/types.js';
+import type { WorkflowDocument, Workflow, WorkflowExample, WorkflowInput, WorkflowRun, StepResult, SourceProtocol } from '#lib/workflows/types.js';
 import { DEFAULT_RUN_TIMEOUT_MS } from '#lib/workflows/types.js';
 import { stoppedStep } from '#lib/workflows/describe.js';
 
@@ -221,11 +221,11 @@ export interface LinkedService {
 
 /** GET /api/runs/workflow-setup/:docId/:workflowId */
 export interface RunSetupPayload {
-  document: ArazzoDocument;
+  document: WorkflowDocument;
   workflow: Workflow;
   workflows: Workflow[];
   /** The documents of those workflows, to say which one each belongs to. */
-  documents: Pick<ArazzoDocument, 'id' | 'title' | 'version'>[];
+  documents: Pick<WorkflowDocument, 'id' | 'title' | 'version'>[];
   examples: WorkflowExample[];
   secrets: { id: string; name: string }[];
   defaults: RunFormDefaults;
@@ -240,7 +240,7 @@ export interface WorkflowRunPayload {
   /** False for a run executed by Microcks (Arazzo minion); simulated run of placeholder data otherwise. */
   demo?: boolean;
   run: WorkflowRun;
-  document?: ArazzoDocument;
+  document?: WorkflowDocument;
   workflow?: Workflow;
   examples: WorkflowExample[];
 }

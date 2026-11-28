@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon } from '@microcks/deep-ink';
   import { handoversOf, runContext, stepOffsets } from '#lib/workflows/describe.js';
-  import type { ArazzoDocument, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Workflow, WorkflowRun } from '#lib/workflows/types.js';
   import { operationHref } from '#lib/workflows/operation-link.js';
   import { J, phaseOf, stopText } from '#lib/runs-workflow.js';
   import RunStepCard, { lookOf } from './RunStepCard.svelte';
@@ -9,7 +9,7 @@
   interface Props {
     run: WorkflowRun;
     workflow?: Workflow;
-    document?: ArazzoDocument;
+    document?: WorkflowDocument;
   }
 
   let { run, workflow, document }: Props = $props();

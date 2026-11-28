@@ -5,7 +5,7 @@
   import { endLabel, stepsTally, stoppedStep, verdictExplanation } from '#lib/workflows/describe.js';
   import { formatDuration } from '#lib/workflows/time.js';
   import { workflowPath } from '#lib/workflows/paths.js';
-  import type { ArazzoDocument, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Workflow, WorkflowRun } from '#lib/workflows/types.js';
   import { operationHref } from '#lib/workflows/operation-link.js';
   import { J } from '#lib/runs-workflow.js';
 
@@ -13,7 +13,7 @@
     run: WorkflowRun;
     totals: { calls: number; ms: number };
     workflow?: Workflow;
-    document?: ArazzoDocument;
+    document?: WorkflowDocument;
   }
 
   let { run, totals, workflow, document }: Props = $props();

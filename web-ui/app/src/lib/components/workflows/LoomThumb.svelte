@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { ArazzoDocument, StepStatus, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, StepStatus, Workflow, WorkflowRun } from '#lib/workflows/types.js';
   import { sourceColor } from '#lib/workflows/source-color.js';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     run?: WorkflowRun;
   }
   let { workflow, document, run }: Props = $props();

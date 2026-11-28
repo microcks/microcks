@@ -6,11 +6,11 @@
   import { httpLine, originWord, runNoun, stepChecksOf, stepStatusOf, type Tone } from '#lib/workflows/run-facts.js';
   import { STATUS_ICON } from '#lib/workflows/status.js';
   import { formatDuration } from '#lib/workflows/time.js';
-  import type { ArazzoDocument, Step, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Step, Workflow, WorkflowRun } from '#lib/workflows/types.js';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     run?: WorkflowRun;
     step?: Step;
     failedStepId?: string;

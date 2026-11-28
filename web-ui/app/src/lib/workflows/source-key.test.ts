@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { callsOneOf, distinctSources, sourceKey } from './source-key.ts';
-import type { ArazzoDocument, SourceDescription, Workflow } from './types.ts';
+import type { WorkflowDocument, SourceDescription, Workflow } from './types.ts';
 
 const linked = (name: string, serviceId: string): SourceDescription => ({
   name,
@@ -10,7 +10,7 @@ const linked = (name: string, serviceId: string): SourceDescription => ({
   link: { status: 'linked', serviceId, protocol: 'REST', operationsFound: '1 of 1 found' }
 });
 const unlinked = (name: string): SourceDescription => ({ name, type: 'openapi', url: '', link: { status: 'not-linked', expectedFile: name } });
-const document = (id: string, sources: SourceDescription[]): ArazzoDocument => ({
+const document = (id: string, sources: SourceDescription[]): WorkflowDocument => ({
   id, apiId: id, file: `${id}.yaml`, title: id, format: 'ARAZZO', formatVersion: '1.0.1', version: '1', origin: '', sources, workflowIds: ['wf'], importIssues: []
 });
 const workflow = (documentId: string, sourceName: string): Workflow => ({

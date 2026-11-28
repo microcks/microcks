@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isAvailable, isDemo, isFilterAvailable, PORTED, unavailableReason, type ArazzoFeature } from './availability.ts';
+import { isAvailable, isDemo, isFilterAvailable, PORTED, unavailableReason, type WorkflowFeature } from './availability.ts';
 
 const REAL = '6b0a060c8823ea1867fd73da';
-const FEATURES = Object.keys(PORTED) as ArazzoFeature[];
+const FEATURES = Object.keys(PORTED) as WorkflowFeature[];
 
 test('a placeholder document keeps every feature, as in the mockup', () => {
   for (const feature of FEATURES) {

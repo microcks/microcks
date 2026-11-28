@@ -17,7 +17,7 @@ import { cachedSecrets } from './admin';
 import { simulateRun } from './runs-sim';
 import { getService } from './store';
 import { addRun, getDetail, getDocument, getRun, getWorkflowDetail, isPlaceholderDocument, listAll, listWorkflowsPayload, nextRunNumber } from './workflows';
-import { getRealRunPayload, startRealRun } from './runs-arazzo';
+import { getRealRunPayload, startRealRun } from './workflow-runs';
 
 /*
  * Workflow runs BFF. PLACEHOLDER: Microcks has no Arazzo engine or API, so a run is simulated by ./runs-sim against the

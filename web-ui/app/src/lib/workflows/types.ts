@@ -38,7 +38,7 @@ export interface SourceDescription {
   link: SourceLink;
 }
 
-export interface ArazzoDocument {
+export interface WorkflowDocument {
   /** `pastry` | `beer` in the placeholder. */
   id: string;
   /** Identifier used in the API snippet (hex). */

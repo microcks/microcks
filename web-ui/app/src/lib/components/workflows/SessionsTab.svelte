@@ -7,11 +7,11 @@
   import { runPath } from '#lib/workflows/paths.js';
   import { compensationStepsOf, sessionCurl } from '#lib/workflows/sessions.js';
   import { STATUS_ICON } from '#lib/workflows/status.js';
-  import type { ArazzoDocument, Session, SessionCall, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Session, SessionCall, Workflow, WorkflowRun } from '#lib/workflows/types.js';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     sessions: Session[];
     runs: WorkflowRun[];
   }

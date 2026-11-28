@@ -15,7 +15,7 @@
 import { baggage } from '#lib/workflows/baggage.js';
 import type {
   Action,
-  ArazzoDocument,
+  WorkflowDocument,
   Criterion,
   MockCoherenceIssue,
   RunOptions,
@@ -204,7 +204,7 @@ export const WORKFLOWS: Workflow[] = [
   }
 ];
 
-export const DOCUMENTS: ArazzoDocument[] = [
+export const DOCUMENTS: WorkflowDocument[] = [
   {
     id: 'pastry', apiId: '6728f1c2a4e1b93d5c0e7a14', file: 'pastry-workflows.arazzo.yaml', format: 'ARAZZO', formatVersion: '1.1.0', version: '1.2.0',
     metadata: 'pastry-workflows.arazzo-metadata.yaml',

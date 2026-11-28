@@ -61,7 +61,7 @@
               <span class="wfr-note">Carried by each call to the mocks: Live traces show which run, step and attempt a mock call comes from.</span>
               <a href={`/traces?run=${run.id}`} class="wfr-link">See in Live traces</a>
             {:else}
-              <span class="wfr-note">Carried by each call to the mocks: their spans carry <code class="wfr-baggage">arazzo.run.id={run.id}</code>, with the workflow, step and attempt.</span>
+              <span class="wfr-note">Carried by each call to the mocks: their spans carry <code class="wfr-baggage">workflow.run.id={run.id}</code>, with the workflow, step and attempt.</span>
             {/if}
           </span>
         {/snippet}

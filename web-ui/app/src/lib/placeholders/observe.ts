@@ -190,7 +190,7 @@ export function makeCall(seq: number, ctx: TraceContext, at: Date): TraceCall {
   const isEvent = tpl.kind === 'EVENT';
   const runNumber = seq <= HISTORY_LENGTH ? 12 : 14;
   const bag = tpl.arazzo
-    ? `microcks-arazzo-run=${RUN_IDS[runNumber]},microcks-arazzo-workflow=${tpl.arazzo.workflow},microcks-arazzo-step=${tpl.arazzo.step},microcks-arazzo-attempt=1`
+    ? `microcks-workflow-run=${RUN_IDS[runNumber]},microcks-workflow-id=${tpl.arazzo.workflow},microcks-workflow-step=${tpl.arazzo.step},microcks-workflow-attempt=1`
     : undefined;
   const raw = tpl.rawRequest(ctx);
   return {
@@ -207,7 +207,7 @@ export function makeCall(seq: number, ctx: TraceContext, at: Date): TraceCall {
     exampleName: tpl.exampleName,
     operationId: undefined,
     baggage: bag,
-    arazzoRun: bag ? runNumber : undefined,
+    workflowRun: bag ? runNumber : undefined,
     workflowName: bag ? 'Restock a pastry' : undefined,
     kind: tpl.kind,
     clientId: tpl.clientId,
