@@ -24,11 +24,10 @@ export const PORTED: Readonly<Record<WorkflowFeature, boolean>> = {
   sessions: true
 };
 
-const REASON: Readonly<Record<WorkflowFeature, string>> = {
+/** Why a feature is disabled; only the features not ported yet have a reason. */
+const REASON: Readonly<Partial<Record<WorkflowFeature, string>>> = {
   'ai-copilot': 'Not available yet: AI generation is not connected to imported documents',
-  'document-edit': 'Not available yet: Microcks keeps the document as imported, edit the file and import it again',
-  'mock-url': 'Not available yet: the Mock URL of workflows is not served by Microcks',
-  sessions: 'Not available yet: verification sessions are not served by Microcks'
+  'document-edit': 'Not available yet: Microcks keeps the document as imported, edit the file and import it again'
 };
 
 /** Real documents have the 24 hex characters id of the backend; the placeholder ones are named (`pastry`, `beer`). */
