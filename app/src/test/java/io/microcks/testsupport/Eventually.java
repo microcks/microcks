@@ -44,7 +44,7 @@ public final class Eventually {
     * @param done        Tells whether the value is the one waited for
     * @param <T>         The type of the value
     * @return The first value that is the one waited for
-    * @throws Exception when reading the value fails
+    * @throws Exception      when reading the value fails
     * @throws AssertionError when no value is the one waited for before the timeout, naming the last one read
     */
    public static <T> T until(String description, Duration timeout, Source<T> source, Predicate<T> done)
@@ -53,8 +53,8 @@ public final class Eventually {
       T value = source.read();
       while (!done.test(value)) {
          if (System.nanoTime() >= deadline) {
-            throw new AssertionError("Gave up waiting for " + description + " after " + timeout.toMillis()
-                  + " ms; last value: " + value);
+            throw new AssertionError(
+                  "Gave up waiting for " + description + " after " + timeout.toMillis() + " ms; last value: " + value);
          }
          Thread.sleep(POLL_INTERVAL.toMillis());
          value = source.read();

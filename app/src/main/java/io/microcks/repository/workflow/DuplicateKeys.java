@@ -38,9 +38,8 @@ public final class DuplicateKeys {
                && write.getError().getCategory() == ErrorCategory.DUPLICATE_KEY) {
             return true;
          }
-         if (cause instanceof MongoBulkWriteException bulk
-               && bulk.getWriteErrors().stream()
-                     .anyMatch(error -> error.getCategory() == ErrorCategory.DUPLICATE_KEY)) {
+         if (cause instanceof MongoBulkWriteException bulk && bulk.getWriteErrors().stream()
+               .anyMatch(error -> error.getCategory() == ErrorCategory.DUPLICATE_KEY)) {
             return true;
          }
       }

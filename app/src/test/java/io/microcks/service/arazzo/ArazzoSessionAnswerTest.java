@@ -284,8 +284,9 @@ class ArazzoSessionAnswerTest {
       for (int call = 0; call < 3; call++) {
          mocksAnswer(session, reserveStock("o-42"), dispatched("Stock API", "POST /reservations"));
          answered.add(String.join(",",
-               List.of("reserveFirstPart", "reserveSecondPart").stream().filter(step -> serviceStateRepository
-                     .findByServiceIdAndKey(stockApi.getId(), "workflow-session:" + session.getId() + ":" + step) != null)
+               List.of("reserveFirstPart", "reserveSecondPart").stream()
+                     .filter(step -> serviceStateRepository.findByServiceIdAndKey(stockApi.getId(),
+                           "workflow-session:" + session.getId() + ":" + step) != null)
                      .toList()));
       }
 

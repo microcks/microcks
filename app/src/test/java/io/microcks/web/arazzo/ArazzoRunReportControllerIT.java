@@ -45,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  *   Scenario: An outcome reported for a run that ended is refused with 409 and changes nothing
  *   Scenario: A report of an unknown run is not found
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 @QuarkusTest

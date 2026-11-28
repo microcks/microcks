@@ -61,8 +61,8 @@ class WorkflowMockUrlServiceTest {
    @Test
    void theCallWaitsForTheOutcomeTheMinionReportsLater() {
       AtomicInteger reads = new AtomicInteger();
-      when(arazzoRunService.getRun("run-1")).thenAnswer(invocation -> Optional
-            .of(reads.incrementAndGet() <= 3 ? inProgress : run(WorkflowRunStatus.SUCCESS)));
+      when(arazzoRunService.getRun("run-1")).thenAnswer(
+            invocation -> Optional.of(reads.incrementAndGet() <= 3 ? inProgress : run(WorkflowRunStatus.SUCCESS)));
 
       WorkflowMockUrlAnswer answer = service.play("API Pastry scenarios", "1.0.0", "readThenReprice", null);
 

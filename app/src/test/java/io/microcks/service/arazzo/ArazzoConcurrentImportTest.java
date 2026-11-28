@@ -45,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *     When six requests import it at the same instant
  *     Then every request gets the document, and Microcks keeps one document with one raw contract
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 @QuarkusTest

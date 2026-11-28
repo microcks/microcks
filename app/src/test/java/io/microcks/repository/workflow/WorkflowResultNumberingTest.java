@@ -43,6 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *     Then they are numbered 1 to 12, once each
  *   Scenario: The runs of another document are numbered on their own
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 @QuarkusTest

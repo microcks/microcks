@@ -343,8 +343,8 @@ class ArazzoSessionIsolationIT extends AbstractBaseIT {
    }
 
    private Map<?, ?> outputsOf(String sessionId, String step) throws IOException {
-      ServiceState state = serviceStateRepository.find(new Document("key", "workflow-session:" + sessionId + ":" + step))
-            .firstResult();
+      ServiceState state = serviceStateRepository
+            .find(new Document("key", "workflow-session:" + sessionId + ":" + step)).firstResult();
       return JSON.readValue(state.getValue(), Map.class);
    }
 

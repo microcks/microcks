@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * Feature: Expiring runs on a schedule
  *   Scenario: The task fails the runs silent for longer than the configured timeout, and only those
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 @QuarkusTest

@@ -39,8 +39,8 @@ import java.util.List;
 
 /**
  * Deletes an imported workflow document with everything Microcks keeps for it, as the deletion of an API does: its raw
- * contract, its examples, its runs with the exchanges of their steps, its sessions with the calls they recorded and
- * the state they kept for the APIs.
+ * contract, its examples, its runs with the exchanges of their steps, its sessions with the calls they recorded and the
+ * state they kept for the APIs.
  * @author SebastienDegodez
  */
 @ApplicationScoped

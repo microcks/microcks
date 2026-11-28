@@ -178,8 +178,7 @@ class ArazzoRunThroughApiIT extends AbstractBaseIT {
    }
 
    private JsonNode awaitFinalRun(String runId) throws Exception {
-      return Eventually.until("run " + runId + " to end", Duration.ofSeconds(20),
-            () -> read(runId),
+      return Eventually.until("run " + runId + " to end", Duration.ofSeconds(20), () -> read(runId),
             run -> !"IN_PROGRESS".equals(run.get("status").asText()));
    }
 

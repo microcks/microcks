@@ -73,8 +73,9 @@ public class ArazzoRunReportController {
    public Response reportOutcome(@PathParam("runId") String runId, ArazzoRunOutcomeDTO outcome) {
       WorkflowRunStatus status = outcome == null ? null : outcome.runStatus();
       if (status == null || status == WorkflowRunStatus.IN_PROGRESS) {
-         return Response.status(Response.Status.BAD_REQUEST).entity(Map.of("message",
-               "The status of an outcome is " + WorkflowRunStatus.SUCCESS + " or " + WorkflowRunStatus.FAILURE))
+         return Response.status(Response.Status.BAD_REQUEST)
+               .entity(Map.of("message",
+                     "The status of an outcome is " + WorkflowRunStatus.SUCCESS + " or " + WorkflowRunStatus.FAILURE))
                .build();
       }
       try {

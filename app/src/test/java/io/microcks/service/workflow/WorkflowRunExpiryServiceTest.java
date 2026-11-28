@@ -42,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *   Scenario: A report arriving once the run was ended is refused
  *   Scenario: A report read before the expiry does not replace the failure it wrote
  * </pre>
+ * 
  * @author SebastienDegodez
  */
 @QuarkusTest
