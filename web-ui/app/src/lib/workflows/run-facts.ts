@@ -1,6 +1,7 @@
 import { criteriaState } from './criteria-state.js';
 import { stoppedStep } from './describe.js';
-import { didNotStart } from './run-start.js';
+import { didNotStart, noCallReceived } from './run-start.js';
+import { mockUrlStatus } from './mock-url.js';
 import type { Session, Step, StepResult, Workflow, WorkflowRun } from './types.js';
 import { formatDuration } from './time.js';
 import { statusLabel } from './http-status.js';
@@ -38,7 +39,7 @@ export function runSummary(run: WorkflowRun, workflow: Workflow, when: string, s
     const urls = sources.map((s) => `${s} → ${(run.target as { baseUrls: Record<string, string> }).baseUrls[s] ?? '?'}`).join(', ');
     text = `Implementations · ${urls} · schema validation ${run.options.validateSchemas ? 'on' : 'off'} · ${when}`;
   } else if (run.origin.kind === 'mock-url') {
-    text = `Microcks mocks · played by a POST to the Mock URL · answered ${run.status === 'SUCCESS' ? '200 with the outputs' : '409'} · ${when}`;
+    text = `Microcks mocks · played by a POST to the Mock URL · answered ${run.status === 'SUCCESS' ? '200 with the outputs' : mockUrlStatus(run)} · ${when}`;
   } else {
     const judged = run.options.example ? ` · example ${run.options.example}${run.status === 'SUCCESS' ? ' · Matches the example' : ''}` : '';
     text = `Microcks mocks${judged} · ${when}`;
@@ -54,7 +55,9 @@ export function runSummary(run: WorkflowRun, workflow: Workflow, when: string, s
             ? `Stops at ${stopped.stepId}`
             : didNotStart(run)
               ? 'Did not start'
-              : 'Failed'
+              : noCallReceived(run)
+                ? 'No call received'
+                : 'Failed'
           : stopped
             ? `Ends early at ${stopped.stepId}`
             : 'Runs to its end';

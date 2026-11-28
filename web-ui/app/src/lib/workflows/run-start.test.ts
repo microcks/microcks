@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { didNotStart, notStartedExplanation } from './run-start.ts';
+import { didNotStart, noCallReceived, notStartedExplanation } from './run-start.ts';
 
 const step = (status: 'passed' | 'failed' | 'not-run') => ({ status }) as never;
 
@@ -22,4 +22,11 @@ test('the explanation gives the reason Microcks gave, else says it could not sta
   );
   assert.equal(notStartedExplanation({ message: 'Already a sentence.' }), 'Already a sentence. No step was called.');
   assert.equal(notStartedExplanation({}), 'Microcks could not start the run. No step was called.');
+});
+
+test('a verification that received no call is not a run that did not start', () => {
+  const session = { status: 'FAILURE' as const, steps: [step('not-run')], origin: { kind: 'session' as const, sessionId: 's', app: 'the application' } };
+  assert.equal(didNotStart(session), false);
+  assert.equal(noCallReceived(session), true);
+  assert.equal(noCallReceived({ status: 'FAILURE', steps: [step('not-run')], origin: { kind: 'api' } }), false);
 });

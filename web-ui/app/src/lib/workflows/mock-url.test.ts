@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mockUrlOf, originOf, sampleInputs } from './mock-url.ts';
+import { mockUrlOf, originOf, sampleInputs, mockUrlStatus } from './mock-url.ts';
 
 test('the Mock URL writes the spaces of the title as + like the Mock URLs of APIs', () => {
   assert.equal(mockUrlOf('http://localhost:8080', 'Pastry tasting', '1.0.0', 'tasteThenReprice'), 'http://localhost:8080/workflow/Pastry+tasting/1.0.0/tasteThenReprice');
@@ -30,4 +30,14 @@ test('the sample body of the Mock URL curl keeps the example of an input and giv
     { name: 'note', type: 'string' as const }
   ];
   assert.deepEqual(sampleInputs(inputs), { customer: 'laurent', newPrice: 0, count: 3, gift: false, note: '' });
+});
+
+const failedWith = (httpStatus: number) => ({ status: 'FAILURE' as const, steps: [{ status: 'passed', attempts: [{ httpStatus: 200 }] }, { status: 'failed', attempts: [{ httpStatus }] }] }) as never;
+
+test('the Mock URL answers 200 for a passed run, else the error of the failed step, else 502', () => {
+  assert.equal(mockUrlStatus({ status: 'SUCCESS', steps: [] }), 200);
+  assert.equal(mockUrlStatus(failedWith(400)), 400);
+  assert.equal(mockUrlStatus(failedWith(404)), 404);
+  assert.equal(mockUrlStatus(failedWith(200)), 502);
+  assert.equal(mockUrlStatus({ status: 'FAILURE', steps: [] }), 502);
 });

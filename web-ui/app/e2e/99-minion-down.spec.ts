@@ -16,4 +16,8 @@ test('a run the minion does not receive says why, and that no step was called', 
   await expect(page.getByText(/did not receive the run\. No step was called\./)).toBeVisible();
   await expect(page.getByText('Did not start').first()).toBeVisible();
   await expect(page.getByText('Runs to its end')).toHaveCount(0);
+  // The history says the same, and counts the runs of the workflow, not the number of the last run of its document.
+  await page.getByRole('link', { name: 'readThenReprice', exact: true }).first().click();
+  await page.getByRole('tab', { name: /Runs/ }).click();
+  await expect(page.getByText('Did not start').first()).toBeVisible();
 });

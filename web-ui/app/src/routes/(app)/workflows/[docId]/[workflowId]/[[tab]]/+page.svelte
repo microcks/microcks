@@ -106,7 +106,7 @@
         {:else if tab === 'examples'}
           <ExamplesTab {workflow} document={doc} {runs} examples={detail.examples} {serviceLabel} />
         {:else}
-          <RunsTab {workflow} document={doc} {runs} sessions={detail.sessions} initialFilter={filter} />
+          <RunsTab {workflow} document={doc} {runs} sessions={detail.sessions} initialFilter={filter} runCount={detail.runCount} />
         {/if}
       {/snippet}
     </Tabs>

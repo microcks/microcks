@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mockUrlStatus } from '#lib/workflows/mock-url.js';
   import { Button, Callout, Icon, MethodTag } from '@microcks/deep-ink';
   import { formatRelative } from '#lib/format.js';
   import { callTotals, stoppedStep } from '#lib/workflows/describe.js';
@@ -55,11 +56,11 @@
       body: { runId: RUN_ID, reason: `Run #${(runs[0]?.number ?? 0) + 1} did not end within 30000 ms` }
     },
     {
-      code: '409',
+      code: '502',
       tone: 'danger',
       title: 'A step failed',
       when: 'The status the mock of the failed step answered, else 502, naming the failed step.',
-      head: `409 Conflict · X-Microcks-Workflow-Run-Id: ${RUN_ID}`,
+      head: `502 Bad Gateway · X-Microcks-Workflow-Run-Id: ${RUN_ID}`,
       body: { runId: RUN_ID, failedStep, reason: `Step ${failedStep} failed: unmet success criteria $statusCode == 200` }
     }
   ]);
@@ -123,7 +124,7 @@
           <span class="wf-mu-verdict" data-tone={last.status === 'SUCCESS' ? 'success' : 'danger'}>
             <Icon name={last.status === 'SUCCESS' ? 'check-circle' : 'x-circle'} size={13} />{last.status === 'SUCCESS' ? 'Passed' : 'Failed'}
           </span>
-          <span class="wf-mu-muted">answered {last.status === 'SUCCESS' ? 200 : 409} in {formatDuration(callTotals(last).ms)}</span>
+          <span class="wf-mu-muted">answered {mockUrlStatus(last)} in {formatDuration(callTotals(last).ms)}</span>
         {:else}
           <span class="wf-mu-muted">Never called.</span>
         {/if}

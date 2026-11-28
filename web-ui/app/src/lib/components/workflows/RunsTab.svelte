@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { didNotStart, noCallReceived } from '#lib/workflows/run-start.js';
+  import { mockUrlStatus } from '#lib/workflows/mock-url.js';
   import { Button, Chip, Icon, MethodTag, type IconName } from '@microcks/deep-ink';
   import { formatRelative, formatShortClock } from '#lib/format.js';
   import { callTotals, stoppedStep, verdictExplanation } from '#lib/workflows/describe.js';
@@ -16,6 +18,8 @@
     runs: WorkflowRun[];
     sessions?: Session[];
     initialFilter?: string;
+    /** How many runs the workflow has in Microcks; `runs` are the latest ones. */
+    runCount?: number;
   }
 
   const FILTERS: { id: Filter; label: string }[] = [
@@ -31,7 +35,7 @@
     'not-run': { icon: 'dash', word: 'Not run' }
   };
 
-  let { workflow, document, runs, sessions = [], initialFilter }: Props = $props();
+  let { workflow, document, runs, sessions = [], initialFilter, runCount }: Props = $props();
 
   const initial = initialFilter === 'impl' ? 'implementations' : initialFilter === 'mockurl' ? 'mock-url' : initialFilter;
   let filter = $state<Filter>(FILTERS.some((f) => f.id === initial && isFilterAvailable(f.id)) ? (initial as Filter) : 'all');
@@ -40,7 +44,7 @@
   const match = (r: WorkflowRun, f: Filter) => f === 'all' || matchesRunKind(r, f);
   const shown = $derived(runs.filter((r) => match(r, filter)));
   const label = $derived(FILTERS.find((f) => f.id === filter)?.label ?? '');
-  const total = $derived(runs[0]?.number ?? runs.length);
+  const total = $derived(runCount ?? runs.length);
   const n = $derived(workflow.steps.length);
   const api = $derived(`/api/workflows/documents/{documentId}/workflows/${workflow.workflowId}/runs`);
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -58,6 +62,7 @@
   function endOf(run: WorkflowRun): string {
     const s = stoppedStep(run);
     if (run.status === 'RUNNING') return 'Running';
+    if (!s && run.status === 'FAILURE') return didNotStart(run) ? 'Did not start' : noCallReceived(run) ? 'No call received' : 'Failed';
     if (!s) return 'Runs to its end';
     if (run.status === 'SUCCESS') return `Ends early at ${s.stepId}`;
     return `${run.origin.kind === 'session' ? 'Fails' : 'Stops'} at ${s.stepId}`;
@@ -68,11 +73,11 @@
       case 'session':
         return `Verification requested by ${run.origin.app}`;
       case 'mock-url':
-        return `Answered ${run.status === 'SUCCESS' ? '200 with the outputs' : '409 with the failed step'}`;
+        return `Answered ${run.status === 'SUCCESS' ? '200 with the outputs' : `${mockUrlStatus(run)} with the failed step`}`;
       case 'api':
         return 'Started from the API';
       default:
-        return `Run by MA${run.target.kind === 'implementations' && run.options.validateSchemas ? ' · schema validation on' : ''}`;
+        return `Started from the UI${run.target.kind === 'implementations' && run.options.validateSchemas ? ' · schema validation on' : ''}`;
     }
   }
 

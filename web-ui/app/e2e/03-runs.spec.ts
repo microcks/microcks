@@ -32,6 +32,8 @@ test('the recorded examples are played in one call and judged', async ({ page, r
   await page.getByRole('link', { name: /Reads a pastry, then changes its price/ }).first().click();
   // The Runs tab counts the runs of the workflow: the form run, then the two examples.
   await expect(page.getByRole('tab', { name: /Runs\W*3$/ })).toBeVisible();
+  await page.getByRole('tab', { name: /Runs/ }).click();
+  await expect(page.getByText('Last 3 of 3 runs')).toBeVisible();
   await page.getByRole('tab', { name: /Examples/ }).click();
   await expect(page.getByText('Matches the example').first()).toBeVisible();
   await expect(page.getByText('eclair-repriced').first()).toBeVisible();

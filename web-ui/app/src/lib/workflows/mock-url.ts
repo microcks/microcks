@@ -1,8 +1,19 @@
-import type { RunOrigin, WorkflowInput } from './types.ts';
+import type { RunOrigin, WorkflowInput, WorkflowRun } from './types.ts';
 
 /** The Mock URL of a workflow (story S27): the title writes its spaces as `+`, like the Mock URLs of APIs. */
 export function mockUrlOf(base: string, title: string, version: string, workflowId: string): string {
   return `${base}/workflow/${encodeURIComponent(title).replace(/%20/g, '+')}/${encodeURIComponent(version)}/${encodeURIComponent(workflowId)}`;
+}
+
+/**
+ * The status the Mock URL answered for a run of it, as Microcks decides it: 200 with the outputs when the run passed,
+ * else the error status the mock of the failed step answered, else 502.
+ */
+export function mockUrlStatus(run: Pick<WorkflowRun, 'status' | 'steps'>): number {
+  if (run.status === 'SUCCESS') return 200;
+  const failed = run.steps.find((s) => s.status === 'failed');
+  const answered = failed?.attempts.at(-1)?.httpStatus;
+  return answered !== undefined && answered >= 400 ? answered : 502;
 }
 
 /**
