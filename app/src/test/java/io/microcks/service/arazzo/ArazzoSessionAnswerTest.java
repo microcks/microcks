@@ -285,7 +285,7 @@ class ArazzoSessionAnswerTest {
          mocksAnswer(session, reserveStock("o-42"), dispatched("Stock API", "POST /reservations"));
          answered.add(String.join(",",
                List.of("reserveFirstPart", "reserveSecondPart").stream().filter(step -> serviceStateRepository
-                     .findByServiceIdAndKey(stockApi.getId(), "arazzo-session:" + session.getId() + ":" + step) != null)
+                     .findByServiceIdAndKey(stockApi.getId(), "workflow-session:" + session.getId() + ":" + step) != null)
                      .toList()));
       }
 
@@ -330,7 +330,7 @@ class ArazzoSessionAnswerTest {
       WorkflowSession session = sessionOnTheSaga();
       mocksAnswer(session, createOrder(), dispatched("Order API", "POST /orders"));
       Service orderApi = serviceRepository.findByNameAndVersion("Order API", "1.0.0");
-      String key = "arazzo-session:" + session.getId() + ":createOrder";
+      String key = "workflow-session:" + session.getId() + ":createOrder";
 
       ServiceState state = serviceStateRepository.findByServiceIdAndKey(orderApi.getId(), key);
       assertEquals(Map.of("id", "o-42", "amount", 25.0), JSON.readValue(state.getValue(), Map.class));

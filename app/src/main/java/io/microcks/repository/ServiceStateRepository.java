@@ -35,6 +35,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Date;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * Repository for {@code ServiceState} domain objects. Documents expire at their {@code expireAt} date, and a service
@@ -104,5 +105,13 @@ public class ServiceStateRepository implements ObjectIdRepository<ServiceState> 
          // database does.
          mongoCollection().updateOne(state, write, new UpdateOptions().upsert(true));
       }
+   }
+
+   /**
+    * Delete the states whose key starts with a prefix, whatever their service.
+    * @param prefix The start of the keys to delete
+    */
+   public void deleteByKeyPrefix(String prefix) {
+      mongoCollection().deleteMany(Filters.regex("key", "^" + Pattern.quote(prefix)));
    }
 }

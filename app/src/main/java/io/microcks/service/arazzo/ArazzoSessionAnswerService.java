@@ -35,6 +35,7 @@ import io.microcks.service.StateStore;
 import io.microcks.service.arazzo.ArazzoDocumentService.ResolvedSource;
 import io.microcks.service.arazzo.ArazzoSessionVerifier.ExpectedStep;
 import io.microcks.service.arazzo.ArazzoSessionVerifier.ReceivedCall;
+import io.microcks.service.workflow.WorkflowSessionStateKey;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -205,7 +206,7 @@ public class ArazzoSessionAnswerService {
    }
 
    private static String stateKey(String sessionId, ExpectedStep step) {
-      return "arazzo-session:" + sessionId + ":" + step.step().stepId();
+      return WorkflowSessionStateKey.of(sessionId, step.step().stepId());
    }
 
    private static int secondsUntil(Date expireAt) {

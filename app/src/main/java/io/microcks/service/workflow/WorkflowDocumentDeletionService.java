@@ -21,6 +21,7 @@ import io.microcks.domain.workflow.WorkflowSession;
 import io.microcks.domain.workflow.WorkflowStepResult;
 import io.microcks.repository.RequestRepository;
 import io.microcks.repository.ResponseRepository;
+import io.microcks.repository.ServiceStateRepository;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowExampleRepository;
 import io.microcks.repository.workflow.WorkflowResourceRepository;
@@ -38,7 +39,8 @@ import java.util.List;
 
 /**
  * Deletes an imported workflow document with everything Microcks keeps for it, as the deletion of an API does: its raw
- * contract, its examples, its runs with the exchanges of their steps, its sessions with the calls they recorded.
+ * contract, its examples, its runs with the exchanges of their steps, its sessions with the calls they recorded and
+ * the state they kept for the APIs.
  * @author SebastienDegodez
  */
 @ApplicationScoped
@@ -55,6 +57,7 @@ public class WorkflowDocumentDeletionService {
    private final WorkflowSessionRecordedCallRepository workflowSessionRecordedCallRepository;
    private final RequestRepository requestRepository;
    private final ResponseRepository responseRepository;
+   private final ServiceStateRepository serviceStateRepository;
 
    /**
     * Build a new WorkflowDocumentDeletionService with its required dependencies.
@@ -67,6 +70,7 @@ public class WorkflowDocumentDeletionService {
     * @param workflowSessionRecordedCallRepository The repository of the calls their sessions recorded
     * @param requestRepository                     The repository of the requests the steps of the runs exchanged
     * @param responseRepository                    The repository of the responses the steps of the runs exchanged
+    * @param serviceStateRepository                The repository of the state their sessions kept for the APIs
     */
    @Inject
    public WorkflowDocumentDeletionService(ArazzoDocumentService arazzoDocumentService,
@@ -74,7 +78,8 @@ public class WorkflowDocumentDeletionService {
          WorkflowExampleRepository workflowExampleRepository, WorkflowResultRepository workflowResultRepository,
          WorkflowSessionRepository workflowSessionRepository,
          WorkflowSessionRecordedCallRepository workflowSessionRecordedCallRepository,
-         RequestRepository requestRepository, ResponseRepository responseRepository) {
+         RequestRepository requestRepository, ResponseRepository responseRepository,
+         ServiceStateRepository serviceStateRepository) {
       this.arazzoDocumentService = arazzoDocumentService;
       this.workflowDocumentRepository = workflowDocumentRepository;
       this.workflowResourceRepository = workflowResourceRepository;
@@ -84,6 +89,7 @@ public class WorkflowDocumentDeletionService {
       this.workflowSessionRecordedCallRepository = workflowSessionRecordedCallRepository;
       this.requestRepository = requestRepository;
       this.responseRepository = responseRepository;
+      this.serviceStateRepository = serviceStateRepository;
    }
 
    /**
@@ -100,6 +106,7 @@ public class WorkflowDocumentDeletionService {
       String id = document.getId();
       for (WorkflowSession session : workflowSessionRepository.list("documentId", id)) {
          workflowSessionRecordedCallRepository.delete("sessionId", session.getId());
+         serviceStateRepository.deleteByKeyPrefix(WorkflowSessionStateKey.prefixOf(session.getId()));
       }
       workflowSessionRepository.delete("documentId", id);
       for (WorkflowResult run : workflowResultRepository.list("documentId", id)) {

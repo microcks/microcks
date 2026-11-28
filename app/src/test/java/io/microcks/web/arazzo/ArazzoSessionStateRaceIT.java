@@ -144,7 +144,7 @@ class ArazzoSessionStateRaceIT extends AbstractBaseIT {
             "{\"items\": [{\"sku\": \"ABC-1\", \"quantity\": 2}]}");
       assertEquals(201, reservation.getStatusCode().value(), reservation::toString);
       assertEquals("o-42", JSON.readTree(reservation.getBody()).get("orderId").asText(), reservation.getBody());
-      assertEquals(1, statesOf("arazzo-session:" + sessionId + ":createOrder"));
+      assertEquals(1, statesOf("workflow-session:" + sessionId + ":createOrder"));
    }
 
    /**

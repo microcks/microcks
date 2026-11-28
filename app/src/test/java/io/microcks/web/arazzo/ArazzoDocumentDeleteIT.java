@@ -25,6 +25,7 @@ import io.microcks.domain.workflow.WorkflowStepResult;
 import io.microcks.domain.workflow.WorkflowStepStatus;
 import io.microcks.repository.RequestRepository;
 import io.microcks.repository.ResponseRepository;
+import io.microcks.repository.ServiceStateRepository;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowExampleRepository;
 import io.microcks.repository.workflow.WorkflowResourceRepository;
@@ -62,6 +63,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *   Scenario: Its examples are deleted with it
  *   Scenario: Its runs and the exchanges of their steps are deleted with it
  *   Scenario: Its sessions and the calls they recorded are deleted with it
+ *   Scenario: The state its sessions kept for the mocks is deleted with it
  *   Scenario: The documents of another title or version are left as they are
  *   Scenario: An unknown document is not found
  *   Scenario: A report of a run of the deleted document is not found
@@ -100,6 +102,9 @@ class ArazzoDocumentDeleteIT extends AbstractBaseIT {
 
    @Inject
    private ResponseRepository responseRepository;
+
+   @Inject
+   private ServiceStateRepository serviceStateRepository;
 
    private WorkflowDocument pastry;
    private WorkflowDocument fulfilment;
@@ -159,6 +164,16 @@ class ArazzoDocumentDeleteIT extends AbstractBaseIT {
    }
 
    @Test
+   void theStateItsSessionsKeptForTheMocksIsDeletedWithIt() {
+      assertEquals(2, serviceStateRepository.count());
+
+      delete(pastry.getId());
+
+      assertEquals(List.of("workflow-session:" + sessionOf(fulfilment).getId() + ":step"),
+            serviceStateRepository.listAll().stream().map(state -> state.getKey()).toList());
+   }
+
+   @Test
    void theDocumentsOfAnotherTitleOrVersionAreLeftAsTheyAre() throws Exception {
       WorkflowDocument newer = arazzoDocumentService
             .importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml").replace("version: 1.0.0", "version: 2.0.0"));
@@ -186,6 +201,11 @@ class ArazzoDocumentDeleteIT extends AbstractBaseIT {
             .post("/api/workflows/runs/" + runId + "/outcome").statusCode();
 
       assertEquals(404, status);
+   }
+
+   private WorkflowSession sessionOf(WorkflowDocument document) {
+      return workflowSessionRepository.listAll().stream()
+            .filter(session -> session.getDocumentId().equals(document.getId())).findFirst().orElseThrow();
    }
 
    private static int delete(String documentId) {
@@ -222,6 +242,8 @@ class ArazzoDocumentDeleteIT extends AbstractBaseIT {
       call.setSessionId(session.getId());
       call.setExpireAt(session.getExpireAt());
       workflowSessionRecordedCallRepository.save(call);
+      serviceStateRepository.upsert("service-" + document.getId(), "workflow-session:" + session.getId() + ":step",
+            "{}", session.getExpireAt());
    }
 
    private static String examples() throws IOException {

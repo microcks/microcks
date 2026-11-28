@@ -196,7 +196,7 @@ class ArazzoSessionIsolationIT extends AbstractBaseIT {
       // Each step answered twice at the same instant keeps one state.
       assertEquals(STEPS, stateOf(a));
       assertEquals(STEPS.size(),
-            serviceStateRepository.count(new Document("key", new Document("$regex", "^arazzo-session:" + a + ":"))));
+            serviceStateRepository.count(new Document("key", new Document("$regex", "^workflow-session:" + a + ":"))));
    }
 
    /**
@@ -336,14 +336,14 @@ class ArazzoSessionIsolationIT extends AbstractBaseIT {
 
    /** The steps whose outputs a session keeps in the state stores of the APIs, in the order of the workflow. */
    private List<String> stateOf(String sessionId) {
-      String prefix = "arazzo-session:" + sessionId + ":";
+      String prefix = "workflow-session:" + sessionId + ":";
       List<String> steps = serviceStateRepository.list(new Document("key", new Document("$regex", "^" + prefix)))
             .stream().map(state -> state.getKey().substring(prefix.length())).toList();
       return STEPS.stream().filter(steps::contains).toList();
    }
 
    private Map<?, ?> outputsOf(String sessionId, String step) throws IOException {
-      ServiceState state = serviceStateRepository.find(new Document("key", "arazzo-session:" + sessionId + ":" + step))
+      ServiceState state = serviceStateRepository.find(new Document("key", "workflow-session:" + sessionId + ":" + step))
             .firstResult();
       return JSON.readValue(state.getValue(), Map.class);
    }
