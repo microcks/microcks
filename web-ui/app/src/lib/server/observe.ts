@@ -1,4 +1,4 @@
-import { callOfSpans, topologyOf, type ServiceLookup, type SpanInput } from '#lib/components/observe/span-mapping.js';
+import { callsOfSpans, topologyOf, type ServiceLookup, type SpanInput } from '#lib/components/observe/span-mapping.js';
 import type { TraceCall, TraceTopology } from '#lib/components/observe/traces.js';
 import { fetchTraceIds, fetchTraceSpans, openTraceStream } from './backend';
 import { listServices, refreshServices } from './store';
@@ -28,10 +28,8 @@ export async function getTopology(token?: string): Promise<TraceTopology> {
   const ids = (await fetchTraceIds(token)).slice(-HISTORY_LENGTH);
   const traces = await Promise.all(ids.map((id) => fetchTraceSpans(id, token)));
   const lookup = serviceLookup();
-  const calls = traces.flatMap((spans) => {
-    const call = spans ? callOfSpans(spans as SpanInput[], ++seq, lookup) : undefined;
-    return call ? [call] : [];
-  });
+  // A workflow run keeps all its calls in one trace: each mock call is one call of the list.
+  const calls = traces.flatMap((spans) => (spans ? callsOfSpans(spans as SpanInput[], () => ++seq, lookup) : []));
   return topologyOf(calls);
 }
 
@@ -45,6 +43,8 @@ export async function openTraceCalls(token: string | undefined, signal: AbortSig
 }
 
 async function* callsOf(body: ReadableStream<Uint8Array>): AsyncGenerator<TraceCall> {
+  // Microcks sends the whole trace each time one of its spans ends: a call is given once.
+  const given = new Set<string>();
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -67,8 +67,11 @@ async function* callsOf(body: ReadableStream<Uint8Array>): AsyncGenerator<TraceC
         } catch {
           continue;
         }
-        const call = callOfSpans(spans, ++seq, serviceLookup());
-        if (call) yield call;
+        for (const call of callsOfSpans(spans, () => ++seq, serviceLookup())) {
+          if (given.has(call.callId)) continue;
+          given.add(call.callId);
+          yield call;
+        }
       }
     }
   } finally {

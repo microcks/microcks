@@ -29,6 +29,12 @@ import org.jboss.logging.Logger;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
+import jakarta.annotation.PostConstruct;
+
 import java.time.Clock;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -45,26 +51,42 @@ public class ArazzoRunManager {
    private final Logger logger = Logger.getLogger(getClass());
 
    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-   private final WorkflowRunner runner = new WorkflowRunner(new JdkHttpTransport(), Clock.systemUTC());
+   private WorkflowRunner runner;
 
    @Inject
    @RestClient
    MicrocksAPIConnector microcksAPIConnector;
+
+   @Inject
+   Tracer tracer;
+
+   /** Each call of a step is a span of the run's trace, and carries that trace to the called API. */
+   @PostConstruct
+   void init() {
+      runner = new WorkflowRunner(new TracingHttpTransport(new JdkHttpTransport(), tracer), Clock.systemUTC());
+   }
 
    /**
     * Start a run, without waiting for it to end.
     * @param specification What to run
     */
    public void launch(RunSpecification specification) {
-      executor.submit(() -> {
+      // The run goes on after the request that launched it: it continues the trace of that request.
+      executor.submit(Context.current().wrap(() -> {
+         Span span = tracer.spanBuilder("workflow run " + specification.workflowId())
+               .setAttribute("workflow.run.id", specification.runId())
+               .setAttribute("workflow.id", specification.workflowId()).startSpan();
          MicrocksRunReporter reporter = new MicrocksRunReporter(microcksAPIConnector, specification.runId());
-         try {
+         try (Scope scope = span.makeCurrent()) {
             runner.run(specification, reporter);
          } catch (RuntimeException re) {
             logger.errorf(re, "Run %s of workflow %s broke", specification.runId(), specification.workflowId());
+            span.recordException(re);
             failed(reporter, specification, re);
+         } finally {
+            span.end();
          }
-      });
+      }));
    }
 
    /** A run that broke must not stay in progress in Microcks: it is reported as failed, if Microcks is reachable. */

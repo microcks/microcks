@@ -52,6 +52,7 @@
   let now = $state(Date.now());
 
   function receive(call: TraceCall) {
+    if (streamed.some((c) => c.callId === call.callId) || pending.some((c) => c.callId === call.callId)) return;
     if (paused) {
       pending = [call, ...pending].slice(0, MAX_CALLS);
       return;

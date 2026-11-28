@@ -22,7 +22,8 @@ import java.util.Map;
 /**
  * The W3C baggage a call to the Microcks mocks carries, telling Live Traces which run, workflow, step and attempt it
  * comes from: {@code microcks-workflow-run}, {@code microcks-workflow-id}, {@code microcks-workflow-step} and
- * {@code microcks-workflow-attempt}. Each call keeps its own trace: the baggage marks it, it does not link the calls.
+ * {@code microcks-workflow-attempt}. The calls of a run also share the run's trace (W3C traceparent, set by the
+ * transport): the baggage names the step and the attempt of each.
  * @author SebastienDegodez
  */
 final class RunBaggage {

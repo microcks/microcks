@@ -18,6 +18,8 @@ package io.microcks.service.arazzo;
 import io.microcks.util.ObjectMapperFactory;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Context;
 
 import java.io.IOException;
 import java.net.URI;
@@ -46,9 +48,13 @@ public class HttpArazzoMinionClient implements ArazzoMinionClient {
    public void launch(ArazzoRunRequest request) throws ArazzoMinionException {
       try {
          String body = ObjectMapperFactory.getJsonObjectMapper().writeValueAsString(request);
-         HttpRequest post = HttpRequest.newBuilder(URI.create(arazzoMinionUrl + "/api/runs"))
+         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(arazzoMinionUrl + "/api/runs"))
                .timeout(Duration.ofSeconds(30)).header("Content-Type", "application/json")
-               .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+               .POST(HttpRequest.BodyPublishers.ofString(body));
+         // The run continues the trace of the request that launched it: the minion and the calls of its steps join it.
+         W3CTraceContextPropagator.getInstance().inject(Context.current(), builder,
+               (carrier, key, value) -> carrier.header(key, value));
+         HttpRequest post = builder.build();
          HttpResponse<Void> response = httpClient.send(post, HttpResponse.BodyHandlers.discarding());
          if (response.statusCode() >= 300) {
             throw new ArazzoMinionException("The Arazzo minion at " + arazzoMinionUrl + " did not receive the run",

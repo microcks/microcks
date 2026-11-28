@@ -74,7 +74,8 @@
         calls = ((await res.json()) as TraceTopology).history.slice(0, TRACE_ROWS);
         source = new EventSource('/api/traces/stream');
         source.addEventListener('call', (e) => {
-          if (!paused) calls = [JSON.parse((e as MessageEvent<string>).data) as TraceCall, ...calls].slice(0, TRACE_ROWS);
+          const call = JSON.parse((e as MessageEvent<string>).data) as TraceCall;
+          if (!paused && !calls.some((c) => c.callId === call.callId)) calls = [call, ...calls].slice(0, TRACE_ROWS);
         });
       })
       .catch((e: unknown) => (tracesError = e instanceof Error ? e.message : String(e)));

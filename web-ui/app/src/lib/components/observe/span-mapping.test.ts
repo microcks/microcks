@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { callOfSpans, eventAttributes, topologyOf, type SpanInput } from './span-mapping.ts';
+import { callOfSpans, callsOfSpans, eventAttributes, topologyOf, type SpanInput } from './span-mapping.ts';
 
 const T0 = 1.795904201763e18;
 const attr = (key: string, type = 'STRING') => ({ type, key, keyUtf8: '' });
@@ -132,4 +132,25 @@ test('the topology counts who called which operation and which example answered,
   assert.deepEqual(topology.exampleEdges.map((e) => e.base), [2, 1]);
   assert.equal(topology.history.length, 3);
   assert.equal(topologyOf([]).clients.length, 0);
+});
+
+/** The spans of one call placed under a parent span, with their own ids: a workflow run puts its calls in one trace. */
+function callUnder(parent: string, prefix: string, opts: { found?: boolean; status?: number } = {}): SpanInput[] {
+  const [criteria, process, server] = spansOf('run', { ...opts, workflow: true });
+  const id = (s: SpanInput, suffix: string) => ({ ...s, spanContext: { traceId: 'run', spanId: `${prefix}-${suffix}` } });
+  return [
+    { ...id(criteria!, 'criteria'), parentSpanContext: { spanId: `${prefix}-process` } },
+    { ...id(process!, 'process'), parentSpanContext: { spanId: `${prefix}-server` } },
+    { ...id(server!, 'server'), parentSpanContext: { spanId: parent } }
+  ];
+}
+
+test('a trace holding several mock calls (a workflow run) gives one call each, with its own events', () => {
+  const run: SpanInput = { name: 'POST /api/runs', kind: 'SERVER', spanContext: { traceId: 'run', spanId: 'minion' }, startEpochNanos: T0, endEpochNanos: T0 + 1, attributes: {} };
+  let seq = 0;
+  const calls = callsOfSpans([run, ...callUnder('minion', 'a'), ...callUnder('minion', 'b', { found: false, status: 400 })], () => ++seq, lookup);
+  assert.deepEqual(calls.map((c) => [c.callId, c.status, c.exampleName]), [['call-a-server', 200, 'Eclair Cafe'], ['call-b-server', 400, undefined]]);
+  assert.equal(calls[0]!.events.filter((e) => e.text.startsWith('response found')).length, 1);
+  assert.equal(calls[1]!.events.some((e) => e.text.startsWith('response found')), false);
+  assert.deepEqual(calls.map((c) => c.traceId), ['run', 'run']);
 });

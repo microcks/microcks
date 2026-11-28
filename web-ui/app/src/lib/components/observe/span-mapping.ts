@@ -11,6 +11,7 @@ export interface SpanInput {
   name: string;
   kind: string;
   spanContext: { traceId: string; spanId: string };
+  parentSpanContext?: { spanId: string };
   startEpochNanos: number;
   endEpochNanos: number;
   attributes: Record<string, unknown>;
@@ -68,13 +69,41 @@ function clientNameOf(attrs: Record<string, unknown>): string {
   return agent ? agent.split(' ')[0]!.split('/')[0]! : 'unknown client';
 }
 
+/** The server spans of the mocks a trace holds: one per call (a workflow run puts all its calls in one trace). */
+const mockServerSpans = (spans: readonly SpanInput[]) => spans.filter((s) => s.kind === 'SERVER' && s.attributes['service.name'] !== undefined);
+
+/** The span and the spans below it, following the parent of each span. */
+function subtreeOf(root: SpanInput, spans: readonly SpanInput[]): SpanInput[] {
+  const children = new Map<string, SpanInput[]>();
+  for (const s of spans) {
+    const parent = s.parentSpanContext?.spanId;
+    if (parent) children.set(parent, [...(children.get(parent) ?? []), s]);
+  }
+  const out: SpanInput[] = [];
+  const visit = (s: SpanInput) => {
+    out.push(s);
+    for (const c of children.get(s.spanContext.spanId) ?? []) visit(c);
+  };
+  visit(root);
+  return out;
+}
+
 /**
- * The call a trace records, from the server span of the mock (it carries the service, the operation and the HTTP
- * exchange) and the events of all its spans; undefined when the trace has no mock server span.
+ * The mock calls a trace records, one per server span of a mock (it carries the service, the operation and the HTTP
+ * exchange) with the events of that span and of the spans below it; none when the trace has no mock server span.
  */
+export function callsOfSpans(spans: readonly SpanInput[], nextSeq: () => number, lookup: ServiceLookup): TraceCall[] {
+  const servers = mockServerSpans(spans);
+  // A trace of one call: every span belongs to it, even those recorded without their parent.
+  return servers.map((server) => callOf(server, servers.length === 1 ? spans : subtreeOf(server, spans), nextSeq(), lookup));
+}
+
+/** The call of a trace holding one mock call; undefined when it holds none. */
 export function callOfSpans(spans: readonly SpanInput[], seq: number, lookup: ServiceLookup): TraceCall | undefined {
-  const server = spans.find((s) => s.kind === 'SERVER' && s.attributes['service.name'] !== undefined);
-  if (!server) return undefined;
+  return callsOfSpans(spans, () => seq, lookup)[0];
+}
+
+function callOf(server: SpanInput, spans: readonly SpanInput[], seq: number, lookup: ServiceLookup): TraceCall {
   const a = server.attributes;
   const events = spans
     .flatMap((s) => (s.events ?? []).map((e) => ({ name: e.name, at: e.epochNanos, a: eventAttributes(e) })))
@@ -103,7 +132,7 @@ export function callOfSpans(spans: readonly SpanInput[], seq: number, lookup: Se
   const traceEvents: TraceEvent[] = events.map((e) => ({ at: iso(e.at), text: eventText(e.name, e.a) }));
   return {
     seq,
-    callId: `trace-${server.spanContext.traceId}`,
+    callId: `call-${server.spanContext.spanId}`,
     traceId: server.spanContext.traceId,
     spanId: server.spanContext.spanId,
     at: iso(server.startEpochNanos),
