@@ -216,14 +216,14 @@ Architecture: see the Arazzo section of `ARCHITECTURE.md` and `minions/arazzo/RE
 |---|---|
 | `commons/util` `io.github.microcks.util.arazzo` (reader, expressions) | `artifacts/artifact-arazzo` (`io.microcks.artifact.arazzo`), Jackson only (ArchUnit test); the minion's expression evaluator and JSON Pointer moved there too |
 | Flat `domain`, `repository`, `service`, `web` | stored model generic in `io.microcks.domain.workflow` (`Workflow*`, `WorkflowDocument.format` = `ARAZZO`, collections `workflow*`); `io.microcks.repository.workflow`; what does not depend on the format is `Workflow*` in `io.microcks.{service,web}.workflow` (views in `service.workflow.view`, DTOs in `web.workflow.dto`: runs, history, sessions, Mock URL, `/api/workflows` controllers); what reads Arazzo (the `artifact-arazzo` kernel, the `ArazzoMetadata` / `ArazzoExamples` kinds) or talks to the minion stays `Arazzo*` in `io.microcks.{service,web}.arazzo`; tests mirrored; moved by pure-rename commits |
-| Spring Data entities and `Custom*Repository` + `MongoTemplate` | `@MongoEntity` + Panache `ObjectIdRepository` (same collection names); `ObjectIdRepository.save` added; `Object` values need `config.AnyValueCodecProvider`; TTL and unique indexes created at startup by the repositories (no `MongoConfiguration`) |
-| `@Service`, `@Value`, Spring MVC controllers | CDI `@ApplicationScoped`, `@ConfigProperty`, JAX-RS `@RunOnVirtualThread` under the same paths; an unknown enum filter still answers 400 |
-| `SecurityConfiguration` matchers | `AccessRule`s of `security.AuthenticationFilter` (MANAGER to import and relink documents) |
+| Spring Data entities and `Custom*Repository` + `MongoTemplate` | `@MongoEntity` + Panache `ObjectIdRepository` (collections `workflow*`, see Storage); `ObjectIdRepository.save` added; `Object` values need `config.AnyValueCodecProvider`; TTL and unique indexes created at startup by the repositories (no `MongoConfiguration`) |
+| `@Service`, `@Value`, Spring MVC controllers under `/api/arazzo` and `/arazzo` | CDI `@ApplicationScoped`, `@ConfigProperty`, JAX-RS `@RunOnVirtualThread` under `/api/workflows` and `/workflow`; an unknown enum filter still answers 400 |
+| `SecurityConfiguration` matchers | `AccessRule`s of `security.AuthenticationFilter` (MANAGER to import, relink and delete documents) |
 | `HttpArazzoMinionClient` (`RestClient`) | JDK `HttpClient` produced as `ArazzoMinionClient` (`ArazzoMinionClientProducer`), swapped with `QuarkusMock` in tests |
 | `minions/arazzo` (standalone BOM, `io.github.microcks`) | parent `microcks-parent`, `io.microcks.minion.arazzo`, depends on `microcks-artifact-arazzo` and `microcks-artifact-openapi` |
 | `commons/util` `JsonSchemaValidator` pointers, OpenAPI response validation | `artifacts/artifact-jsonschema` (`JsonSchemaViolation`), `artifacts/artifact-openapi` (`OpenAPIResponseValidator`, used by `OpenAPITestRunner` too) |
 | `ServiceStateStore.put` read-then-save | `ServiceStateRepository.upsert` + unique `(serviceId, key)` index (race fix) |
-| `kind: ArazzoSources` overlay (links + examples) | two kinds, like `APIMetadata` / `APIExamples`: `ArazzoMetadata` (links) and `ArazzoExamples` (`workflows.<id>.<example>`), schemas in `api/` |
+| `kind: ArazzoSources` overlay (links + examples) | two kinds, like `APIMetadata` / `APIExamples`: `ArazzoMetadata` (links, merged into the document's `sources`) and `ArazzoExamples` (`workflows.<id>.<example>`), schemas in `api/` |
 | Tests `@SpringJUnitConfig`, Mockito on controllers | `@QuarkusTest` (database emptied by `MongoCleanupCallback`), RestAssured; the app's Arazzo ITs start the packaged minion |
 
 New or different in 2.0:
@@ -238,16 +238,21 @@ New or different in 2.0:
 - **Robustness.** An unexpected minion error ends the run as `FAILURE` ("Unexpected error in the Arazzo minion: …").
 - **Sessions.** `GET /api/workflows/sessions?documentId=&workflowId=` and `GET /api/workflows/sessions/{id}` (live call
   count, `state`, `verificationRunId`) were added for the Sessions tab.
-- **Storage.** Collections `workflowDocument` (deduced model with the linked `sources`), `workflowResource` (raw
-  contract), `workflowExample` (one per example, with its `sourceArtifact`); `workflowMetadata` and `workflowExamples`
-  are gone. `ArazzoMetadata` needs its document imported first. `DELETE /api/workflows/documents/{id}` cascades.
+- **Storage.** Like an API: `workflowDocument` is the deduced model (workflows, steps with their operation,
+  parameters, body replacements and outputs, `sources` with their resolved URL and linked API), `workflowResource` the
+  raw contract, `workflowExample` one document per example with its `sourceArtifact`. `ArazzoMetadata` needs its
+  document imported first; a new import of the document keeps its links and examples; a new import of an
+  `ArazzoExamples` file replaces the examples of that file only. Session calls never read the raw contract.
+  `DELETE /api/workflows/documents/{id}` deletes the document, its resource, examples, runs with their exchanges and
+  sessions with their calls (no web UI yet).
 - **Other endpoints.** `GET /api/workflows/documents/{id}/source` (the document as uploaded); a document is named by id
   or `<title>:<version>`.
 - **Names.** Format-independent keys say workflow, not Arazzo: `workflow-minion.url` (`WORKFLOW_MINION_URL`),
-  `workflow.sessions.*` (`WORKFLOW_SESSIONS_*`), the baggage `microcks-workflow-{run,workflow,step,attempt}` and the
-  trace attributes `workflow.{run.id,workflow.id,step.id,attempt,via}`; the minion sends the new baggage. The OpenAPI
+  `workflow.sessions.*` (`WORKFLOW_SESSIONS_*`), the baggage `microcks-workflow-{run,id,step,attempt}` and the
+  trace attributes `workflow.{run.id,id,step.id,attempt,via}`; the minion sends the new baggage. The OpenAPI
   `operationId`s and schemas follow (`ListWorkflowSessions`, `WorkflowDocumentSummary`...); only the minion reports
-  (`ArazzoStepReport`, `ArazzoRunOutcome`) keep Arazzo. Paths and JSON are unchanged.
+  (`ArazzoStepReport`, `ArazzoRunOutcome`) keep Arazzo. The Mock URL is `POST /workflow/{title}/{version}/{workflowId}` with the header `X-Microcks-Workflow-Run-Id` and the
+  property `workflow.mock-url.timeout`; `ImportJob.arazzoDocumentRef` became `workflowDocumentRef` (Mongo and JSON).
 - **API description.** The 1.x POC's `microcks-openapi-v1.16.yaml` became `api/microcks-openapi-v2.0.yaml`; the
   `v1.*` descriptions are untouched. It describes the whole 2.0 API (`/keycloak/config` became `/auth/config`, token
   at `/auth/token`, OIDC login at `/auth/login/oidc` and `/auth/callback/oidc`); `MicrocksApiDescriptionCoverageTest`
@@ -265,7 +270,7 @@ Web UI:
 Known gaps:
 - AsyncAPI steps are read and shown, not runnable (launch refused).
 - The minion plays steps in list order; `dependsOn` only relaxes the order checked by session verification.
-- Live Traces does not filter by Arazzo run yet (attributes are shown on the run step).
+- Live Traces does not filter by workflow run yet (attributes are shown on the run step).
 - With authentication enabled, the minion reports without a token.
 - The minion is not in `install/` (docker-compose, Kubernetes) yet.
 
