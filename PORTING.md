@@ -238,6 +238,9 @@ New or different in 2.0:
 - **Robustness.** An unexpected minion error ends the run as `FAILURE` ("Unexpected error in the Arazzo minion: …").
 - **Sessions.** `GET /api/workflows/sessions?documentId=&workflowId=` and `GET /api/workflows/sessions/{id}` (live call
   count, `state`, `verificationRunId`) were added for the Sessions tab.
+- **Storage.** Collections `workflowDocument` (deduced model with the linked `sources`), `workflowResource` (raw
+  contract), `workflowExample` (one per example, with its `sourceArtifact`); `workflowMetadata` and `workflowExamples`
+  are gone. `ArazzoMetadata` needs its document imported first. `DELETE /api/workflows/documents/{id}` cascades.
 - **Other endpoints.** `GET /api/workflows/documents/{id}/source` (the document as uploaded); a document is named by id
   or `<title>:<version>`.
 - **API description.** The 1.x POC's `microcks-openapi-v1.16.yaml` became `api/microcks-openapi-v2.0.yaml`; the

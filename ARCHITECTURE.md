@@ -24,8 +24,9 @@ called together, and reuses the APIs it already mocks to run, mock and verify th
 ```
                       ┌──────────────────── Microcks app ─────────────────────┐
  Arazzo document ───▶ │ import ─▶ workflowDocument        runs ─▶ workflowResult│
- ArazzoMetadata  ───▶ │ links  ─▶ workflowMetadata (source → API)             │
- ArazzoExamples  ───▶ │ examples ▶ workflowExamples                           │
+                      │           workflowResource (raw contract)             │
+ ArazzoMetadata  ───▶ │ links  ─▶ workflowDocument.sources (source → API)     │
+ ArazzoExamples  ───▶ │ examples ▶ workflowExample (one per example)          │
                       │  /api/workflows/**   Mock URL /workflow/**   sessions │
                       └───────┬──────────────────────▲────────────────────────┘
                      run request│                      │ step reports, outcome
@@ -40,6 +41,14 @@ called together, and reuses the APIs it already mocks to run, mock and verify th
   `ArazzoMetadata` links each source description to a Microcks API, `ArazzoExamples` records expected runs per
   workflow. JSON Schemas: `api/ArazzoMetadata-v1alpha1-schema.json`, `api/ArazzoExamples-v1alpha1-schema.json`.
   Documents outside the supported subset are refused at import with their reason.
+- **Storage.** Modelled on the way Microcks stores an API, in collections of its own. `workflowDocument` is the deduced
+  model, like a service: title, version, `format`, `sourceArtifact`, the `workflows` with their steps and the
+  operation each calls, and the `sources` linked to APIs. `workflowResource` keeps the raw contract, which the
+  download reads. `workflowExample` holds one document per example, with its `sourceArtifact`. `ArazzoMetadata` is
+  merged into `sources` (its document must be imported first, else it is refused); a new import of the document keeps
+  its links and examples; a new import of an `ArazzoExamples` file replaces the examples of that file only. Runs and
+  sessions are `workflowResult`, `workflowSession` and `workflowSessionCall`. `DELETE /api/workflows/documents/{id}`
+  deletes a document with all of them and the exchanges of its runs, like the deletion of an API.
 - **Kernel.** `artifacts/artifact-arazzo` reads documents, the step order and the runtime expressions. It depends on
   Jackson only, so both the app and the minion use it.
 - **App.** The stored model is generic, in `io.microcks.domain.workflow` (`WorkflowDocument` carries its `format`,

@@ -43,6 +43,11 @@ Microcks is a Java/Spring Boot backend with an Angular frontend.
   `ArazzoMinionContractTest` on both sides, in the same commit.
 - **Artifacts.** `ArazzoMetadata` (source links) and `ArazzoExamples` (expected runs) are Microcks kinds detected by
   their `kind`, like `APIMetadata` and `APIExamples`; keep their JSON Schemas in `api/` in sync.
+- **Storage.** Store a workflow like Microcks stores an API: the deduced model in `workflowDocument` (steps, linked
+  `sources`), the raw contract in `workflowResource`, one `workflowExample` per example. Never put the raw content in
+  the document; a step keeps what sessions need (parameters, body replacements, outputs, as opaque expressions), so
+  the session hot path never reads the raw contract. Deleting a document deletes all of these, its runs and its
+  sessions (`ArazzoDocumentDeletionService`): a new collection keyed by `documentId` is deleted there too.
 - **Web UI.** A feature whose backend is not there yet is shown disabled, not hidden, through
   `lib/workflows/availability.ts`; flip `PORTED[feature]` when it lands. Demo (placeholder) data keeps its behaviour.
 - **Tests.** One test per observable behaviour. The minion's integration tests (`*IT`) need Docker (`-Pit`); the app's
