@@ -101,7 +101,7 @@
 <section aria-labelledby="tr2-graph-title" class="tr2-graph">
   <div class="tr2-graph-head">
     <h2 id="tr2-graph-title">Call graph</h2>
-    <span class="tr2-muted">Edge labels count calls over the last hour. Select a node to focus on its calls.</span>
+    <span class="tr2-muted">Edge labels count the calls Microcks recorded. Select a node to focus on its calls.</span>
   </div>
   <div class="tr2-graph-scroll">
     <div class="tr2-graph-grid">
@@ -120,7 +120,7 @@
               <span class="tr2-node-sub demo-mono">{c.detail}</span>
             </span>
             <span class="tr2-node-total">{fmt(sumFrom(c.id))}</span>
-            <span class="sr-only">calls in the last hour. Focus on this client.</span>
+            <span class="sr-only">calls recorded. Focus on this client.</span>
           </button>
         {/each}
       </div>
@@ -136,7 +136,7 @@
               <span class="tr2-node-sub">{e.detail}</span>
             </span>
             <span class="tr2-node-total">{fmt(sumTo1(e.id))}</span>
-            <span class="sr-only">calls in the last hour. Focus on this endpoint.</span>
+            <span class="sr-only">calls recorded. Focus on this endpoint.</span>
           </button>
         {/each}
       </div>
@@ -155,7 +155,7 @@
               <span class="tr2-node-sub demo-mono">{x.detail}</span>
             </span>
             <span class="tr2-node-total">{fmt(sumTo2(x.id))}</span>
-            <span class="sr-only">times served in the last hour. Focus on this example.</span>
+            <span class="sr-only">times served. Focus on this example.</span>
           </button>
         {/each}
       </div>
@@ -163,7 +163,7 @@
   </div>
 
   <table class="sr-only">
-    <caption>Call graph as a table: calls over the last hour on each link</caption>
+    <caption>Call graph as a table: calls recorded on each link</caption>
     <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Calls</th></tr></thead>
     <tbody>
       {#each all as e (e.id)}

@@ -1,0 +1,28 @@
+apiVersion: mocks.microcks.io/v1alpha1
+kind: ArazzoExamples
+metadata:
+  name: API Pastry scenarios
+  version: 1.0.0
+workflows:
+  readThenReprice:
+    eclair-repriced:
+      inputs:
+        pastry: Eclair Cafe
+        newPrice: 2.6
+      outputs:
+        before: 2.5
+        after: 2.6
+    millefeuille-repriced:
+      inputs:
+        pastry: Millefeuille
+        newPrice: 4.5
+  listThenReadFirst:
+    unknown-first-pastry:
+      steps:
+        list:
+          status: 200
+          outputs:
+            first: Baba Rhum
+        readFirst:
+          status: 404
+      stopsAt: readFirst

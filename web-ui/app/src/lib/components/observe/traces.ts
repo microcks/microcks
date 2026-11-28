@@ -80,7 +80,7 @@ export interface TopologyEdge {
   from: string;
   to: string;
   kind?: TraceKind;
-  /** Calls in the last hour when the page opens. */
+  /** Calls Microcks recorded when the page opens. */
   base: number;
 }
 

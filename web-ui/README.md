@@ -79,6 +79,25 @@ npm run build                # adapter-node output in app/build
 node scripts/screenshots.mjs ../../screenshots   # needs the dev server and Playwright Chromium
 ```
 
+### Loading data and end-to-end tests
+
+Microcks starts empty and the UI shows only what was loaded. To load the workflow samples of `samples/` (Pastry and
+Order tracking APIs, their Arazzo documents, ArazzoMetadata and ArazzoExamples) through the public API:
+
+```
+cd app && MICROCKS_URL=http://localhost:8080 npm run seed            # everything
+node scripts/seed-workflows.mjs --only arazzo                         # or one step: apis, arazzo, overlays
+```
+
+The end-to-end suite (`app/e2e`) starts its own Microcks, Arazzo minion and UI on a brand-new database
+(`e2e-<timestamp>`) and drives the workflow screens as a user would. It needs `mvn -Pprod -DskipTests install` at the
+repository root and a MongoDB on `MONGODB_URL` (default `mongodb://localhost:27017`):
+
+```
+cd app && npx playwright install chromium   # once, or set E2E_CHROMIUM to an installed Chromium
+npm run e2e
+```
+
 ## Data layer
 
 The UI is not wired to the Quarkus backend yet. `src/lib/server/store.ts` is an in-memory store, reset on restart:
