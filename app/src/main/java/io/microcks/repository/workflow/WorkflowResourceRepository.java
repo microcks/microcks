@@ -18,7 +18,11 @@ package io.microcks.repository.workflow;
 import io.microcks.domain.workflow.WorkflowResource;
 import io.microcks.repository.ObjectIdRepository;
 
+import com.mongodb.client.model.IndexOptions;
+import com.mongodb.client.model.Indexes;
+import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import org.bson.Document;
 
 /**
@@ -27,6 +31,16 @@ import org.bson.Document;
  */
 @ApplicationScoped
 public class WorkflowResourceRepository implements ObjectIdRepository<WorkflowResource> {
+
+   /**
+    * Panache has no declarative index support: create the indexes (idempotent) at startup. A document has one main
+    * artifact, whatever the imports of it at the same time.
+    */
+   void ensureIndexes(@Observes StartupEvent event) {
+      mongoCollection().createIndex(Indexes.ascending("documentId"));
+      mongoCollection().createIndex(Indexes.ascending("documentId", "mainArtifact"), new IndexOptions().unique(true)
+            .partialFilterExpression(new Document("mainArtifact", true)).name("documentId_mainArtifact_unique"));
+   }
 
    /**
     * @param documentId The id of a workflow document

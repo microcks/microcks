@@ -123,6 +123,15 @@ class ArazzoDocumentServiceTest {
    }
 
    @Test
+   void aDocumentIsFoundByItsTitleAndVersionWhenItsTitleHasAColon() throws Exception {
+      String colonTitle = fixture("pastry.arazzo.yaml").replace("title: API Pastry scenarios",
+            "title: \"Pastry: scenarios\"");
+      WorkflowDocument imported = service.importArazzoDocument(colonTitle);
+
+      assertEquals(imported.getId(), service.getDocument("Pastry:+scenarios:1.0.0").orElseThrow().getId());
+   }
+
+   @Test
    void reImportingTheSameTitleAndVersionUpdatesTheDocument() throws Exception {
       service.importArazzoDocument(fixture("pastry.arazzo.yaml"));
 

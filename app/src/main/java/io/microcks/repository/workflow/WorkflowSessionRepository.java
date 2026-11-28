@@ -45,8 +45,9 @@ public class WorkflowSessionRepository implements ObjectIdRepository<WorkflowSes
    private static final String CLOSED_DATE = "closedDate";
    private static final String EXPIRE_AT = "expireAt";
 
-   /** Panache has no declarative index support: create the TTL index (idempotent) at startup. */
-   void ensureTtlIndex(@Observes StartupEvent event) {
+   /** Panache has no declarative index support: create the indexes (idempotent) at startup. */
+   void ensureIndexes(@Observes StartupEvent event) {
+      mongoCollection().createIndex(Indexes.ascending("documentId"));
       mongoCollection().createIndex(Indexes.ascending(EXPIRE_AT), new IndexOptions().expireAfter(0L, TimeUnit.SECONDS));
    }
 

@@ -18,7 +18,10 @@ package io.microcks.repository.workflow;
 import io.microcks.domain.workflow.WorkflowExample;
 import io.microcks.repository.ObjectIdRepository;
 
+import com.mongodb.client.model.Indexes;
+import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import org.bson.Document;
 
 import java.util.List;
@@ -29,6 +32,11 @@ import java.util.List;
  */
 @ApplicationScoped
 public class WorkflowExampleRepository implements ObjectIdRepository<WorkflowExample> {
+
+   /** Panache has no declarative index support: create the index of the documents (idempotent) at startup. */
+   void ensureIndexes(@Observes StartupEvent event) {
+      mongoCollection().createIndex(Indexes.ascending("documentId"));
+   }
 
    /**
     * @param documentId The id of a workflow document

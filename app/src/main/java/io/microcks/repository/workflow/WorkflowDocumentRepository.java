@@ -18,8 +18,12 @@ package io.microcks.repository.workflow;
 import io.microcks.repository.ObjectIdRepository;
 import io.microcks.domain.workflow.WorkflowDocument;
 
+import com.mongodb.client.model.IndexOptions;
+import com.mongodb.client.model.Indexes;
 import io.quarkus.panache.common.Sort;
+import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 
 import java.util.List;
 
@@ -29,6 +33,11 @@ import java.util.List;
  */
 @ApplicationScoped
 public class WorkflowDocumentRepository implements ObjectIdRepository<WorkflowDocument> {
+
+   /** Panache has no declarative index support: create the unique index of the documents (idempotent) at startup. */
+   void ensureIndexes(@Observes StartupEvent event) {
+      mongoCollection().createIndex(Indexes.ascending("title", "version"), new IndexOptions().unique(true));
+   }
 
    public WorkflowDocument findByTitleAndVersion(String title, String version) {
       return find("title = ?1 and version = ?2", title, version).firstResult();

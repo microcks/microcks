@@ -38,6 +38,7 @@ import io.microcks.domain.workflow.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowStepParameter;
 import io.microcks.repository.ResourceRepository;
 import io.microcks.repository.ServiceRepository;
+import io.microcks.repository.workflow.DuplicateKeys;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowExampleRepository;
 import io.microcks.repository.workflow.WorkflowResourceRepository;
@@ -76,6 +77,7 @@ public class ArazzoDocumentService {
    private static final String ARAZZO_METADATA_KIND = "ArazzoMetadata";
    private static final String ARAZZO_EXAMPLES_KIND = "ArazzoExamples";
    private static final String NO_API_NAME_AND_VERSION = "no API name and version for this source";
+   private static final int MAX_IMPORT_ATTEMPTS = 5;
 
    private final WorkflowDocumentRepository workflowDocumentRepository;
    private final WorkflowResourceRepository workflowResourceRepository;
@@ -212,6 +214,20 @@ public class ArazzoDocumentService {
     * @return The stored document
     */
    WorkflowDocument save(WorkflowDocument document, String content, String sourceArtifact) {
+      for (int attempt = 1;; attempt++) {
+         try {
+            return saveOnce(document, content, sourceArtifact);
+         } catch (RuntimeException re) {
+            // The same document was imported at the same time and won, as the unique indexes tell: this import now
+            // finds it and updates it.
+            if (!DuplicateKeys.isDuplicateKey(re) || attempt == MAX_IMPORT_ATTEMPTS) {
+               throw re;
+            }
+         }
+      }
+   }
+
+   private WorkflowDocument saveOnce(WorkflowDocument document, String content, String sourceArtifact) {
       WorkflowDocument existing = workflowDocumentRepository.findByTitleAndVersion(document.getTitle(),
             document.getVersion());
       if (existing != null) {
@@ -283,14 +299,14 @@ public class ArazzoDocumentService {
 
    /**
     * Find an imported Arazzo document by its id, or by its title and version, as the id of a Microcks API can be given.
-    * @param documentId The id of the document, or its title and version as {@code <title>:<version>}, a + standing for
-    *                   a space in the title
+    * @param documentId The id of the document, or its title and version as {@code <title>:<version>}, cut at the last
+    *                   colon so that a title may hold some, a + standing for a space in the title
     * @return The document, empty if none
     */
    public Optional<WorkflowDocument> getDocument(String documentId) {
       if (documentId.contains(":")) {
-         String title = documentId.substring(0, documentId.indexOf(':')).replace('+', ' ');
-         String version = documentId.substring(documentId.indexOf(':') + 1);
+         String title = documentId.substring(0, documentId.lastIndexOf(':')).replace('+', ' ');
+         String version = documentId.substring(documentId.lastIndexOf(':') + 1);
          return Optional.ofNullable(workflowDocumentRepository.findByTitleAndVersion(title, version));
       }
       return workflowDocumentRepository.findByIdOptional(documentId);
