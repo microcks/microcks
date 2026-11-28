@@ -1,16 +1,4 @@
 import type { WorkflowDocument, Session, SourceProtocol, Workflow, WorkflowExample, WorkflowRun } from '#lib/workflows/types.js';
-import type { Service } from '#lib/types.js';
-import {
-  DOCUMENTS,
-  EXAMPLES,
-  PASTRY_ARAZZO_YAML,
-  PASTRY_EXAMPLES_YAML,
-  PASTRY_METADATA_YAML,
-  BEER_ARAZZO_YAML,
-  WORKFLOWS,
-  seedRuns,
-  seedSessions
-} from '#lib/placeholders/workflows.js';
 import type { WorkflowsPayload } from '#lib/workflows/list.js';
 import { mockUrlOf } from '#lib/workflows/mock-url.js';
 import { dependsOnOf, messagingOf, runnabilityOf } from '#lib/workflows/step-mapping.js';
@@ -40,60 +28,13 @@ import type { Criterion, StepParameter, WorkflowInput } from '#lib/workflows/typ
 import { realRunsOf } from './workflow-runs';
 import { withSessionLabels } from '#lib/workflows/sessions.js';
 import { sessionsOf } from './workflow-sessions';
-import { getService, listServices, refreshServices } from './store';
+import { getService, refreshServices } from './store';
 
 /*
- * Arazzo documents and workflows come from the Microcks backend (`/api/workflows`, stories S1–S4 of feature/arazzo).
- * When the backend is unreachable, the placeholder below is shown instead, flagged as demo data.
- * Runs, sessions and examples (S5 and later) are not served by the backend yet: real workflows get none, and runs
- * launched from the UI are simulated in memory.
- *
- * PLACEHOLDER: Microcks has no Arazzo API yet (the parser does not recognise Arazzo artifacts), so documents,
- * workflows, runs, sessions and examples come from the placeholder module and live in memory. What is real:
- * the services a source description links to (resolved against the store) and the edits made from the UI.
+ * Arazzo documents, workflows, runs, sessions and examples come from the Microcks backend (`/api/workflows`), mapped to
+ * the UI types of the Deep Ink mockup. Nothing is simulated: an empty Microcks shows empty screens, and an unreachable
+ * one makes these functions throw a BackendError (503) that the routes return as is.
  */
-
-const clone = <T>(v: T): T => structuredClone(v);
-
-/** Placeholder logical service ids → a predicate picking a service of the real store. */
-const LOGICAL: Record<string, (s: Service) => boolean> = {
-  pastry2: (s) => /api pastry\b.*2\.0/i.test(s.name) || /pastry/i.test(s.name) && s.version.startsWith('2'),
-  pastry1: (s) => /pastries/i.test(s.name) || /pastry/i.test(s.name),
-  orders: (s) => s.protocol === 'EVENT'
-};
-
-const resolveLogical = (id: string): string | undefined => {
-  const services = listServices();
-  if (services.some((s) => s.id === id)) return id;
-  return services.find(LOGICAL[id] ?? (() => false))?.id;
-};
-
-const state = {
-  documents: clone(DOCUMENTS) as WorkflowDocument[],
-  workflows: clone(WORKFLOWS) as Workflow[],
-  runs: seedRuns() as WorkflowRun[],
-  sessions: seedSessions() as Session[],
-  examples: clone(EXAMPLES) as WorkflowExample[],
-  resolved: false
-};
-
-/** Replaces the logical service ids of the placeholder by real store services, once the store is seeded. */
-function ensureResolved() {
-  if (state.resolved || listServices().length === 0) return;
-  state.resolved = true;
-  for (const doc of state.documents) {
-    for (const src of doc.sources) {
-      if (src.link.status !== 'linked') continue;
-      const real = resolveLogical(src.link.serviceId);
-      if (real) src.link.serviceId = real;
-    }
-  }
-}
-
-export function listAll(): WorkflowsPayload {
-  ensureResolved();
-  return { documents: state.documents, workflows: state.workflows, runs: state.runs };
-}
 
 export interface WorkflowDetailPayload {
   document: WorkflowDocument;
@@ -101,111 +42,9 @@ export interface WorkflowDetailPayload {
   runs: WorkflowRun[];
   sessions: Session[];
   examples: WorkflowExample[];
-  /** True for placeholder data (the Microcks backend is unreachable or does not know the document). */
-  demo?: boolean;
 }
 
-export function getDetail(docId: string, workflowId: string): WorkflowDetailPayload | undefined {
-  const realWorkflow = real.workflows.get(key(docId, workflowId));
-  if (realWorkflow) {
-    const runs = state.runs.filter((r) => r.documentId === docId && r.workflowId === workflowId).sort((a, b) => b.number - a.number);
-    return { document: real.documents.get(docId)!, workflow: realWorkflow, runs, sessions: [], examples: real.examples.get(key(docId, workflowId)) ?? [] };
-  }
-  ensureResolved();
-  const document = state.documents.find((d) => d.id === docId);
-  const workflow = state.workflows.find((w) => w.documentId === docId && w.workflowId === workflowId);
-  if (!document || !workflow) return undefined;
-  const mine = <T extends { documentId: string; workflowId: string }>(x: T) =>
-    x.documentId === docId && x.workflowId === workflowId;
-  return {
-    document,
-    workflow,
-    runs: state.runs.filter(mine).sort((a, b) => b.number - a.number),
-    sessions: state.sessions.filter(mine),
-    examples: state.examples.filter((e) => e.workflowId === workflowId)
-  };
-}
-
-export const getDocument = (docId: string) => {
-  if (real.documents.has(docId)) return real.documents.get(docId);
-  ensureResolved();
-  return state.documents.find((d) => d.id === docId);
-};
-
-export function getSource(docId: string): string | undefined {
-  if (!getDocument(docId)) return undefined;
-  return docId === 'pastry' ? PASTRY_ARAZZO_YAML : docId === 'beer' ? BEER_ARAZZO_YAML : '';
-}
-
-export function getMetadata(docId: string): string | null | undefined {
-  const doc = getDocument(docId);
-  if (!doc) return undefined;
-  return doc.metadata && docId === 'pastry' ? PASTRY_METADATA_YAML : null;
-}
-
-export function getExamplesFile(docId: string): string | null | undefined {
-  const doc = getDocument(docId);
-  if (!doc) return undefined;
-  return docId === 'pastry' ? PASTRY_EXAMPLES_YAML : null;
-}
-
-export function linkSource(docId: string, name: string, serviceId: string): WorkflowDocument | { error: string; status: number } {
-  const doc = getDocument(docId);
-  if (!doc) return { error: `Document "${docId}" does not exist.`, status: 404 };
-  const src = doc.sources.find((s) => s.name === name);
-  if (!src) return { error: `Source "${name}" does not exist in ${doc.file}.`, status: 404 };
-  const service = getService(serviceId);
-  if (!service) return { error: `Service "${serviceId}" does not exist.`, status: 422 };
-  const asyncapi = src.type === 'asyncapi';
-  if (asyncapi !== (service.protocol === 'EVENT')) {
-    return { error: `${src.name} is ${asyncapi ? 'an AsyncAPI' : 'an OpenAPI'} source: pick a matching API.`, status: 422 };
-  }
-  const used = new Set(
-    state.workflows.filter((w) => w.documentId === docId).flatMap((w) => w.steps.filter((s) => s.sourceName === name).map((s) => s.operationId))
-  ).size;
-  src.link = { status: 'linked', serviceId, protocol: service.protocol as SourceProtocol, operationsFound: `${used} of ${used} found` };
-  for (const w of state.workflows) {
-    if (w.documentId !== docId || !w.steps.some((s) => s.sourceName === name)) continue;
-    const blocked = doc.sources.filter(
-      (s) => s.link.status === 'not-linked' && w.steps.some((st) => st.sourceName === s.name)
-    );
-    if (w.runnability.runnable === false && w.runnability.reason === 'source-not-linked' && blocked.length === 0) {
-      w.runnability = { runnable: true };
-    }
-  }
-  return doc;
-}
-
-/** In-memory edit of a workflow from the Loom editor: summary, description and the step list. */
-export function updateWorkflow(
-  docId: string,
-  workflowId: string,
-  patch: Partial<Pick<Workflow, 'summary' | 'description' | 'steps' | 'outputs'>>
-): Workflow | undefined {
-  const wf = state.workflows.find((w) => w.documentId === docId && w.workflowId === workflowId);
-  if (!wf) return undefined;
-  if (typeof patch.summary === 'string') wf.summary = patch.summary;
-  if (typeof patch.description === 'string') wf.description = patch.description;
-  if (Array.isArray(patch.steps)) wf.steps = patch.steps;
-  if (Array.isArray(patch.outputs)) wf.outputs = patch.outputs;
-  return wf;
-}
-
-/* Run accessors added by the `runs` domain (workflow run pages): read, create and number runs in the same store. */
-export const getRun = (id: string): WorkflowRun | undefined => state.runs.find((r) => r.id === id);
-
-export const addRun = (run: WorkflowRun): void => {
-  state.runs.push(run);
-};
-
-export const nextRunNumber = (docId: string, workflowId: string): number =>
-  state.runs.filter((r) => r.documentId === docId && r.workflowId === workflowId).reduce((max, r) => Math.max(max, r.number), 0) + 1;
-
-/* ---------------------------------------------------------------------------------------------------------------
- * Backend mode: documents and workflows read from `/api/workflows`, mapped to the UI types of the Deep Ink mockup.
- * ------------------------------------------------------------------------------------------------------------- */
-
-/** Real documents and workflows, cached for the synchronous accessors used by the (simulated) run pages. */
+/** Documents and workflows of the last read, by id. */
 const real = { documents: new Map<string, WorkflowDocument>(), workflows: new Map<string, Workflow>(), examples: new Map<string, WorkflowExample[]>() };
 const key = (docId: string, workflowId: string) => `${docId}/${workflowId}`;
 
@@ -253,7 +92,6 @@ const linksOf = (summary: BackendWorkflowDocumentSummary) =>
 
 /** ArazzoMetadata of a real document, rebuilt from the links Microcks holds; null when it has none. */
 export async function getDocumentMetadata(docId: string, token?: string): Promise<string | null | undefined> {
-  if (isPlaceholderDocument(docId)) return getMetadata(docId);
   const summary = (await fetchWorkflowDocuments(token)).find((d) => d.id === docId);
   if (!summary) return undefined;
   const links = linksOf(summary);
@@ -278,7 +116,6 @@ function examplesYaml(title: string, version: string, examples: BackendExample[]
 
 /** ArazzoExamples of a real document, rebuilt from the examples Microcks holds; null when it has none. */
 export async function getDocumentExamples(docId: string, token?: string): Promise<string | null | undefined> {
-  if (isPlaceholderDocument(docId)) return getExamplesFile(docId);
   const summary = (await fetchWorkflowDocuments(token)).find((d) => d.id === docId);
   if (!summary) return undefined;
   const details = await Promise.all(summary.workflows.map((w) => fetchWorkflowDetail(docId, w.status.workflowId, token)));
@@ -379,13 +216,15 @@ function toWorkflow(d: BackendWorkflowDetail, status: BackendWorkflowDocumentSum
   };
 }
 
-/** Reads every document with its workflows from the backend; undefined when the backend is unreachable. */
-async function fetchReal(token?: string): Promise<{ documents: WorkflowDocument[]; workflows: Workflow[] } | undefined> {
+/** Reads every document with its workflows from the backend; throws a BackendError (503) when it is unreachable. */
+async function fetchReal(token?: string): Promise<{ documents: WorkflowDocument[]; workflows: Workflow[] }> {
   let summaries: BackendWorkflowDocumentSummary[];
   try {
     summaries = await fetchWorkflowDocuments(token);
   } catch (e) {
-    if (e instanceof BackendError && (e.status === 503 || e.status === 404)) return undefined;
+    if (e instanceof BackendError && e.status === 404) {
+      throw new BackendError(`The Microcks backend at ${MICROCKS_API_URL} does not serve workflows (/api/workflows).`, 503);
+    }
     throw e;
   }
   const documents: WorkflowDocument[] = [];
@@ -413,42 +252,27 @@ async function fetchReal(token?: string): Promise<{ documents: WorkflowDocument[
   return { documents, workflows };
 }
 
-/** Whether a document belongs to the placeholder data (otherwise it is a real one, read from the backend). */
-export const isPlaceholderDocument = (docId: string) => state.documents.some((d) => d.id === docId);
-
-/** Workflows screen: real documents and workflows, or the placeholder when the backend is unreachable. */
-export async function listWorkflowsPayload(token?: string): Promise<WorkflowsPayload & { demo: boolean }> {
+/** Workflows screen: the documents and workflows Microcks holds, with their recent runs. */
+export async function listWorkflowsPayload(token?: string): Promise<WorkflowsPayload> {
   await refreshServices(token);
   const fetched = await fetchReal(token);
-  if (!fetched) return { ...listAll(), demo: true };
   const runs = await realRunsOf(fetched.documents.map((d) => d.id), fetched.workflows, token);
-  return { ...fetched, runs, demo: false };
+  return { ...fetched, runs };
 }
 
-/** Workflow page: the real workflow when the backend knows the document, else the placeholder one. */
-export async function getWorkflowDetail(
-  docId: string,
-  workflowId: string,
-  token?: string
-): Promise<(WorkflowDetailPayload & { demo: boolean }) | undefined> {
-  if (!isPlaceholderDocument(docId)) {
-    const fetched = await fetchReal(token);
-    if (fetched) {
-      const document = real.documents.get(docId);
-      const workflow = real.workflows.get(key(docId, workflowId));
-      if (!document || !workflow) return undefined;
-      const [listed, sessions] = await Promise.all([realRunsOf([docId], [workflow], token), sessionsOf(docId, workflowId, token)]);
-      const runs = withSessionLabels(listed.filter((r) => r.workflowId === workflowId), sessions);
-      return { document, workflow, runs, sessions, examples: real.examples.get(key(docId, workflowId)) ?? [], demo: false };
-    }
-  }
-  const detail = getDetail(docId, workflowId);
-  return detail && { ...detail, demo: true };
+/** Workflow page; undefined when Microcks knows neither the document nor the workflow. */
+export async function getWorkflowDetail(docId: string, workflowId: string, token?: string): Promise<WorkflowDetailPayload | undefined> {
+  await fetchReal(token);
+  const document = real.documents.get(docId);
+  const workflow = real.workflows.get(key(docId, workflowId));
+  if (!document || !workflow) return undefined;
+  const [listed, sessions] = await Promise.all([realRunsOf([docId], [workflow], token), sessionsOf(docId, workflowId, token)]);
+  const runs = withSessionLabels(listed.filter((r) => r.workflowId === workflowId), sessions);
+  return { document, workflow, runs, sessions, examples: real.examples.get(key(docId, workflowId)) ?? [] };
 }
 
 /** Source tab: the document as uploaded. */
 export async function getDocumentSource(docId: string, token?: string): Promise<string | undefined> {
-  if (isPlaceholderDocument(docId)) return getSource(docId);
   return fetchWorkflowSource(docId, token);
 }
 

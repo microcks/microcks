@@ -1,7 +1,7 @@
 /**
  * Pure, client-safe types of the Arazzo / workflow domain (ported from the Deep Ink demo `domain/arazzo`).
  * Owned by the `workflows` domain; the workflow-run pages read these and may only add to them.
- * The data lives in `#lib/placeholders/workflows.js` (Microcks has no Arazzo API yet).
+ * The data comes from the Microcks backend (`/api/workflows`), mapped by `lib/server/workflows.ts`.
  */
 
 export type SourceProtocol = 'REST' | 'SOAP' | 'EVENT' | 'gRPC' | 'GRAPHQL' | 'DIRECT' | 'A2A';
@@ -163,10 +163,10 @@ export type RunTarget =
   | { kind: 'mocks' }
   | { kind: 'implementations'; baseUrls: Record<string, string> }
   /**
-   * Some sources on their mocks, the others on their implementation (S31). `baseUrls` holds the implementations of a
-   * run Microcks executed; `proposed` marks the placeholder runs of the mockup, where Mixed was beyond the POC.
+   * Some sources on their mocks, the others on their implementation (S31). `baseUrls` holds the implementations of the
+   * run.
    */
-  | { kind: 'mixed'; perSource: Record<string, 'mock' | 'implementation'>; baseUrls?: Record<string, string>; proposed?: true };
+  | { kind: 'mixed'; perSource: Record<string, 'mock' | 'implementation'>; baseUrls?: Record<string, string> };
 
 export type RunOrigin =
   | { kind: 'ui' }

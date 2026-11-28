@@ -3,7 +3,6 @@
   import { Button, Icon } from '@microcks/deep-ink';
   import { api } from '#lib/api.js';
   import { judgedAs } from '#lib/workflows/examples.js';
-  import { isDemo } from '#lib/workflows/availability.js';
   import { formatRelative } from '#lib/format.js';
   import { invalidate } from '$app/navigation';
   import { runPath, runSetupPath } from '#lib/workflows/paths.js';
@@ -38,8 +37,8 @@
     }
   }
 
-  /** Microcks plays every recorded example in one call (CI style); the demo documents play them one at a time. */
-  const canPlayAll = $derived(!isDemo(document) && workflow.runnability.runnable);
+  /** Microcks plays every recorded example in one call (CI style). */
+  const canPlayAll = $derived(workflow.runnability.runnable);
   let playing = $state(false);
   let playError = $state<string>();
   let launched = $state<{ example: string; runId?: string; number?: number; refusal?: string }[]>();
@@ -176,7 +175,7 @@
       <p class="wf-ex-foot">
         The ArazzoMetadata links the source descriptions:
         {#each document.sources as s, i (s.name)}{i > 0 ? ', ' : ''}<span class="wf-ex-mono">{s.name}</span>{s.link.status === 'linked' ? ` → ${serviceLabel(s.link.serviceId) ?? s.link.serviceId}` : ' (not linked)'}{/each}.
-        {#if isAvailable('mock-url', document)}The Mock URL curl uses the inputs of the first example.{/if}
+        {#if isAvailable('mock-url')}The Mock URL curl uses the inputs of the first example.{/if}
       </p>
     {/if}
   </section>

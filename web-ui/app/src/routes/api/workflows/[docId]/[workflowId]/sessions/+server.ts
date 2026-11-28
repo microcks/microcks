@@ -1,11 +1,9 @@
 import { error, json } from '@sveltejs/kit';
 import { BackendError } from '#lib/server/backend.js';
 import { openRealSession } from '#lib/server/workflow-sessions.js';
-import { isPlaceholderDocument } from '#lib/server/workflows.js';
 
 // Opens a verification session on Microcks (POST /api/workflows/sessions) for a workflow of an imported document.
 export const POST = async ({ params, request, locals }) => {
-  if (isPlaceholderDocument(params.docId)) error(405, 'Sessions of the demo documents are not opened on Microcks.');
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== 'object') error(400, 'A JSON body is required');
   const inputs = body.inputs && typeof body.inputs === 'object' ? body.inputs : undefined;

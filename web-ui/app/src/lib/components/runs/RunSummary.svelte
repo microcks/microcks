@@ -123,13 +123,13 @@
       </a>
     {/if}
     {#if run.coherence[0]}
-      {#if isAvailable('ai-copilot', run.documentId)}
+      {#if isAvailable('ai-copilot')}
         <a href={`/services?hint=${encodeURIComponent(run.coherence[0].copilotHint)}`} class="wfr-action" data-tone="action">
           <Icon name="sparkles" size={14} />
           Generate the example with the AI Copilot
         </a>
       {:else}
-        <button type="button" class="wfr-action" data-tone="action" disabled title={unavailableReason('ai-copilot', run.documentId)}>
+        <button type="button" class="wfr-action" data-tone="action" disabled title={unavailableReason('ai-copilot')}>
           <Icon name="sparkles" size={14} />
           Generate the example with the AI Copilot
         </button>

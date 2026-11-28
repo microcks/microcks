@@ -2,7 +2,7 @@ import type { MockCoherenceIssue, StepResult, StepStatus } from '#lib/workflows/
 
 /*
  * Pure mappings of what the backend says about response schema validation (S9) and missing mock examples (S10) to the
- * run model of the Deep Ink mockup. The texts are the ones of the simulator (lib/server/runs-sim.ts).
+ * run model of the Deep Ink mockup.
  */
 
 /** A missing mock example, as the backend reports it on a run (only for a failed step of a run on the mocks). */

@@ -21,7 +21,7 @@
     onlink: (source: SourceDescription) => void;
   }
   let { document: doc, rows, docWorkflows, total, services, runKind, onlink }: Props = $props();
-  const mockUrlOn = $derived(isAvailable('mock-url', doc));
+  const mockUrlOn = $derived(isAvailable('mock-url'));
 
   const TARGET_LABEL: Record<Exclude<RunKindFilter, 'any'>, string> = {
     mocks: 'Microcks mocks',
@@ -241,7 +241,7 @@
           </div>
 
           <div role="cell" class="wf-cell wf-cell-mock">
-            <span class="wf-mock-state" data-ready={runnable && mockUrlOn ? '' : undefined} title={mockUrlOn ? undefined : unavailableReason('mock-url', doc)}>
+            <span class="wf-mock-state" data-ready={runnable && mockUrlOn ? '' : undefined} title={mockUrlOn ? undefined : unavailableReason('mock-url')}>
               <Icon name={runnable && mockUrlOn ? 'link' : 'never-tested'} size={15} />
               {runnable && mockUrlOn ? 'Ready' : 'Not available'}
             </span>

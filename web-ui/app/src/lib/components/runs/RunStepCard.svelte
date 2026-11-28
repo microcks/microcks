@@ -14,7 +14,7 @@
 
 <script lang="ts">
   import { traceAttributes } from '#lib/workflows/baggage.js';
-  import { isAvailable, isDemo, unavailableReason } from '#lib/workflows/availability.js';
+  import { isAvailable, unavailableReason } from '#lib/workflows/availability.js';
   import { Chip, CodeBlock, Icon, MethodTag, StatusBadge } from '@microcks/deep-ink';
   import RunVerdict from './RunVerdict.svelte';
   import { J, badFieldText } from '#lib/runs-workflow.js';
@@ -80,8 +80,6 @@
       : WORD.run
   );
 
-  const onMocks = $derived(run.target.kind === 'mocks');
-  const demo = $derived(isDemo(run.documentId));
   const criteriaOk = $derived(step.criteria.every((c) => c.held));
   const criteriaNotEvaluated = $derived(criteriaState(step) === 'not-evaluated');
   const schema = $derived(step.schema);
@@ -168,17 +166,13 @@
               <div><dt>sent</dt><dd class="wfr-strong">{step.request.body}</dd></div>
             </dl>
           {/if}
-          {#if step.baggage && (onMocks || !demo)}
+          {#if step.baggage}
             <p class="wfr-baggage-line">
               <span class="wfr-faint">Baggage</span>
               <code class="wfr-baggage" title="Marks this call in the Live Traces of the API">{step.baggage}</code>
-              {#if demo}
-                <a href={`/traces?run=${run.id}`} class="wfr-link">See in Live traces</a>
-              {:else}
-                <span class="wfr-note" title="Live traces do not read the traces of Microcks yet: filter them with these attributes where you collect them">
-                  Span attributes {#each traceAttributes(run.id, run.workflowId, step.stepId, step.attempts.length || 1) as a, i (a.name)}{i ? ' · ' : ''}<code class="wfr-baggage">{a.name}={a.value}</code>{/each}
-                </span>
-              {/if}
+              <span class="wfr-note" title="Live traces do not read the traces of Microcks yet: filter them with these attributes where you collect them">
+                Span attributes {#each traceAttributes(run.id, run.workflowId, step.stepId, step.attempts.length || 1) as a, i (a.name)}{i ? ' · ' : ''}<code class="wfr-baggage">{a.name}={a.value}</code>{/each}
+              </span>
             </p>
           {/if}
         </div>
@@ -313,10 +307,10 @@
               </p>
               <div class="wfr-coherence-links">
                 <a href={def ? operationHref(document, def) : '/services'} class="wfr-link" title={def ? `${def.method} ${def.path}` : undefined}>Open {coherence.operationId}</a>
-                {#if isAvailable('ai-copilot', run.documentId)}
+                {#if isAvailable('ai-copilot')}
                   <a href={`/services?hint=${encodeURIComponent(coherence.copilotHint)}`} class="wfr-link">Generate the example with the AI Copilot</a>
                 {:else}
-                  <button type="button" class="wfr-link" disabled title={unavailableReason('ai-copilot', run.documentId)}>Generate the example with the AI Copilot</button>
+                  <button type="button" class="wfr-link" disabled title={unavailableReason('ai-copilot')}>Generate the example with the AI Copilot</button>
                 {/if}
               </div>
             </div>

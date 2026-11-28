@@ -3,7 +3,6 @@
   import { page } from '$app/state';
   import { Button, Callout, EmptyState, Tabs } from '@microcks/deep-ink';
   import CatalogPageHeader from '#lib/components/catalog/CatalogPageHeader.svelte';
-  import DemoFlag from '#lib/components/workflows/DemoFlag.svelte';
   import ExamplesTab from '#lib/components/workflows/ExamplesTab.svelte';
   import LastRunNote from '#lib/components/workflows/LastRunNote.svelte';
   import LoomTab from '#lib/components/workflows/LoomTab.svelte';
@@ -27,11 +26,11 @@
   const TAB_FEATURE: Partial<Record<WorkflowTab, WorkflowFeature>> = { 'mock-url': 'mock-url', sessions: 'sessions' };
   const tabOff = (id: WorkflowTab) => {
     const feature = TAB_FEATURE[id];
-    return feature !== undefined && !isAvailable(feature, doc ?? data.detail?.demo);
+    return feature !== undefined && !isAvailable(feature);
   };
   const tabItem = (id: WorkflowTab, label: string, count?: number) => {
     const feature = TAB_FEATURE[id];
-    return { id, label, count, disabled: tabOff(id) || undefined, title: feature ? unavailableReason(feature, doc ?? data.detail?.demo) : undefined };
+    return { id, label, count, disabled: tabOff(id) || undefined, title: feature ? unavailableReason(feature) : undefined };
   };
   const tab = $derived<WorkflowTab>(isWorkflowTab(rawTab) && !tabOff(rawTab) ? rawTab : 'loom');
   const runParam = $derived(Number(page.url.searchParams.get('run')));
@@ -66,14 +65,13 @@
 {#if !detail || !doc || !workflow}
   <CatalogPageHeader titleText="Workflow" />
   <div style="margin-top: 24px">
-    <EmptyState title={data.status === 404 ? 'This workflow does not exist' : `The workflow could not be loaded (HTTP ${data.status})`} headingLevel={2} icon="search-x">
+    <EmptyState title={data.status === 404 ? 'This workflow does not exist' : data.status === 503 ? 'Microcks is unreachable' : `The workflow could not be loaded (HTTP ${data.status})`} headingLevel={2} icon="search-x">
       {#snippet actions()}<Button variant="primary" href="/workflows">Go to Workflows</Button>{/snippet}
     </EmptyState>
   </div>
 {:else}
   <div class="wf-page">
     <WorkflowHeader document={doc} {workflow} {runs} {serviceLabel} onmockurl={() => go('mock-url')} />
-    {#if data.detail?.demo}<DemoFlag />{/if}
 
     {#if !workflow.runnability.runnable}
       <Callout tone="warning" title="This workflow cannot run yet"><span id="wf-run-why">{workflow.runnability.message}.</span></Callout>

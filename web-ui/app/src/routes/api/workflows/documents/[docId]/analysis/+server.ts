@@ -1,13 +1,12 @@
 import { error, json } from '@sveltejs/kit';
 import { analyseImportedArazzoDocument, BackendError } from '#lib/server/backend.js';
-import { analyseLink, isPlaceholderDocument } from '#lib/server/workflows.js';
+import { analyseLink } from '#lib/server/workflows.js';
 
 /**
  * What Microcks makes of an imported document: as linked now, or if a source description were linked to an API
  * (`source` and `serviceId`). Nothing is stored.
  */
 export const POST = async ({ params, request, locals }) => {
-  if (isPlaceholderDocument(params.docId)) error(404, 'Demo documents are not analysed by Microcks.');
   const b = await request.json().catch(() => null);
   try {
     // No link given: the document as it is linked now (the Validate button of the Source tab).

@@ -34,7 +34,7 @@
   let { workflow, document, runs, sessions = [], initialFilter }: Props = $props();
 
   const initial = initialFilter === 'impl' ? 'implementations' : initialFilter === 'mockurl' ? 'mock-url' : initialFilter;
-  let filter = $state<Filter>(FILTERS.some((f) => f.id === initial && isFilterAvailable(f.id, document)) ? (initial as Filter) : 'all');
+  let filter = $state<Filter>(FILTERS.some((f) => f.id === initial && isFilterAvailable(f.id)) ? (initial as Filter) : 'all');
   let copied = $state(false);
 
   const match = (r: WorkflowRun, f: Filter) => f === 'all' || matchesRunKind(r, f);
@@ -129,8 +129,8 @@
             size="lg"
             pressed={f.id === filter}
             count={runs.filter((r) => match(r, f.id)).length}
-            disabled={!isFilterAvailable(f.id, document)}
-            title={feature ? unavailableReason(feature, document) : undefined}
+            disabled={!isFilterAvailable(f.id)}
+            title={feature ? unavailableReason(feature) : undefined}
             onclick={() => (filter = f.id)}>{f.label}</Chip
           >
         {/each}

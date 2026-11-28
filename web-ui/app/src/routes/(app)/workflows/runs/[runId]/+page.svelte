@@ -10,7 +10,7 @@
   /** A run Microcks is still executing: read it again until the minion reports its outcome. */
   const progress = $derived(data.payload ? `${data.payload.run.status}/${data.payload.run.steps.filter((s) => s.status !== 'not-run').length}` : '');
   $effect(() => {
-    if (data.payload?.run.status !== 'RUNNING' || (data.live && data.payload.demo !== false)) return;
+    if (data.payload?.run.status !== 'RUNNING') return;
     const timer = setTimeout(() => void invalidateAll(), 1000);
     return () => clearTimeout(timer);
   });

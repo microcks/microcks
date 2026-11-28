@@ -148,16 +148,6 @@ button.chip.wf-src-unlinked[aria-pressed="true"] .icon { color: var(--on-proto);
 .wf-cell-run .button .icon { width: 12px; height: 12px; stroke-width: 2.4; }
 
 /* Loading skeleton */
-.wf-skel-head { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
-.wf-skel-line { display: flex; flex-wrap: wrap; gap: 10px; }
-.wf-skel-bar { display: block; border-radius: 4px; background: var(--surface); }
-.wf-skel-bar[data-fill="raised"] { background: var(--raised); }
-.wf-skel-bar[data-shape="chip"] { border-radius: 6px; }
-.wf-skel-bar[data-shape="pill"] { border-radius: 999px; }
-.wf-skel-row { display: flex; align-items: center; gap: 24px; padding: 14px 16px; border-top: 1px solid var(--border); }
-.wf-skel-stack { display: flex; flex-direction: column; gap: 6px; flex: 0 1 260px; }
-.wf-skel-flex { flex: 1 1 auto; }
-.wf-skel-end { margin-inline-start: auto; }
 
 /* Onboarding */
 .wf-onb { display: flex; flex-wrap: wrap; gap: 28px; padding: 32px clamp(16px, 3vw, 36px); border: 1.5px dashed var(--border-strong); border-radius: var(--radius-node); background: var(--canvas); }
@@ -178,9 +168,6 @@ button.chip.wf-src-unlinked[aria-pressed="true"] .icon { color: var(--on-proto);
 .wf-onb-figure pre { margin: 0; padding: 14px 16px; border-radius: var(--radius-panel); border: 1px solid var(--border); background: var(--bg); color: var(--text-secondary); font: 400 12px/1.6 var(--font-mono); overflow-x: auto; white-space: pre; }
 
 /* Prototype states */
-.wf-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 4px; font: 400 12px/16px var(--font-ui); color: var(--text-muted); }
-.wf-demo-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); font: 500 12px/16px var(--font-ui); cursor: pointer; }
-.wf-demo-btn[aria-pressed="true"] { background: var(--selected); border-color: var(--action); }
 
 /* Loom tab */
 .wf-loom-fallback { display: flex; flex-direction: column; gap: var(--space-2); }

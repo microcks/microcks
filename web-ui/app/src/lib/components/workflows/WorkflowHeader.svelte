@@ -18,7 +18,7 @@
   let { document, workflow, runs, serviceLabel, onmockurl }: Props = $props();
 
   const canRun = $derived(workflow.runnability.runnable);
-  const mockOffReason = $derived(unavailableReason('mock-url', document) ?? (workflow.runnability.runnable ? undefined : workflow.runnability.message));
+  const mockOffReason = $derived(unavailableReason('mock-url') ?? (workflow.runnability.runnable ? undefined : workflow.runnability.message));
   const lastRun = $derived(runs[0]);
   const used = $derived([...new Set(workflow.steps.map((s) => s.sourceName))]);
   const synced = $derived(syncedText(document));
@@ -69,10 +69,10 @@
     {:else}
       <Button variant="primary" icon="play" disabled aria-describedby="wf-run-why">Run workflow</Button>
     {/if}
-    {#if isAvailable('document-edit', document)}
+    {#if isAvailable('document-edit')}
       <Button icon="pencil" href="/sources">Edit in source</Button>
     {:else}
-      <Button icon="pencil" disabled title={unavailableReason('document-edit', document)}>Edit in source</Button>
+      <Button icon="pencil" disabled title={unavailableReason('document-edit')}>Edit in source</Button>
     {/if}
     <Menu label="More workflow actions" iconOnly icon="more-vertical" align="end" {items} />
   {/snippet}
@@ -116,13 +116,13 @@
         </a>
       {/if}
       {#if week.length}<ApiBadge label="runs · 7 d" value="{passed}/{week.length} passed" />{/if}
-      {#if isAvailable('mock-url', document) && canRun}
+      {#if isAvailable('mock-url') && canRun}
         <button type="button" class="wf-badge-button" onclick={onmockurl} aria-label="Mock URL ready: open the Mock URL tab">
           <ApiBadge label="mock url" value="ready" status="success" />
         </button>
       {:else}
         <span class="wf-badge-off" title={mockOffReason}>
-          <ApiBadge label="mock url" value={isAvailable('mock-url', document) ? 'not available' : 'not available yet'} status="neutral" />
+          <ApiBadge label="mock url" value={isAvailable('mock-url') ? 'not available' : 'not available yet'} status="neutral" />
         </span>
       {/if}
     </div>

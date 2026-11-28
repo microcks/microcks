@@ -3,7 +3,7 @@
   import { outlineOf, yamlSpans, type OutlineBlock } from '#lib/workflows/source-outline.js';
   import { api } from '#lib/api.js';
   import { analysisIssues, type ImportAnalysis } from '#lib/workflows/import-analysis.js';
-  import { isAvailable, isDemo, unavailableReason } from '#lib/workflows/availability.js';
+  import { isAvailable, unavailableReason } from '#lib/workflows/availability.js';
   import { syncedText } from '#lib/workflows/header.js';
   import { formatName, type WorkflowDocument, type ImportIssue, type Workflow } from '#lib/workflows/types.js';
 
@@ -75,18 +75,13 @@
     if (b.step) onselectstep(b.id);
   }
 
-  /** Demo documents replay their import issues; for a real one Microcks analyses the document with its current links. */
+  /** Microcks analyses the document with its current links. */
   async function validate() {
     validating = true;
     validateError = null;
     try {
-      if (isDemo(document)) {
-        await new Promise((r) => setTimeout(r, 350));
-        validated = { issues: document.importIssues, at: 'just now', analysed: false };
-      } else {
-        const analysis = await api<ImportAnalysis>(`/api/workflows/documents/${encodeURIComponent(document.id)}/analysis`, { method: 'POST', json: {} });
-        validated = { issues: analysisIssues(analysis), at: 'just now', analysed: true };
-      }
+      const analysis = await api<ImportAnalysis>(`/api/workflows/documents/${encodeURIComponent(document.id)}/analysis`, { method: 'POST', json: {} });
+      validated = { issues: analysisIssues(analysis), at: 'just now', analysed: true };
     } catch (e) {
       validateError = e instanceof Error ? e.message : String(e);
     } finally {
@@ -133,19 +128,19 @@
           </span>
         </div>
         <div class="wf-src-actions">
-          <Button size="sm" icon="check" loading={validating} title={isDemo(document) ? undefined : 'Asks Microcks to analyse the document with its current links'} onclick={validate}>{validating ? 'Validating…' : 'Validate'}</Button>
+          <Button size="sm" icon="check" loading={validating} title='Asks Microcks to analyse the document with its current links' onclick={validate}>{validating ? 'Validating…' : 'Validate'}</Button>
           <Button size="sm" icon="copy" onclick={copy}>{copied ? 'Copied' : 'Copy YAML'}</Button>
-          {#if isAvailable('document-edit', document)}
+          {#if isAvailable('document-edit')}
             <Button size="sm" href="/sources">Edit in source</Button>
           {:else}
-            <Button size="sm" disabled title={unavailableReason('document-edit', document)}>Edit in source</Button>
+            <Button size="sm" disabled title={unavailableReason('document-edit')}>Edit in source</Button>
           {/if}
         </div>
       </div>
 
       <div role="status" aria-live="polite" class="wf-src-band">
         {#if validating}
-          <span>{isDemo(document) ? `Validating against ${formatName(document.format)} ${document.formatVersion}…` : 'Microcks is analysing the document…'}</span>
+          <span>Microcks is analysing the document…</span>
         {:else if validateError}
           <span class="wf-src-invalid"><Icon name="x-circle" size={15} />{validateError}</span>
         {:else if issues.length === 0}

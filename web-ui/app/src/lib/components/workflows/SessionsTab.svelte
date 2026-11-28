@@ -3,7 +3,6 @@
   import { invalidate } from '$app/navigation';
   import { onMount } from 'svelte';
   import { formatRelative, formatShortClock } from '#lib/format.js';
-  import { isDemo } from '#lib/workflows/availability.js';
   import { runPath } from '#lib/workflows/paths.js';
   import { compensationStepsOf, sessionCurl } from '#lib/workflows/sessions.js';
   import { STATUS_ICON } from '#lib/workflows/status.js';
@@ -18,17 +17,6 @@
 
   type Tone = 'pass' | 'fail' | 'off' | 'pending';
 
-  // PLACEHOLDER: examples of the mocked API that can answer a step under failure injection (API Pastry 2.0).
-  const FAILURE_EXAMPLES: Record<string, { value: string; code: number }[]> = {
-    GetPastries: [{ value: 'Size S', code: 200 }, { value: 'Size M', code: 200 }, { value: 'Size L', code: 200 }],
-    GetPastryByName: [
-      { value: 'Millefeuille', code: 200 },
-      { value: 'Eclair Cafe', code: 200 },
-      { value: 'Eclair Chocolat', code: 200 },
-      { value: 'Tartelette Framboise', code: 200 }
-    ],
-    PatchPastry: [{ value: 'Eclair Cafe · out of stock', code: 409 }, { value: 'Eclair Chocolat · price', code: 200 }]
-  };
   const SESSION_TTL_S = 3600;
   /** How often the call count of an open session is read again, as the other screens read what is in progress. */
   const POLL_MS = 2000;
@@ -36,19 +24,14 @@
 
   let { workflow, document, sessions, runs }: Props = $props();
 
-  // Imported documents: sessions are opened, closed and verified on Microcks; the demo documents only show the request.
-  const real = $derived(!isDemo(document));
+  // Sessions are opened, closed and verified on Microcks.
   type StepSetup = { mockPath?: string; examples: { value: string; code: number }[] };
   let setup = $state<Record<string, StepSetup>>({});
   let setupLoaded = $state(false);
   let busy = $state<string>();
   let problem = $state<string>();
 
-  const failDefault = $derived(
-    real
-      ? (workflow.steps.find((s) => (setup[s.stepId]?.examples ?? []).some((e) => e.code >= 400)) ?? workflow.steps[0])
-      : (workflow.steps.find((s) => s.onFailure.length > 0) ?? workflow.steps[0])
-  );
+  const failDefault = $derived(workflow.steps.find((s) => (setup[s.stepId]?.examples ?? []).some((e) => e.code >= 400)) ?? workflow.steps[0]);
   let selectedId = $state<string | undefined>();
   let values = $state<Record<string, string>>({});
   let fail = $state(true);
@@ -58,14 +41,10 @@
 
   $effect.pre(() => {
     selectedId ??= sessions[0]?.id;
-    for (const i of workflow.inputs) values[i.name] ??= String(i.example ?? (!real && i.name === 'size' ? 'M' : ''));
+    for (const i of workflow.inputs) values[i.name] ??= String(i.example ?? '');
   });
 
   $effect(() => {
-    if (!real) {
-      failStep ||= failDefault?.stepId ?? '';
-      return;
-    }
     const url = `/api/workflows/${encodeURIComponent(document.id)}/${encodeURIComponent(workflow.workflowId)}/sessions/setup`;
     fetch(url)
       .then((r) => (r.ok ? r.json() : {}))
@@ -78,14 +57,14 @@
 
   // Once what the mocks can answer is known, the builder starts on a step with a refusal to inject, if any.
   $effect(() => {
-    if (!real || !setupLoaded || failStep) return;
+    if (!setupLoaded || failStep) return;
     failStep = failDefault?.stepId ?? '';
     fail = (setup[failStep]?.examples ?? []).some((e) => e.code >= 400);
   });
 
-  const MICROCKS = $derived(real ? new URL(workflow.mockUrl).origin : 'http://microcks.local:8080');
+  const MICROCKS = $derived(new URL(workflow.mockUrl).origin);
   const step = $derived(workflow.steps.find((s) => s.stepId === failStep));
-  const exampleList = $derived(real ? (setup[failStep]?.examples ?? []) : (FAILURE_EXAMPLES[step?.operationId ?? ''] ?? []));
+  const exampleList = $derived(setup[failStep]?.examples ?? []);
   const example = $derived(exampleList.some((e) => e.value === failExample) ? failExample : (exampleList[0]?.value ?? ''));
   const nextSteps = $derived(compensationStepsOf(workflow.steps.map((s) => s.stepId), fail && example ? failStep : undefined));
   const errors = $derived(
@@ -113,15 +92,14 @@
   });
   const curl = $derived(`curl -X POST '${MICROCKS}/api/workflows/sessions' \\\n  -H 'Content-Type: application/json' \\\n  -d '${JSON.stringify(body)}'`);
   const selected = $derived(sessions.find((s) => s.id === selectedId) ?? sessions[0]);
-  const sessionId = $derived(real ? (selected?.id ?? '{sessionId}') : (sessions[0]?.id ?? 's-7f3a2c91'));
-  const services = $derived([...new Set(workflow.steps.map((s) => s.sourceName))]);
-  const serviceName = $derived(services.length === 1 && services[0] === 'apiPastry' ? 'API Pastry 2.0' : 'its API');
+  const sessionId = $derived(selected?.id ?? '{sessionId}');
+  const serviceName = 'its API';
   const selectedRun = $derived(
     selected?.verification
       ? runs.find((r) => (selected.real?.verificationRunId ? r.id === selected.real.verificationRunId : r.origin.kind === 'session' && r.origin.sessionId === selected.id && r.number === selected.verification?.runNumber))
       : undefined
   );
-  const watching = $derived(real && sessions.some((s) => s.state === 'open'));
+  const watching = $derived(sessions.some((s) => s.state === 'open'));
   const columns = $derived<DataTableColumn<SessionCall>[]>([
     { key: 'n', header: 'Call', mono: true },
     { key: 'req', header: 'Request' },
@@ -298,10 +276,10 @@
             <span class="wf-se-note">
               In the session, the mocks answer <span class="wf-se-mono">{failStep}</span> with this existing example of {serviceName}, so your application meets
               the failure and runs its compensation.
-              {#if real && nextSteps.length > 0}
+              {#if nextSteps.length > 0}
                 The steps that follow, <span class="wf-se-mono">{nextSteps.join(', ')}</span>, are what the verification expects it to call next.
               {/if}
-              {#if real && setupLoaded && exampleList.length === 0}No example of this step can be injected: its API has none.{/if}
+              {#if setupLoaded && exampleList.length === 0}No example of this step can be injected: its API has none.{/if}
             </span>
           {/if}
         </div>
@@ -313,7 +291,7 @@
           <div class="wf-se-req-actions">
             <Button size="sm" disabled={!valid} onclick={() => copy('body', JSON.stringify(body, null, 2))}>{copied === 'body' ? 'Copied' : 'Copy body'}</Button>
             <Button size="sm" disabled={!valid} onclick={() => copy('curl', curl)}>{copied === 'curl' ? 'Copied' : 'Copy curl'}</Button>
-            {#if real}<Button size="sm" variant="primary" disabled={!valid || busy !== undefined || (fail && !example)} onclick={openSession}>{busy === 'open' ? 'Opening…' : 'Open session'}</Button>{/if}
+            <Button size="sm" variant="primary" disabled={!valid || busy !== undefined || (fail && !example)} onclick={openSession}>{busy === 'open' ? 'Opening…' : 'Open session'}</Button>
           </div>
         </div>
         <pre aria-label="Request body" aria-live="polite" class="wf-se-pre">{JSON.stringify(body, null, 2)}</pre>

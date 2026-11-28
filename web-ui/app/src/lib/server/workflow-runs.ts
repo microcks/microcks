@@ -354,18 +354,12 @@ export async function getRealRunPayload(
   detailOf: (docId: string, workflowId: string) => Promise<{ document: WorkflowRunPayload['document']; workflow: Workflow } | undefined>,
   token?: string
 ): Promise<WorkflowRunPayload | undefined> {
-  let run: BackendWorkflowResult | undefined;
-  try {
-    run = await fetchWorkflowRun(runId, token);
-  } catch (e) {
-    if (e instanceof BackendError && e.status === 503) return undefined;
-    throw e;
-  }
+  const run: BackendWorkflowResult | undefined = await fetchWorkflowRun(runId, token);
   if (!run) return undefined;
   const detail = await detailOf(run.documentId, run.workflowId);
   if (!detail) return undefined;
   const played = run.example ? [toWorkflowExample({ ...run.example, workflowId: run.workflowId })] : [];
-  return { demo: false, run: await uiRunOf(run, detail.workflow, token), document: detail.document, workflow: detail.workflow, examples: played };
+  return { run: await uiRunOf(run, detail.workflow, token), document: detail.document, workflow: detail.workflow, examples: played };
 }
 
 export type StartExamplesResult =
