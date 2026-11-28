@@ -1,5 +1,6 @@
 import { criteriaState } from './criteria-state.js';
 import { stoppedStep } from './describe.js';
+import { didNotStart } from './run-start.js';
 import type { Session, Step, StepResult, Workflow, WorkflowRun } from './types.js';
 import { formatDuration } from './time.js';
 import { statusLabel } from './http-status.js';
@@ -51,7 +52,9 @@ export function runSummary(run: WorkflowRun, workflow: Workflow, when: string, s
         : run.status === 'FAILURE'
           ? stopped
             ? `Stops at ${stopped.stepId}`
-            : 'Failed'
+            : didNotStart(run)
+              ? 'Did not start'
+              : 'Failed'
           : stopped
             ? `Ends early at ${stopped.stepId}`
             : 'Runs to its end';

@@ -230,6 +230,7 @@ export async function uiRunOf(run: BackendWorkflowResult, workflow: Workflow, to
     steps,
     outputs: run.outputs ?? {},
     coherence: coherenceOf(run.missingExample),
+    ...(run.message ? { message: run.message } : {}),
     ...exampleCheckField(exampleCheckOf(run.example)),
     ...(sessionCalls ? { sessionCalls } : {}),
     ...(current ? { current: { stepId: current.stepId, attempt: 1 } } : {})

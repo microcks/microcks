@@ -53,6 +53,8 @@ import io.microcks.service.workflow.WorkflowExampleJudge;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -78,6 +80,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  */
 @ApplicationScoped
 public class ArazzoRunService {
+
+   private static final Logger log = LoggerFactory.getLogger(ArazzoRunService.class);
 
    /** How long a step waits for its response when the run does not tell. */
    static final long DEFAULT_TIMEOUT = 10000L;
@@ -339,6 +343,8 @@ public class ArazzoRunService {
                arazzoDocumentService.contentOf(document), givenInputs, targets(linked, baseUrls, validateSchema),
                launched.getTimeout(), authorizationOf(secret), validateSchema));
       } catch (ArazzoMinionException ame) {
+         log.warn("Run {} of workflow {} was not handed to the Arazzo minion: {} ({})", launched.getId(), workflowId,
+               ame.getMessage(), ame.getCause() == null ? "no cause" : ame.getCause().toString());
          launched.setStatus(WorkflowRunStatus.FAILURE);
          launched.setMessage(ame.getMessage());
          judgeExample(launched);

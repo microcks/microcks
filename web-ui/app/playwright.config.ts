@@ -17,6 +17,7 @@ const UI_PORT = Number(process.env.E2E_UI_PORT ?? 15173);
 const DATABASE = process.env.E2E_DATABASE ?? `e2e-${Date.now()}`;
 export const MICROCKS_URL = `http://localhost:${MICROCKS_PORT}`;
 process.env.E2E_MICROCKS_URL = MICROCKS_URL;
+process.env.E2E_MINION_PORT = String(MINION_PORT);
 
 export default defineConfig({
   testDir: 'e2e',

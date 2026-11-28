@@ -245,6 +245,8 @@ export interface WorkflowRun {
   sessionCalls?: SessionCall[];
   /** Only on the intermediate frames of a RUNNING run: the step being called and its attempt number. */
   current?: { stepId: string; attempt: number };
+  /** Why Microcks ended the run outside of any step (e.g. the Arazzo minion did not receive it). */
+  message?: string;
 }
 
 export interface SessionCall {
