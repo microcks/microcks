@@ -16,7 +16,9 @@
 package io.microcks.web.arazzo;
 
 import io.microcks.domain.workflow.WorkflowResult;
+import io.microcks.domain.workflow.WorkflowRunStatus;
 import io.microcks.service.arazzo.ArazzoRunService;
+import io.microcks.service.workflow.WorkflowRunEndedException;
 import io.microcks.web.arazzo.dto.ArazzoRunOutcomeDTO;
 import io.microcks.web.arazzo.dto.ArazzoStepReportDTO;
 
@@ -30,10 +32,12 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import java.util.Map;
 import java.util.Optional;
 
 /**
- * Endpoints receiving the reports of the Arazzo minion executing a run: each step as it ends, then the outcome.
+ * Endpoints receiving the reports of the Arazzo minion executing a run: each step as it ends, then the outcome. A
+ * report of a run that already ended is refused with 409, and an outcome without a final status with 400.
  * @author SebastienDegodez
  */
 @Path("/api/workflows")
@@ -56,15 +60,29 @@ public class ArazzoRunReportController {
    @POST
    @Path("/runs/{runId}/steps")
    public Response reportStep(@PathParam("runId") String runId, ArazzoStepReportDTO report) {
-      return noContentOrNotFound(
-            arazzoRunService.recordStep(runId, report.toStepResult(), report.toRequest(), report.toResponse()));
+      try {
+         return noContentOrNotFound(
+               arazzoRunService.recordStep(runId, report.toStepResult(), report.toRequest(), report.toResponse()));
+      } catch (WorkflowRunEndedException ended) {
+         return Response.status(Response.Status.CONFLICT).build();
+      }
    }
 
    @POST
    @Path("/runs/{runId}/outcome")
    public Response reportOutcome(@PathParam("runId") String runId, ArazzoRunOutcomeDTO outcome) {
-      return noContentOrNotFound(arazzoRunService.recordOutcome(runId, outcome.runStatus(), outcome.outputs(),
-            outcome.elapsedTime(), outcome.message()));
+      WorkflowRunStatus status = outcome == null ? null : outcome.runStatus();
+      if (status == null || status == WorkflowRunStatus.IN_PROGRESS) {
+         return Response.status(Response.Status.BAD_REQUEST).entity(Map.of("message",
+               "The status of an outcome is " + WorkflowRunStatus.SUCCESS + " or " + WorkflowRunStatus.FAILURE))
+               .build();
+      }
+      try {
+         return noContentOrNotFound(arazzoRunService.recordOutcome(runId, status, outcome.outputs(),
+               outcome.elapsedTime(), outcome.message()));
+      } catch (WorkflowRunEndedException ended) {
+         return Response.status(Response.Status.CONFLICT).build();
+      }
    }
 
    private static Response noContentOrNotFound(Optional<WorkflowResult> run) {

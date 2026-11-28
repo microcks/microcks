@@ -3069,6 +3069,9 @@ paths:
           description: The step has been recorded in the run
         "404":
           description: No WorkflowResult has this identifier
+        "409":
+          description: The run has ended, as its outcome was reported or as Microcks
+            ended it when the minion stopped reporting; nothing is recorded
       security:
       - jwt-bearer:
         - user
@@ -3095,8 +3098,13 @@ paths:
       responses:
         "204":
           description: The outcome has been recorded in the run
+        "400":
+          description: The status of the outcome is missing, unknown or IN_PROGRESS
         "404":
           description: No WorkflowResult has this identifier
+        "409":
+          description: The run has ended, as its outcome was reported or as Microcks
+            ended it when the minion stopped reporting; nothing is recorded
       security:
       - jwt-bearer:
         - user

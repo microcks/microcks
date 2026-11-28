@@ -23,8 +23,12 @@ Microcks app ── POST /api/runs ──────────────▶
   (`microcks-artifact-openapi`).
 - Sends the run secret to implementations only, never to the mocks. Calls to the mocks carry a W3C `baggage`
   (`microcks-workflow-run`, `-workflow`, `-step`, `-attempt`) that Microcks records in Live Traces.
-- Reports every step, then the outcome. An unexpected error ends the run as `FAILURE` with its reason, so a run never
-  stays in progress.
+- Reports every step, then the outcome. An unexpected error ends the run as `FAILURE` with its reason. A run the
+  minion stops reporting on (it restarted, or lost its way to Microcks) does not stay in progress for ever: Microcks
+  ends it as `FAILURE` with the message "The Arazzo minion stopped reporting" once no report came for
+  `workflow.runs.report-timeout` (`WORKFLOW_RUNS_REPORT_TIMEOUT`, 600 seconds by default; it must outlast the longest
+  wait between two reports: a retry delay plus the timeout of a step). Microcks answers `409` to a report of a run that
+  has ended, and `400` to an outcome whose status is missing, unknown or `IN_PROGRESS`; the minion drops such a run.
 
 Not played yet: AsyncAPI steps (Microcks refuses the launch), steps in another order than the list (`dependsOn` is
 accepted when it names earlier steps).

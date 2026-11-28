@@ -17,6 +17,7 @@ package io.microcks.web.arazzo.dto;
 
 import io.microcks.domain.workflow.WorkflowRunStatus;
 
+import java.util.Arrays;
 import java.util.Map;
 
 /**
@@ -29,8 +30,9 @@ import java.util.Map;
  */
 public record ArazzoRunOutcomeDTO(String status, Map<String, Object> outputs, long elapsedTime, String message) {
 
-   /** @return How the run ended */
+   /** @return How the run ended; null when the report has no status, or one that is not a status of a run */
    public WorkflowRunStatus runStatus() {
-      return WorkflowRunStatus.valueOf(status);
+      return Arrays.stream(WorkflowRunStatus.values()).filter(known -> known.name().equals(status)).findFirst()
+            .orElse(null);
    }
 }

@@ -47,6 +47,7 @@ public class WorkflowResult {
    private Map<String, Object> outputs;
    private WorkflowRunStatus status;
    private Date startedDate;
+   private Date lastReportDate;
    private long elapsedTime;
    private Long timeout;
    private SecretRef secretRef;
@@ -145,6 +146,15 @@ public class WorkflowResult {
 
    public void setStartedDate(Date startedDate) {
       this.startedDate = startedDate;
+   }
+
+   /** @return When the minion last reported on the run: its start, then each step it reported */
+   public Date getLastReportDate() {
+      return lastReportDate;
+   }
+
+   public void setLastReportDate(Date lastReportDate) {
+      this.lastReportDate = lastReportDate;
    }
 
    public long getElapsedTime() {

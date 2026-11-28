@@ -38,6 +38,8 @@ public class StubMicrocks implements QuarkusTestResourceLifecycleManager {
    static final List<String> REPORTS = new CopyOnWriteArrayList<>();
    /** Whether the runs are gone from Microcks, which answers a report of such a run with a 404. */
    static volatile boolean runsGone;
+   /** Whether the runs are over for Microcks, which answers a report of such a run with a 409. */
+   static volatile boolean runsOver;
    static String url;
 
    private static final String MOCKS = "/rest/API+Pastry+-+2.0/2.0.0";
@@ -68,7 +70,7 @@ public class StubMicrocks implements QuarkusTestResourceLifecycleManager {
       if (path.startsWith("/api/workflows/runs/")) {
          REPORT_PATHS.add(path);
          REPORTS.add(body);
-         exchange.sendResponseHeaders(runsGone ? 404 : 204, -1);
+         exchange.sendResponseHeaders(runsGone ? 404 : runsOver ? 409 : 204, -1);
       } else if (path.equals(MOCKS + "/pastry/Eclair%20Cafe")) {
          String price = exchange.getRequestMethod().equals("PATCH") ? "2.6" : "2.5";
          answer(exchange, "{\"name\":\"Eclair Cafe\",\"price\":" + price + ",\"status\":\"available\"}");

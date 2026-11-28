@@ -45,6 +45,7 @@ import io.microcks.artifact.arazzo.ArazzoWorkflowReader;
 
 import io.microcks.util.ObjectMapperFactory;
 import io.microcks.service.workflow.WorkflowRunImplementations;
+import io.microcks.service.workflow.WorkflowRunEndedException;
 import io.microcks.service.workflow.WorkflowRunRefusedException;
 import io.microcks.service.workflow.WorkflowRequestMediaTypes;
 import io.microcks.service.workflow.WorkflowMockCoherenceService;
@@ -308,7 +309,8 @@ public class ArazzoRunService {
       }
       List<ResolvedSource> linked = sources.values().stream().filter(source -> source.api() != null).toList();
       Map<String, String> baseUrls = baseUrlsOf(document, workflowId, linked, implementations);
-      // The secret is for the implementations: a run sending no source to its implementation neither needs nor keeps it.
+      // The secret is for the implementations: a run sending no source to its implementation neither needs nor
+      // keeps it.
       boolean callsAnImplementation = linked.stream()
             .anyMatch(source -> !onMocks(source.link().sourceName(), implementations));
       Secret secret = callsAnImplementation ? secretOf(implementations) : null;
@@ -327,11 +329,11 @@ public class ArazzoRunService {
       run.setTimeout(timeout == null ? DEFAULT_TIMEOUT : timeout);
       run.setStatus(WorkflowRunStatus.IN_PROGRESS);
       run.setStartedDate(new Date());
-      run.setNumber(nextNumber(document.getId()));
+      run.setLastReportDate(run.getStartedDate());
       run.setValidateSchema(validateSchema);
       run.setExample(example);
       run.setOrigin(origin);
-      WorkflowResult launched = workflowResultRepository.save(run);
+      WorkflowResult launched = workflowResultRepository.saveNumbered(run);
       try {
          arazzoMinionClient.launch(new ArazzoRunRequest(launched.getId(), workflowId,
                arazzoDocumentService.contentOf(document), givenInputs, targets(linked, baseUrls, validateSchema),
@@ -355,15 +357,6 @@ public class ArazzoRunService {
 
    private Optional<ArazzoWorkflow> workflowOf(WorkflowDocument document, String workflowId) {
       return arazzoDocumentService.workflowOf(document, workflowId);
-   }
-
-   /**
-    * Runs are numbered per document, from 1, independently of the tests of the APIs they call; the verifications of
-    * sessions share this numbering, as they join the runs history.
-    */
-   long nextNumber(String documentId) {
-      WorkflowResult last = workflowResultRepository.findTopByDocumentIdOrderByNumberDesc(documentId);
-      return last == null || last.getNumber() == null ? 1L : last.getNumber() + 1L;
    }
 
    /** The base URL of the Microcks mocks of the API a source is linked to, as Microcks encodes it. */
@@ -540,10 +533,8 @@ public class ArazzoRunService {
    public Optional<WorkflowResult> recordStep(String runId, WorkflowStepResult step, Request request,
          Response response) {
       return workflowResultRepository.findByIdOptional(runId).map(run -> {
+         refuseIfEnded(run);
          String testCaseId = request == null ? null : runId + "-" + step.index();
-         if (request != null) {
-            storeExchange(testCaseId, request, response);
-         }
          // The index the minion gives is the execution order: a step reported again keeps its slot.
          List<WorkflowStepResult> steps = new ArrayList<>(
                run.getSteps().stream().filter(recorded -> recorded.index() != step.index()).toList());
@@ -552,8 +543,13 @@ public class ArazzoRunService {
                step.requestUrl(), step.parameters(), step.outputOrigins()));
          steps.sort(Comparator.comparingInt(WorkflowStepResult::index));
          run.setSteps(steps);
+         run.setLastReportDate(new Date());
          workflowMockCoherenceService.missingExample(run, step).ifPresent(run::setMissingExample);
-         return workflowResultRepository.save(run);
+         replaceIfStillInProgress(run);
+         if (request != null) {
+            storeExchange(testCaseId, request, response);
+         }
+         return run;
       });
    }
 
@@ -582,13 +578,29 @@ public class ArazzoRunService {
    public Optional<WorkflowResult> recordOutcome(String runId, WorkflowRunStatus status, Map<String, Object> outputs,
          long elapsedTime, String message) {
       return workflowResultRepository.findByIdOptional(runId).map(run -> {
+         refuseIfEnded(run);
          run.setStatus(status);
          run.setOutputs(outputs);
          run.setElapsedTime(elapsedTime);
          run.setMessage(message);
          judgeExample(run);
-         return workflowResultRepository.save(run);
+         replaceIfStillInProgress(run);
+         return run;
       });
+   }
+
+   /** The run is written only if it is still in progress, as the expiry may have ended it since it was read. */
+   private void replaceIfStillInProgress(WorkflowResult run) {
+      if (!workflowResultRepository.replaceIfInProgress(run)) {
+         throw new WorkflowRunEndedException(run.getId());
+      }
+   }
+
+   /** A run takes reports while it is in progress; once it ended, they change nothing. */
+   private static void refuseIfEnded(WorkflowResult run) {
+      if (run.getStatus() != WorkflowRunStatus.IN_PROGRESS) {
+         throw new WorkflowRunEndedException(run.getId());
+      }
    }
 
    /** Once a run ended, the example it plays is judged on it; the run keeps its own result. */

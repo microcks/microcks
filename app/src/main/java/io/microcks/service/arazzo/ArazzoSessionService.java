@@ -282,9 +282,8 @@ public class ArazzoSessionService {
       result.setTarget(WorkflowRunTarget.MOCKS);
       result.setInputs(inputs);
       result.setStartedDate(new Date());
-      result.setNumber(arazzoRunService.nextNumber(document.getId()));
       result.setOrigin(WorkflowRunOrigin.SESSION);
-      WorkflowResult saved = workflowResultRepository.save(result);
+      WorkflowResult saved = workflowResultRepository.saveNumbered(result);
 
       List<WorkflowStepResult> steps = new ArrayList<>();
       Map<Long, String> stepOfCall = new HashMap<>();
