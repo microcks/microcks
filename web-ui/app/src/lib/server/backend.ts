@@ -318,7 +318,7 @@ export interface BackendJob {
   secretRef?: { secretId: string; name: string };
   serviceRefs?: { serviceId: string; name: string; version: string }[];
   /** The Arazzo document the job imported, with the source descriptions it could not link. */
-  arazzoDocumentRef?: { documentId?: string | null; title: string; version: string; unlinkedSources?: string[] } | null;
+  workflowDocumentRef?: { documentId?: string | null; title: string; version: string; unlinkedSources?: string[] } | null;
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json', accept: 'application/json' };

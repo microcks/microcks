@@ -154,7 +154,7 @@ class ArazzoImportersTest {
       assertNull(imported.getServiceRefs());
       assertEquals(
             new WorkflowDocumentRef(document.getId(), "Order fulfilment", "1.0.0", List.of("customerApi", "orderApi")),
-            imported.getArazzoDocumentRef());
+            imported.getWorkflowDocumentRef());
    }
 
    @ParameterizedTest
@@ -168,7 +168,7 @@ class ArazzoImportersTest {
 
       ImportJob imported = jobRepository.findByIdOptional(job.getId()).orElseThrow();
       assertEquals(reason, imported.getLastImportError());
-      assertNull(imported.getArazzoDocumentRef());
+      assertNull(imported.getWorkflowDocumentRef());
       assertEquals(0, workflowDocumentRepository.count());
    }
 
@@ -198,7 +198,7 @@ class ArazzoImportersTest {
 
       ImportJob refreshed = jobRepository.findByIdOptional(job.getId()).orElseThrow();
       assertEquals("Unsupported workflow field: successActions", refreshed.getLastImportError());
-      assertNull(refreshed.getArazzoDocumentRef());
+      assertNull(refreshed.getWorkflowDocumentRef());
       assertEquals("Order fulfilment 1.0.0 from place-order.arazzo.yaml: [searchThenRead, placeOrder]",
             describe(workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0")));
    }
@@ -217,7 +217,7 @@ class ArazzoImportersTest {
       ImportJob imported = jobRepository.findByIdOptional(overlayJob.getId()).orElseThrow();
       assertNull(imported.getLastImportError());
       assertEquals(new WorkflowDocumentRef(documentId(), "Order fulfilment", "1.0.0", List.of()),
-            imported.getArazzoDocumentRef());
+            imported.getWorkflowDocumentRef());
       assertEquals(List.of("searchThenRead: runnable", "placeOrder: runnable"), workflowsOnTheWorkflowsPage());
    }
 
@@ -232,7 +232,7 @@ class ArazzoImportersTest {
       assertNull(imported.getLastImportError());
       assertEquals(new WorkflowDocumentRef(documentId(), "Order fulfilment", "1.0.0", List.of("customerApi",
             "orderApi")),
-            imported.getArazzoDocumentRef());
+            imported.getWorkflowDocumentRef());
       assertEquals(List.of("ada-found"), arazzoDocumentService
             .getExamples(workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0"),
                   "searchThenRead")
@@ -248,7 +248,7 @@ class ArazzoImportersTest {
       ImportJob refused = jobRepository.findByIdOptional(examplesJob.getId()).orElseThrow();
       assertEquals("Import the Arazzo document Order fulfilment 1.0.0 before its examples",
             refused.getLastImportError());
-      assertNull(refused.getArazzoDocumentRef());
+      assertNull(refused.getWorkflowDocumentRef());
    }
 
    @Test
@@ -260,7 +260,7 @@ class ArazzoImportersTest {
       ImportJob refused = jobRepository.findByIdOptional(overlayJob.getId()).orElseThrow();
       assertEquals("Import the Arazzo document Order fulfilment 1.0.0 before its metadata",
             refused.getLastImportError());
-      assertNull(refused.getArazzoDocumentRef());
+      assertNull(refused.getWorkflowDocumentRef());
    }
 
    @Test
@@ -273,7 +273,7 @@ class ArazzoImportersTest {
       assertNull(imported.getLastImportError());
       assertEquals(List.of("Customer API 1.0.0"),
             imported.getServiceRefs().stream().map(api -> api.getName() + " " + api.getVersion()).toList());
-      assertNull(imported.getArazzoDocumentRef());
+      assertNull(imported.getWorkflowDocumentRef());
       assertEquals(0, workflowDocumentRepository.count());
    }
 
@@ -308,7 +308,7 @@ class ArazzoImportersTest {
 
       assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0}"), overlays());
       assertEquals(List.of("orderApi"),
-            jobRepository.findByIdOptional(job.getId()).orElseThrow().getArazzoDocumentRef().unlinkedSources());
+            jobRepository.findByIdOptional(job.getId()).orElseThrow().getWorkflowDocumentRef().unlinkedSources());
       assertEquals(
             List.of("searchThenRead: runnable", "placeOrder: not runnable [no API name and version for this source]"),
             workflowsOnTheWorkflowsPage());
@@ -340,7 +340,7 @@ class ArazzoImportersTest {
       assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0, orderApi=Customer API 1.0.0}"),
             overlays());
       assertEquals(List.of(),
-            jobRepository.findByIdOptional(job.getId()).orElseThrow().getArazzoDocumentRef().unlinkedSources());
+            jobRepository.findByIdOptional(job.getId()).orElseThrow().getWorkflowDocumentRef().unlinkedSources());
    }
 
    @Test
@@ -373,7 +373,7 @@ class ArazzoImportersTest {
 
       ImportJob imported = jobRepository.findByIdOptional(job.getId()).orElseThrow();
       assertNull(imported.getLastImportError());
-      assertEquals(List.of("customerApi"), imported.getArazzoDocumentRef().unlinkedSources());
+      assertEquals(List.of("customerApi"), imported.getWorkflowDocumentRef().unlinkedSources());
    }
 
    @Test
@@ -398,7 +398,7 @@ class ArazzoImportersTest {
 
       ImportJob refreshed = jobRepository.findByIdOptional(job.getId()).orElseThrow();
       assertNull(refreshed.getLastImportError());
-      assertNotNull(refreshed.getArazzoDocumentRef());
+      assertNotNull(refreshed.getWorkflowDocumentRef());
    }
 
    @Test
@@ -411,7 +411,7 @@ class ArazzoImportersTest {
 
       ImportJob refreshed = jobRepository.findByIdOptional(job.getId()).orElseThrow();
       assertNull(refreshed.getServiceRefs());
-      assertEquals("Order fulfilment", refreshed.getArazzoDocumentRef().title());
+      assertEquals("Order fulfilment", refreshed.getWorkflowDocumentRef().title());
    }
 
    // AC-03: Link sources and Change link open the linking step for an imported document and replace its overlay

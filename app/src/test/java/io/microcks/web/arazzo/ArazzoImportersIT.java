@@ -104,12 +104,12 @@ class ArazzoImportersIT extends AbstractBaseIT {
 
       JsonNode job = startJob(createJob("Order fulfilment journeys", DOCUMENT, true));
 
-      assertEquals("Order fulfilment 1.0.0 [\"orderApi\"]", job.at("/arazzoDocumentRef/title").asText() + " "
-            + job.at("/arazzoDocumentRef/version").asText() + " " + job.at("/arazzoDocumentRef/unlinkedSources"));
+      assertEquals("Order fulfilment 1.0.0 [\"orderApi\"]", job.at("/workflowDocumentRef/title").asText() + " "
+            + job.at("/workflowDocumentRef/version").asText() + " " + job.at("/workflowDocumentRef/unlinkedSources"));
       JsonNode documents = get("/api/workflows/documents");
       assertEquals("place-order.arazzo.yaml Customer API",
             documents.at("/0/fileName").asText() + " " + documents.at("/0/sources/0/link/apiName").asText());
-      assertEquals(documents.at("/0/id").asText(), job.at("/arazzoDocumentRef/documentId").asText());
+      assertEquals(documents.at("/0/id").asText(), job.at("/workflowDocumentRef/documentId").asText());
    }
 
    @Test
@@ -122,7 +122,7 @@ class ArazzoImportersIT extends AbstractBaseIT {
             createJob("Order fulfilment links", "journeys/order-fulfilment.arazzo-metadata.yaml", false));
 
       assertEquals("Order fulfilment []",
-            job.at("/arazzoDocumentRef/title").asText() + " " + job.at("/arazzoDocumentRef/unlinkedSources"));
+            job.at("/workflowDocumentRef/title").asText() + " " + job.at("/workflowDocumentRef/unlinkedSources"));
       assertEquals(2, linkedSources().size());
    }
 

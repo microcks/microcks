@@ -95,7 +95,7 @@ public class JobService {
 
       // Reinitialize service and Arazzo document references and import errors before new import.
       job.setServiceRefs(null);
-      job.setArazzoDocumentRef(null);
+      job.setWorkflowDocumentRef(null);
       job.setLastImportError(null);
       try {
          importRepository(job, jobSecret);
@@ -139,11 +139,11 @@ public class JobService {
 
       String content = contentOf(localFile);
       if (arazzoDocumentService.isArazzoDocument(content)) {
-         job.setArazzoDocumentRef(arazzoImportService.importArazzoDocument(content, artifactName, referenceResolver));
+         job.setWorkflowDocumentRef(arazzoImportService.importArazzoDocument(content, artifactName, referenceResolver));
       } else if (arazzoDocumentService.isArazzoMetadata(content)) {
-         job.setArazzoDocumentRef(arazzoImportService.importArazzoMetadata(content));
+         job.setWorkflowDocumentRef(arazzoImportService.importArazzoMetadata(content));
       } else if (arazzoDocumentService.isArazzoExamples(content)) {
-         job.setArazzoDocumentRef(arazzoImportService.importArazzoExamples(content, artifactName));
+         job.setWorkflowDocumentRef(arazzoImportService.importArazzoExamples(content, artifactName));
       } else {
          List<Service> services = serviceService.importServiceDefinition(localFile, referenceResolver,
                new ArtifactInfo(artifactName, job.isMainArtifact()));

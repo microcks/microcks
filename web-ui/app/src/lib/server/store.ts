@@ -225,7 +225,7 @@ const asIso = (v: number | string | undefined) => (v === undefined ? undefined :
 /** Maps an ImportJob to a Source, keeping the in-memory timeline and diff the backend does not record (see IDEAS M2-029). */
 function sourceOfJob(job: BackendJob, previous: Source | undefined, formats: Map<string, string>): Source {
   const serviceIds = (job.serviceRefs ?? []).map((r) => r.serviceId);
-  const ref = job.arazzoDocumentRef?.documentId ? job.arazzoDocumentRef : undefined;
+  const ref = job.workflowDocumentRef?.documentId ? job.workflowDocumentRef : undefined;
   const lastImportAt = asIso(job.lastImportDate);
   const imported = ref ? `Arazzo document ${ref.title} ${ref.version}` : `${serviceIds.length} service${serviceIds.length === 1 ? '' : 's'}`;
   const timeline = previous?.timeline.length

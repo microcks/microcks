@@ -1,18 +1,18 @@
 /*
  * Import jobs (Importers) that produce an Arazzo document: the job records which document it imported
- * (`ImportJob.arazzoDocumentRef`), so the document can name its job and the job its document.
+ * (`ImportJob.workflowDocumentRef`), so the document can name its job and the job its document.
  */
 
 export interface ArazzoJobLike {
   id: string;
   name: string;
   lastImportDate?: number | string;
-  arazzoDocumentRef?: { documentId?: string | null; title: string; version: string; unlinkedSources?: string[] } | null;
+  workflowDocumentRef?: { documentId?: string | null; title: string; version: string; unlinkedSources?: string[] } | null;
 }
 
 /** The job that imported a document, if one did. */
 export function jobOfDocument<J extends ArazzoJobLike>(jobs: readonly J[], documentId: string): J | undefined {
-  return jobs.find((j) => j.arazzoDocumentRef?.documentId === documentId);
+  return jobs.find((j) => j.workflowDocumentRef?.documentId === documentId);
 }
 
 /** "Synced 12 min ago from <job>" for a document a job keeps in sync, "Imported 3 days ago" for a one-off import. */

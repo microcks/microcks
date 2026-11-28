@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { documentOrigin, unlinkedWarning, jobOfDocument } from './source-job.ts';
 
-const job = { id: 'j1', name: 'Order journeys (Git)', lastImportDate: 1_000, arazzoDocumentRef: { documentId: 'd1', title: 'Order journeys', version: '1.0.0', unlinkedSources: ['orderApi'] } };
+const job = { id: 'j1', name: 'Order journeys (Git)', lastImportDate: 1_000, workflowDocumentRef: { documentId: 'd1', title: 'Order journeys', version: '1.0.0', unlinkedSources: ['orderApi'] } };
 
 test('a document produced by a job is found from the document reference of the job', () => {
   assert.equal(jobOfDocument([{ id: 'j0', name: 'x', lastImportDate: 1 }, job], 'd1')?.id, 'j1');

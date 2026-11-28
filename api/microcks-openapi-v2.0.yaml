@@ -4041,6 +4041,26 @@ components:
           description: Flag telling if considered as primary or secondary artifact.
             Default to `true`
           type: boolean
+        workflowDocumentRef:
+          $ref: '#/components/schemas/WorkflowDocumentRef'
+          description: The workflow document this job imported, or whose metadata or examples it imported
+    WorkflowDocumentRef:
+      description: The workflow document an import job refers to
+      type: object
+      properties:
+        documentId:
+          description: Identifier of the document, null while its document is not imported yet
+          type: string
+          nullable: true
+        title:
+          type: string
+        version:
+          type: string
+        unlinkedSources:
+          description: Sources of the document not linked to an API yet
+          type: array
+          items:
+            type: string
     Message:
       description: "Common structure for Request, Response and EventMessage"
       required:

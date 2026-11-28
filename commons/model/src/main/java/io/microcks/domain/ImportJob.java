@@ -51,7 +51,7 @@ public class ImportJob {
    private Metadata metadata;
    private SecretRef secretRef;
    private Set<ServiceRef> serviceRefs;
-   private WorkflowDocumentRef arazzoDocumentRef;
+   private WorkflowDocumentRef workflowDocumentRef;
 
    public String getId() {
       return id;
@@ -176,11 +176,11 @@ public class ImportJob {
     * @return The Arazzo document the last import imported, or whose ArazzoMetadata or ArazzoExamples it imported; null
     *         for an API
     */
-   public WorkflowDocumentRef getArazzoDocumentRef() {
-      return arazzoDocumentRef;
+   public WorkflowDocumentRef getWorkflowDocumentRef() {
+      return workflowDocumentRef;
    }
 
-   public void setArazzoDocumentRef(WorkflowDocumentRef arazzoDocumentRef) {
-      this.arazzoDocumentRef = arazzoDocumentRef;
+   public void setWorkflowDocumentRef(WorkflowDocumentRef workflowDocumentRef) {
+      this.workflowDocumentRef = workflowDocumentRef;
    }
 }
