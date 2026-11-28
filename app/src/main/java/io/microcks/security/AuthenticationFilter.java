@@ -55,6 +55,7 @@ public class AuthenticationFilter implements ContainerRequestFilter {
          new AccessRule("POST", "/api/workflows/documents/analysis", MANAGER),
          new AccessRule("POST", "/api/workflows/documents/*/analysis", MANAGER),
          new AccessRule("PUT", "/api/workflows/documents/*/sources", MANAGER),
+         new AccessRule("DELETE", "/api/workflows/documents/*", MANAGER),
          new AccessRule(null, "/api/import", ADMIN),
          new AccessRule(null, "/api/export", ADMIN), new AccessRule("GET", "/api/secrets", USER),
          new AccessRule("GET", "/api/secrets/*", USER), new AccessRule(null, "/api/secrets", ADMIN),

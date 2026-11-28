@@ -49,6 +49,35 @@ class RunResourceQuarkusTest {
    void forgetTheReportsOfEarlierRuns() {
       StubMicrocks.REPORT_PATHS.clear();
       StubMicrocks.REPORTS.clear();
+      StubMicrocks.runsGone = false;
+   }
+
+   /** A document deleted while its run is in progress: Microcks answers 404 to the reports of the run. */
+   @Test
+   void aRunWhoseReportsMicrocksAnswersWithNotFoundDoesNotBreakTheMinion() throws Exception {
+      ObjectNode runRequest = runOfThePastryWorkflow();
+      StubMicrocks.runsGone = true;
+
+      given().contentType(ContentType.JSON).body(runRequest.toString()).when().post("/api/runs").then().statusCode(202);
+
+      // The run is dropped after the report Microcks refused, and the minion goes on with the next runs.
+      awaitReports(2);
+      assertEquals(List.of("/api/workflows/runs/6719f0c2a1b2c3d4e5f60718/steps",
+            "/api/workflows/runs/6719f0c2a1b2c3d4e5f60718/outcome"), StubMicrocks.REPORT_PATHS);
+      StubMicrocks.runsGone = false;
+      StubMicrocks.REPORT_PATHS.clear();
+      StubMicrocks.REPORTS.clear();
+      given().contentType(ContentType.JSON).body(runRequest.toString()).when().post("/api/runs").then().statusCode(202);
+      awaitReports(3);
+      assertEquals(3, StubMicrocks.REPORTS.size());
+   }
+
+   private static ObjectNode runOfThePastryWorkflow() throws IOException {
+      ObjectNode runRequest = (ObjectNode) resource("contract/arazzo-minion-contract.json").get("runRequest");
+      runRequest.put("arazzoDocument", text("runner/workflow-runs.arazzo.yaml").split("\n---\n")[0]);
+      ((ObjectNode) runRequest.get("sources").get("pastryApi")).put("openApiContract",
+            text("runner/schema-validation.yaml").split("\n---\n")[1]);
+      return runRequest;
    }
 
    @Test

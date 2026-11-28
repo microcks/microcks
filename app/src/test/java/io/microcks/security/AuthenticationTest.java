@@ -45,6 +45,9 @@ class AuthenticationTest {
    private static final UserInfo MANAGER = new UserInfo("Jane Doe", "jane", "Jane", "Doe", "jane@example.com",
          new String[] { "user", "manager" }, new String[] { "/microcks/manager/team-a" });
 
+   private static final UserInfo USER = new UserInfo("John Roe", "john", "John", "Roe", "john@example.com",
+         new String[] { "user" }, new String[] {});
+
    private static AuthConfig config(boolean enabled) {
       AuthConfig config = mock(AuthConfig.class);
       when(config.enabled()).thenReturn(enabled);
@@ -129,6 +132,29 @@ class AuthenticationTest {
       filter.filter(allowed);
       verify(allowed, never()).abortWith(any());
       assertEquals("jane", current.get().getUsername());
+   }
+
+   /**
+    * <pre>
+    * Scenario: Deleting an Arazzo document takes the manager role, like importing it
+    *   Given a user with the user role only, and a manager
+    *   When each deletes a document through DELETE /api/workflows/documents/{id}
+    *   Then the user is refused with 403 and the manager goes through
+    * </pre>
+    */
+   @Test
+   void deletingAnArazzoDocumentRequiresTheManagerRole() {
+      AuthConfig config = config(true);
+      TokenService tokens = new TokenService(config);
+      AuthenticationFilter filter = filter(config, tokens, new CurrentUser());
+
+      ContainerRequestContext asUser = request("DELETE", "/api/workflows/documents/abc", tokens.issue(USER));
+      filter.filter(asUser);
+      assertEquals(403, abortedStatus(asUser));
+
+      ContainerRequestContext asManager = request("DELETE", "/api/workflows/documents/abc", tokens.issue(MANAGER));
+      filter.filter(asManager);
+      verify(asManager, never()).abortWith(any());
    }
 
    @Test

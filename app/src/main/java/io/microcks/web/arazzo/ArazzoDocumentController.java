@@ -17,6 +17,7 @@ package io.microcks.web.arazzo;
 
 import io.microcks.service.arazzo.view.ArazzoDocumentSummary;
 import io.microcks.service.arazzo.view.ArazzoImportAnalysis;
+import io.microcks.service.arazzo.ArazzoDocumentDeletionService;
 import io.microcks.service.arazzo.ArazzoDocumentService;
 import io.microcks.service.arazzo.ArazzoImportService;
 import io.microcks.artifact.MockRepositoryImportException;
@@ -24,6 +25,7 @@ import io.microcks.artifact.MockRepositoryImportException;
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
@@ -48,17 +50,20 @@ public class ArazzoDocumentController {
 
    private final ArazzoDocumentService arazzoDocumentService;
    private final ArazzoImportService arazzoImportService;
+   private final ArazzoDocumentDeletionService arazzoDocumentDeletionService;
 
    /**
     * Build a new ArazzoDocumentController with its dependencies.
     * @param arazzoDocumentService    to summarise the imported Arazzo documents, and read them as uploaded
     * @param arazzoImportService      to analyse and import the Arazzo documents dropped in the import dialog
+    * @param arazzoDocumentDeletionService to delete an imported document with everything kept for it
     */
    @Inject
    public ArazzoDocumentController(ArazzoDocumentService arazzoDocumentService,
-         ArazzoImportService arazzoImportService) {
+         ArazzoImportService arazzoImportService, ArazzoDocumentDeletionService arazzoDocumentDeletionService) {
       this.arazzoDocumentService = arazzoDocumentService;
       this.arazzoImportService = arazzoImportService;
+      this.arazzoDocumentDeletionService = arazzoDocumentDeletionService;
    }
 
    /**
@@ -150,5 +155,18 @@ public class ArazzoDocumentController {
       } catch (MockRepositoryImportException mrie) {
          return Response.status(Response.Status.BAD_REQUEST).entity(mrie.getMessage()).build();
       }
+   }
+
+   /**
+    * Delete an imported Arazzo document, with its raw contract, examples, runs and sessions.
+    * @param documentId The identifier of the imported document
+    * @return 204 when deleted, 404 for an unknown document
+    */
+   @DELETE
+   @Path("/documents/{id}")
+   public Response deleteDocument(@PathParam("id") String documentId) {
+      return arazzoDocumentDeletionService.deleteDocument(documentId)
+            ? Response.noContent().build()
+            : Response.status(Response.Status.NOT_FOUND).build();
    }
 }

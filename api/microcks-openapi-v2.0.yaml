@@ -2846,6 +2846,29 @@ paths:
         type: string
       in: path
       required: true
+  /workflows/documents/{documentId}:
+    delete:
+      tags:
+      - workflow
+      responses:
+        "204":
+          description: The Arazzo document is deleted, with its raw contract,
+            examples, runs and sessions
+        "404":
+          description: No Arazzo document has this identifier
+      security:
+      - jwt-bearer:
+        - manager
+        - admin
+      operationId: DeleteArazzoDocument
+      summary: Delete an Arazzo document and everything kept for it
+    parameters:
+    - name: documentId
+      description: Unique identifier of the Arazzo document
+      schema:
+        type: string
+      in: path
+      required: true
   /workflows/documents/{documentId}/source:
     get:
       tags:
