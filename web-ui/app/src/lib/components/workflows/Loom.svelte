@@ -78,9 +78,10 @@
     A2A: 'proto-a2a'
   };
 
-  // Narrowest width of a step column, in px; a longer stepId breaks between the words of its camelCase.
+  // Narrowest width of a step column, in px; a longer stepId or expression breaks after a dot or between the words
+  // of its camelCase.
   const UNIT_PX = 150;
-  const camelParts = (id: string) => id.split(/(?<=[a-z0-9])(?=[A-Z])/);
+  const camelParts = (id: string) => id.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=\.)/);
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const seconds = (n: number) => `${Number.isInteger(n) ? n : Number(n.toFixed(2))} s`;
 
@@ -261,7 +262,7 @@
 
 {#snippet ringed(mark: string, size: number)}
   <svg
-    class="ring"
+    class="mark"
     width={size}
     height={size}
     viewBox="0 0 24 24"
@@ -305,33 +306,8 @@
           {#if !l.linked}<span class="warn"><Icon name="warning" size={12} />Not linked</span>{/if}
         </div>
         {#if r.actions !== undefined}
-          <div class="acts" aria-hidden="true" style="grid-row:{r.actions}">
-            {#each steps as s, idx (s.stepId)}
-              {@const pl = layout.placements[idx]}
-              {#if pl && pl.lane === i}
-                {@const c = grid.centre(pl.column + 1)}
-                {@const end = s.actions?.find((a) => a.type === 'end')}
-                {@const retry = s.actions?.find((a) => a.type === 'retry')}
-                {#if end && end.type === 'end'}
-                  {@const taken = end.taken === true}
-                  {@const state = end.taken === undefined ? '' : `${taken ? 'taken' : 'not taken'}${end.runLabel ? ` in ${end.runLabel}` : ''}`}
-                  <span class="end-label" style="left:calc({grid.pct(c)} + 6px);max-width:calc({grid.pct(1)} - 12px)">end if {end.label ?? end.criteria}{#if state}<span class="note">{' '}· {state}</span>{/if}</span>
-                  <span class="end-v" class:on={taken} style="left:{grid.pct(c)}"></span>
-                  <span class="end-h" class:on={taken} style="left:{grid.pct(c)};width:{grid.pct(0.3)}"></span>
-                  <span class="end-pill" class:on={taken} style="left:{grid.pct(c + 0.3)}"><Icon name="end" size={11} />end</span>
-                {/if}
-                {#if retry && retry.type === 'retry'}
-                  {@const applied = !!retry.applied}
-                  {@const x = grid.pct(c + 0.08)}
-                  <svg class="loop" class:bad={applied} style="left:{x}" width="28" height="32" viewBox="0 0 28 32" fill="none" stroke-width="1.6" aria-hidden="true" focusable="false">
-                    <path d="M5 32V15a9 9 0 0 1 18 0v13" />
-                    <path d="M19 25l4 5 4-5" />
-                  </svg>
-                  <span class="retry-label" style="left:calc({x} + 32px);max-width:calc({grid.pct(1)} - 40px)">retry ×{retry.retryLimit} · {seconds(retry.retryAfter)}{#if applied && s.attempts}<span class="bad">{' '}· {plural(s.attempts, 'attempt')}{retry.runLabel ? ` in ${retry.runLabel}` : ''}</span>{/if}</span>
-                {/if}
-              {/if}
-            {/each}
-          </div>
+          <!-- Room for the retry and end notes, drawn on their step: a tall inputs column must not part them. -->
+          <div class="acts" aria-hidden="true" style="grid-row:{r.actions}"></div>
         {/if}
         {#each { length: layout.laneRows[i] ?? 1 } as _, k (k)}
           <div class="warp" aria-hidden="true" style="grid-row:{r.first + k};--lane:{laneColor(l)}"></div>
@@ -344,7 +320,7 @@
           {#each inputs as n (n.name)}
             {@const k = inputLens(n)}
             <button type="button" class="io-chip" class:on={lensOn(k.id)} class:dim={dimmed(k.id)} aria-pressed={lensOn(k.id)} onclick={() => pickLens(k.id)}>
-              <span class="sr">Trace workflow input </span><span class="io-x">{n.expression ?? `$inputs.${n.name}`}</span>
+              <span class="sr">Trace workflow input </span><span class="io-x">{#each camelParts(n.expression ?? `$inputs.${n.name}`) as part, pi (pi)}{#if pi > 0}<wbr />{/if}{part}{/each}</span>
               {#if n.value !== undefined}<span class="io-v">{n.value}</span>{/if}
             </button>
           {/each}
@@ -363,7 +339,29 @@
           {@const pathB = cut > 0 ? parts.path.slice(cut) : ''}
           {@const checks = checkRows(s.checks, validatesSchemas)}
           {@const lower = s.status || checks.length > 0 || s.result}
+          {@const end = s.actions?.find((a) => a.type === 'end')}
+          {@const retry = s.actions?.find((a) => a.type === 'retry')}
           <div class="cell" style="grid-column:{pl.column + 2};grid-row:{r.first + pl.row};--lane:{laneColor(source)}">
+            {#if (end && end.type === 'end') || (retry && retry.type === 'retry')}
+              <div class="acts-at" aria-hidden="true">
+                {#if end && end.type === 'end'}
+                  {@const taken = end.taken === true}
+                  {@const state = end.taken === undefined ? '' : `${taken ? 'taken' : 'not taken'}${end.runLabel ? ` in ${end.runLabel}` : ''}`}
+                  <span class="end-label" style="left:calc(50% + 6px);max-width:calc(100% - 12px)">end if {end.label ?? end.criteria}{#if state}<span class="note">{' '}· {state}</span>{/if}</span>
+                  <span class="end-v" class:on={taken} style="left:50%"></span>
+                  <span class="end-h" class:on={taken} style="left:50%;width:30%"></span>
+                  <span class="end-pill" class:on={taken} style="left:80%"><Icon name="end" size={11} />end</span>
+                {/if}
+                {#if retry && retry.type === 'retry'}
+                  {@const applied = !!retry.applied}
+                  <svg class="loop" class:bad={applied} style="left:58%" width="28" height="32" viewBox="0 0 28 32" fill="none" stroke-width="1.6" aria-hidden="true" focusable="false">
+                    <path d="M5 32V15a9 9 0 0 1 18 0v13" />
+                    <path d="M19 25l4 5 4-5" />
+                  </svg>
+                  <span class="retry-label" style="left:calc(58% + 32px);max-width:calc(100% - 40px)">retry ×{retry.retryLimit} · {seconds(retry.retryAfter)}{#if applied && s.attempts}<span class="bad">{' '}· {plural(s.attempts, 'attempt')}{retry.runLabel ? ` in ${retry.runLabel}` : ''}</span>{/if}</span>
+                {/if}
+              </div>
+            {/if}
             <button
               type="button"
               class="node"
@@ -469,9 +467,11 @@
   .lane-head > * { position: relative; z-index: 1; background: var(--canvas); }
   .lane-head > :not(.badge) { padding: 0 4px; border-radius: 4px; }
   .lane-head .warn { display: inline-flex; align-items: center; gap: 4px; color: var(--warning); font-weight: 600; }
-  .acts { grid-column: 1 / -1; position: relative; height: 54px; font: 400 11px/14px var(--font-mono); color: var(--text-secondary); }
-  .acts > * { position: absolute; white-space: nowrap; }
-  .acts > .end-label, .acts > .retry-label { white-space: normal; }
+  .acts { grid-column: 1 / -1; height: 54px; }
+  /* The notes of a step sit right above its node, whatever the height of its row. */
+  .acts-at { position: absolute; left: 0; right: 0; bottom: 100%; height: 54px; font: 400 11px/14px var(--font-mono); color: var(--text-secondary); pointer-events: none; }
+  .acts-at > * { position: absolute; white-space: nowrap; }
+  .acts-at > .end-label, .acts-at > .retry-label { width: max-content; white-space: normal; }
   .end-label { top: 0; }
   .note { color: var(--text-muted); }
   .end-v { top: 27px; height: 27px; border-left: 1.5px dashed var(--text-secondary); }
@@ -481,7 +481,8 @@
   .end-pill.on { color: var(--success); }
   svg.loop { top: 20px; stroke: var(--text-secondary); }
   svg.loop.bad { stroke: var(--danger); }
-  .retry-label { top: 20px; }
+  /* Next to its loop, growing upwards: a long note never covers the node. */
+  .retry-label { bottom: 2px; }
   .retry-label .bad { color: var(--danger); font-weight: 600; }
   .warp { grid-column: 2 / -2; position: relative; align-self: stretch; }
   .warp::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--lane); }
@@ -513,15 +514,16 @@
   .mt[data-protocol="rest"][data-method="DELETE" i] { --method-bg: var(--danger); color: var(--on-status); }
   .pa { color: var(--text-secondary); overflow-wrap: anywhere; }
   .rule { height: 1px; background: var(--border); }
-  .ring { flex: none; }
+  /* Not "ring": that is a Tailwind utility, which would draw a box around the mark. */
+  .mark { flex: none; }
   .st { display: inline-flex; align-items: center; gap: 5px; font: 600 12px/normal var(--font-ui); }
   .st.passed { color: var(--success); }
   .st.failed { color: var(--danger); }
   .st.not-run { color: var(--text-muted); }
   .checks { display: flex; flex-direction: column; gap: 3px; font: 400 11px/14px var(--font-ui); }
   .chk { display: inline-flex; align-items: center; gap: 5px; color: var(--text-secondary); }
-  .chk.passed .ring { color: var(--success); }
-  .chk.failed, .chk.failed .ring { color: var(--danger); }
+  .chk.passed .mark { color: var(--success); }
+  .chk.failed, .chk.failed .mark { color: var(--danger); }
   .chk.off, .chk.not-evaluated { color: var(--text-muted); }
   .res { font: 400 10px/normal var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-muted); }
   .weft { grid-column: 1 / -1; position: relative; padding: 10px 0 6px; }
