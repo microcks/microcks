@@ -33,12 +33,12 @@
   const failedStepId = $derived(run?.status === 'FAILURE' ? stoppedStep(run)?.stepId : undefined);
   const summary = $derived(run ? runSummary(run, workflow, formatRelative(run.startedAt), sessions) : undefined);
   const used = $derived([...new Set(workflow.steps.map((s) => s.sourceName))]);
-  const usedBy = $derived(
-    siblings.filter((w) => w.documentId === document.id && w.workflowId !== workflow.workflowId && w.steps.some((s) => !used.includes(s.sourceName)))
-  );
-  const unused = $derived([
-    ...new Set([...usedBy.flatMap((w) => w.steps.map((s) => s.sourceName)), ...document.sources.map((s) => s.name)].filter((n) => !used.includes(n)))
-  ]);
+  const others = $derived(siblings.filter((w) => w.documentId === document.id && w.workflowId !== workflow.workflowId));
+  // The sourceDescriptions this workflow does not call: those another workflow of the document calls, and the others.
+  const unused = $derived(document.sources.map((s) => s.name).filter((n) => !used.includes(n)));
+  const usedElsewhere = $derived(unused.filter((n) => others.some((w) => w.steps.some((s) => s.sourceName === n))));
+  const calledByNone = $derived(unused.filter((n) => !usedElsewhere.includes(n)));
+  const usedBy = $derived(others.filter((w) => w.steps.some((s) => usedElsewhere.includes(s.sourceName))));
   const sourceNames = $derived(loomProps.sources.map((s) => s.name).join(', '));
   const trace = (id: string | undefined) => (lensId = id && id === lensId ? undefined : id);
   const join = (i: number, n: number) => (i === 0 ? '' : i === n - 1 ? ' and ' : ', ');
@@ -107,11 +107,15 @@
     {#if unused.length}
       <p class="wf-loom-foot">
         This workflow weaves {used.length} of the {document.sources.length} sourceDescriptions of <span class="wf-loom-mono">{document.file}</span>.
-        {#each unused as n, i (n)}{join(i, unused.length)}<span class="wf-loom-mono">{n}</span>{/each}
-        {unused.length === 1 ? 'is' : 'are'} used by
-        {#if usedBy.length}
-          {#each usedBy as w, k (w.workflowId)}{join(k, usedBy.length)}<a href={workflowPath(document.id, w.workflowId, 'loom')}>{w.workflowId}</a>{/each}
-        {:else}the other workflows{/if}.
+        {#if usedElsewhere.length}
+          {#each usedElsewhere as n, i (n)}{join(i, usedElsewhere.length)}<span class="wf-loom-mono">{n}</span>{/each}
+          {usedElsewhere.length === 1 ? 'is' : 'are'} used by
+          {#each usedBy as w, k (w.workflowId)}{join(k, usedBy.length)}<a href={workflowPath(document.id, w.workflowId, 'loom')}>{w.workflowId}</a>{/each}.
+        {/if}
+        {#if calledByNone.length}
+          {#each calledByNone as n, i (n)}{join(i, calledByNone.length)}<span class="wf-loom-mono">{n}</span>{/each}
+          {calledByNone.length === 1 ? 'is' : 'are'} called by no workflow of the document.
+        {/if}
       </p>
     {/if}
   </section>

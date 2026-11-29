@@ -86,7 +86,7 @@
         <span>{document.origin}</span>
       {/if}
     </div>
-    <p class="wf-description">{workflow.description ?? workflow.summary}</p>
+    {#if workflow.description && workflow.description !== workflow.summary}<p class="wf-description">{workflow.description}</p>{/if}
     <div class="wf-proof">
       {#each used as name (name)}
         {@const src = document.sources.find((s) => s.name === name)}

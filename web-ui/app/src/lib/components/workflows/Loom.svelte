@@ -11,6 +11,7 @@
     type LoomPlacement,
     type WovenThread
   } from '#lib/workflows/loom-layout.js';
+  import { stackDrops } from '#lib/workflows/loom-drops.js';
   import type {
     LoomAction,
     LoomCheckState,
@@ -77,6 +78,9 @@
     A2A: 'proto-a2a'
   };
 
+  // Narrowest width of a step column, in px; a longer stepId breaks between the words of its camelCase.
+  const UNIT_PX = 150;
+  const camelParts = (id: string) => id.split(/(?<=[a-z0-9])(?=[A-Z])/);
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const seconds = (n: number) => `${Number.isInteger(n) ? n : Number(n.toFixed(2))} s`;
 
@@ -278,7 +282,7 @@
   <div class="scroll" role="region" aria-label="{label}, diagram" tabindex="0">
     <div
       class="stage"
-      style="grid-template-columns:{grid.template};min-width:{Math.max(740, 140 * grid.steps + 180)}px"
+      style="grid-template-columns:{grid.template};min-width:{Math.max(740, Math.ceil(UNIT_PX * grid.total))}px"
       bind:this={stageEl}
     >
       {#if edgePaths.length > 0}
@@ -311,7 +315,7 @@
                 {#if end && end.type === 'end'}
                   {@const taken = end.taken === true}
                   {@const state = end.taken === undefined ? '' : `${taken ? 'taken' : 'not taken'}${end.runLabel ? ` in ${end.runLabel}` : ''}`}
-                  <span class="end-label" style="left:calc({grid.pct(c)} + 6px)">end if {end.label ?? end.criteria}{#if state}<span class="note">{' '}· {state}</span>{/if}</span>
+                  <span class="end-label" style="left:calc({grid.pct(c)} + 6px);max-width:calc({grid.pct(1)} - 12px)">end if {end.label ?? end.criteria}{#if state}<span class="note">{' '}· {state}</span>{/if}</span>
                   <span class="end-v" class:on={taken} style="left:{grid.pct(c)}"></span>
                   <span class="end-h" class:on={taken} style="left:{grid.pct(c)};width:{grid.pct(0.3)}"></span>
                   <span class="end-pill" class:on={taken} style="left:{grid.pct(c + 0.3)}"><Icon name="end" size={11} />end</span>
@@ -323,7 +327,7 @@
                     <path d="M5 32V15a9 9 0 0 1 18 0v13" />
                     <path d="M19 25l4 5 4-5" />
                   </svg>
-                  <span class="retry-label" style="left:calc({x} + 32px)">retry ×{retry.retryLimit} · {seconds(retry.retryAfter)}{#if applied && s.attempts}<span class="bad">{' '}· {plural(s.attempts, 'attempt')}{retry.runLabel ? ` in ${retry.runLabel}` : ''}</span>{/if}</span>
+                  <span class="retry-label" style="left:calc({x} + 32px);max-width:calc({grid.pct(1)} - 40px)">retry ×{retry.retryLimit} · {seconds(retry.retryAfter)}{#if applied && s.attempts}<span class="bad">{' '}· {plural(s.attempts, 'attempt')}{retry.runLabel ? ` in ${retry.runLabel}` : ''}</span>{/if}</span>
                 {/if}
               {/if}
             {/each}
@@ -372,7 +376,7 @@
               onkeydown={(e) => onNodeKey(e, pl)}
               onfocus={() => (focusId = s.stepId)}
             >
-              <span class="hd"><span class="num"><span class="sr">Step </span>{pl.number}</span> <span class="id">{s.stepId}</span></span>
+              <span class="hd"><span class="num"><span class="sr">Step </span>{pl.number}</span> <span class="id">{#each camelParts(s.stepId) as part, pi (pi)}{#if pi > 0}<wbr />{/if}{part}{/each}</span></span>
               <span class="op">
                 {#if parts.method}<span class="mt" data-method={parts.method} data-protocol={(source?.protocol ?? 'REST').toLowerCase()}>{parts.method}</span>{/if}
                 <span class="pa">{pathA}</span>{#if pathB}<span class="pa">{pathB}</span>{/if}
@@ -401,7 +405,7 @@
           {#each outputs as o (o.name)}
             {@const k = outputLens(o)}
             <button type="button" class="io-chip" class:on={lensOn(k.id)} class:dim={dimmed(k.id)} aria-pressed={lensOn(k.id)} onclick={() => pickLens(k.id)}>
-              <span class="sr">Trace workflow output </span><span class="io-x">{o.name}</span>
+              <span class="sr">Trace workflow output </span><span class="io-x">{#each camelParts(o.name) as part, pi (pi)}{#if pi > 0}<wbr />{/if}{part}{/each}</span>
               {#if o.value !== undefined}<span class="io-v">{o.value}</span>{:else}<span class="io-v none" aria-hidden="true">—</span><span class="sr">not produced</span>{/if}
             </button>
           {/each}
@@ -419,20 +423,21 @@
               {@const from = colOf(t.from)}
               {@const far = t.drops.reduce((m, d) => Math.max(m, colOf(d.to)), from)}
               {@const x = grid.pct(grid.centre(from))}
+              {@const leftward = grid.centre(from) > grid.total / 2}
               <li class="thr" class:tall={t.drops.some((d) => !!d.bad)} class:on={lens === t.id} class:dim={!!lens && lens !== t.id}>
                 <span class="tline" aria-hidden="true" style="left:{x};width:{grid.pct(grid.centre(far) - grid.centre(from))}"></span>
                 <span class="tdot" aria-hidden="true" style="left:{x}"></span>
-                <button type="button" class="tlabel" style="left:calc({x} + 8px)" aria-pressed={lens === t.id} onclick={() => pickLens(t.id)}>
+                <button type="button" class="tlabel" class:leftward style="left:calc({x} {leftward ? '-' : '+'} 8px)" aria-pressed={lens === t.id} onclick={() => pickLens(t.id)}>
                   <span class="sr">Trace </span><span class="tx">{t.expression}</span>
                   {#if t.missing}<span class="tv missing">— not produced</span>{:else if t.value !== undefined}<span class="tv">= {t.value}</span>{/if}
                 </button>
-                {#each t.drops as d, di (di)}
-                  <span class="drop" class:idle={!!d.idle} class:bad={!!d.bad} style="left:{grid.pct(grid.centre(colOf(d.to)))};{d.bad ? `max-width:calc(${grid.pct(1)} - 8px)` : ''}">
+                {#each stackDrops(t.drops, colOf) as d, di (di)}
+                  <span class="drop" class:idle={d.idle} class:bad={!!d.bad} class:out={d.to.includes('$outputs')} style="left:{grid.pct(grid.centre(d.column))};{d.bad ? `max-width:calc(${grid.pct(1)} - 8px)` : ''}">
                     <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                       <path d={d.bad ? 'M2 2l6 6M8 2L2 8' : 'M1 5h7M5 2l3 3-3 3'} />
                     </svg>
-                    <span class="sr">{d.to === '$outputs' ? ', to the workflow output ' : `, to step ${d.to}: `}</span>
-                    {d.bad ? `${d.label} · got ${d.bad}` : d.label}
+                    <span class="sr">{d.to.map((to) => (to === '$outputs' ? ', to the workflow output' : `, to step ${to}`)).join('')}: </span>
+                    {d.label}
                   </span>
                 {/each}
               </li>
@@ -460,9 +465,13 @@
   .bp { background: var(--lane); color: var(--on-proto); font-weight: 600; }
   .bn { background: var(--surface); color: var(--text); }
   .lt { font-family: var(--font-mono); }
+  /* Above the dependsOn edges, which pass between the lanes. */
+  .lane-head > * { position: relative; z-index: 1; background: var(--canvas); }
+  .lane-head > :not(.badge) { padding: 0 4px; border-radius: 4px; }
   .lane-head .warn { display: inline-flex; align-items: center; gap: 4px; color: var(--warning); font-weight: 600; }
   .acts { grid-column: 1 / -1; position: relative; height: 54px; font: 400 11px/14px var(--font-mono); color: var(--text-secondary); }
   .acts > * { position: absolute; white-space: nowrap; }
+  .acts > .end-label, .acts > .retry-label { white-space: normal; }
   .end-label { top: 0; }
   .note { color: var(--text-muted); }
   .end-v { top: 27px; height: 27px; border-left: 1.5px dashed var(--text-secondary); }
@@ -484,7 +493,7 @@
   .io-chip.on { background: var(--selected); border-color: var(--action); }
   .io-chip.on .io-x { color: var(--link); }
   .io-chip.dim .io-x { color: var(--text-secondary); }
-  .io-x { font-weight: 600; overflow-wrap: anywhere; }
+  .io-x { font-weight: 600; overflow-wrap: break-word; }
   .io-v { color: var(--text-secondary); overflow-wrap: anywhere; }
   .io-v.none { color: var(--text-muted); }
   .io-note { max-width: 100%; font: 400 11px/1.4 var(--font-ui); color: var(--text-muted); text-align: right; }
@@ -497,7 +506,7 @@
   .hd { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 999px; background: var(--raised); color: var(--text); font: 600 11px/1 var(--font-ui); }
   .node[data-status="failed"] .num { background: var(--danger); color: var(--on-status); }
-  .id { min-width: 0; font: 600 12px/normal var(--font-mono); overflow-wrap: anywhere; }
+  .id { min-width: 0; font: 600 12px/normal var(--font-mono); overflow-wrap: break-word; }
   .op { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font: 400 11px/normal var(--font-mono); }
   .mt { --method-bg: var(--lane, var(--proto-rest)); flex: none; padding: 1px 4px; font: 600 10px/normal var(--font-mono); color: var(--on-proto); background: var(--method-bg); border-radius: 3px; }
   .mt[data-protocol="rest"][data-method="POST" i], .mt[data-protocol="rest"][data-method="PATCH" i], .mt[data-protocol="rest"][data-method="PUT" i] { --method-bg: var(--proto-event); }
@@ -532,10 +541,13 @@
   .tline { position: absolute; top: 30px; height: 1.5px; background: var(--text-muted); }
   .tdot { position: absolute; top: 26px; width: 10px; height: 10px; margin-left: -5px; border-radius: 999px; background: var(--text-muted); }
   .tlabel { position: absolute; top: 2px; display: inline-flex; align-items: baseline; gap: 6px; padding: 0 4px; white-space: nowrap; font: 400 11px/16px var(--font-mono); color: inherit; background: var(--canvas); border: 0; border-radius: 4px; cursor: pointer; }
+  .tlabel.leftward { transform: translateX(-100%); }
   .tx { color: var(--text-secondary); }
   .tv { color: var(--text-muted); }
   .tv.missing { color: var(--danger); }
   .drop { position: absolute; top: 21px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; white-space: nowrap; font: 400 11px/16px var(--font-mono); color: var(--text-secondary); background: var(--canvas); border: 1px solid var(--border-strong); border-radius: 999px; }
+  /* The output column is the last one: its drops end at the right edge instead of overflowing it. */
+  .drop.out { left: auto !important; right: 0; transform: none; }
   .drop.idle { color: var(--text-muted); }
   .drop.bad { color: var(--danger); border-color: var(--danger); white-space: normal; text-align: center; border-radius: 10px; }
   .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
