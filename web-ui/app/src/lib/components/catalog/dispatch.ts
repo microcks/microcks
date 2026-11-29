@@ -210,3 +210,19 @@ export function scriptSample(lang: 'GROOVY' | 'JS', stateful: boolean): string {
     ? "def views = (store.get('views') ?: 0) + 1\nstore.put('views', views)\nrequestContext.views = views\nreturn mockRequest.getRequestParameter('name')"
     : "// Return the name of the example to serve.\nreturn mockRequest.getRequestParameter('name')";
 }
+
+const SCRIPT_DISPATCHERS = new Set(['SCRIPT', 'GROOVY', 'JS']);
+
+/** Whether the rule of this dispatcher is a script (Groovy or JavaScript) rather than criteria. */
+export const isScriptDispatcher = (dispatcher: string): boolean => SCRIPT_DISPATCHERS.has(dispatcher);
+
+/** One-line summary of a dispatcher rule: a script is told by its size, never printed in full. */
+export function ruleSummary(dispatcher: string, rule: string | undefined): string {
+  const text = (rule ?? '').trim();
+  if (!text) return '';
+  if (isScriptDispatcher(dispatcher)) {
+    const lines = text.split('\n').length;
+    return `script · ${lines} ${lines === 1 ? 'line' : 'lines'}`;
+  }
+  return text.replace(/\s+/g, ' ');
+}

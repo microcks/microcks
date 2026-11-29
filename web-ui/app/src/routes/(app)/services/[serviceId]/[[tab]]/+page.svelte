@@ -14,6 +14,7 @@
   import TestHistory from '#lib/components/testing/TestHistory.svelte';
   import { runConformance, summarize } from '#lib/components/testing/model.js';
   import SplitPane from '#lib/components/catalog/SplitPane.svelte';
+  import { isScriptDispatcher, ruleSummary } from '#lib/components/catalog/dispatch.js';
   import { buildSnippet, deriveInputSchema, exampleUrlPath, mcpBaseUrl, mcpServerName, mcpToolName, paramLines, requestHead, type SnippetFormat } from '#lib/components/catalog/snippets.js';
   import { fmt, formatDay, formatHourMinute, formatRelative, pluralize } from '#lib/format.js';
 
@@ -30,6 +31,7 @@
   const tab = $derived(TABS.includes(page.params.tab ?? '') ? (page.params.tab as string) : 'operations');
   const ops = $derived(detail?.operations ?? []);
   const currentOp = $derived(ops.find((o) => o.id === page.url.searchParams.get('op')) ?? ops[0]);
+  const dispatchRule = $derived(currentOp ? ruleSummary(currentOp.behavior.dispatcher, currentOp.behavior.rule) : '');
   const examples = $derived(currentOp?.examples ?? []);
   const selected = $derived(examples.find((e) => e.id === page.url.searchParams.get('example')) ?? examples[0]);
   const fromContract = $derived(examples.filter((e) => !e.aiGenerated));
@@ -214,11 +216,17 @@
         </div>
 
         <div class="dispatch-strip">
-          <span class="dispatch-strip-item"><span class="dispatch-strip-key">Dispatcher</span><span class="dispatch-strip-value">{currentOp.behavior.dispatcher}{currentOp.behavior.rule ? ` · rule: ${currentOp.behavior.rule}` : ''}</span></span>
+          <span class="dispatch-strip-item dispatch-strip-dispatcher"><span class="dispatch-strip-key">Dispatcher</span><span class="dispatch-strip-value">{currentOp.behavior.dispatcher}</span>{#if dispatchRule}<span class="dispatch-strip-rule" title={currentOp.behavior.rule}>{dispatchRule}</span>{/if}</span>
           <span class="dispatch-strip-sep" aria-hidden="true"></span>
           <span class="dispatch-strip-item"><span class="dispatch-strip-key">Delay</span><span class="dispatch-strip-value">{currentOp.behavior.delayMs} ms</span><span class="dispatch-strip-key">{currentOp.behavior.delayStrategy}</span></span>
           <Button size="sm" variant="secondary" icon="pencil" class="dispatch-strip-edit" href={`/services/${svc!.id}/operations/${currentOp.id}`}>Edit behavior</Button>
         </div>
+        {#if dispatchRule && isScriptDispatcher(currentOp.behavior.dispatcher)}
+          <details class="dispatch-script">
+            <summary>Show dispatcher script</summary>
+            <CodeBlock code={currentOp.behavior.rule} language={String(currentOp.behavior.dispatcher) === 'JS' ? 'javascript' : 'groovy'} lineNumbers maxHeight={360} copy />
+          </details>
+        {/if}
 
         <!-- Workflows of the imported Arazzo documents that call this API (feature/arazzo S12). Hidden on placeholder data. -->
         {#if usages}
