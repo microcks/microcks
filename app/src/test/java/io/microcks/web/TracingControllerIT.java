@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
 import jakarta.inject.Inject;
 import io.microcks.testsupport.http.ParameterizedTypeReference;
+import io.microcks.testsupport.http.HttpEntity;
+import io.microcks.testsupport.http.HttpHeaders;
 import io.microcks.testsupport.http.HttpMethod;
 import io.microcks.testsupport.http.HttpStatus;
 import io.microcks.testsupport.http.ResponseEntity;
@@ -111,6 +113,25 @@ class TracingControllerIT extends AbstractBaseIT {
                .contains("Selected dispatcher and rules for this invocation")
                .contains("Received REST invocation GET /rest/pastry-details/1.0.0/pastry");
       }
+   }
+
+   @Test
+   @DisplayName("Should record a mock call whose caller did not sample its trace")
+   void shouldRecordACallOfAnUnsampledTrace() {
+      // Given - a caller with a trace it does not sample (traceparent flags 00, what a .NET client sends by default)
+      String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+      HttpHeaders headers = new HttpHeaders();
+      headers.set("traceparent", "00-" + traceId + "-00f067aa0ba902b7-00");
+
+      // When
+      ResponseEntity<String> response = restTemplate.exchange("/rest/pastry-details/1.0.0/pastry", HttpMethod.GET,
+            new HttpEntity<>(headers), String.class);
+      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+      // Then - Live traces have the call, in the trace of its caller
+      ResponseEntity<String> spans = restTemplate.getForEntity("/api/traces/" + traceId + "/spans", String.class);
+      assertThat(spans.getStatusCode()).isEqualTo(HttpStatus.OK);
+      assertThat(spans.getBody()).contains("/rest/pastry-details/1.0.0/pastry").contains("processInvocation");
    }
 
    @Test
