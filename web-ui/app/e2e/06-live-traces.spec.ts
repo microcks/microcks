@@ -39,3 +39,24 @@ test('a call to a mock appears in Live traces with what Microcks recorded', asyn
   for (const offset of offsets) expect(offset).toBeLessThan(1);
   await expectNoSimulation(page);
 });
+
+test('the calls of one trace its client did not sample are each shown and counted once', async ({ page, request }) => {
+  // A .NET client sends every call of a request in that request's trace, flagged not sampled (-00), and Microcks sends
+  // the whole trace again each time a call of it ends.
+  const traceparent = (span: string) => ({ traceparent: `00-5bf92f3577b34da6a3ce929d0e0e4736-${span}-00` });
+  expect((await request.get(`${MICROCKS}/rest/API+Pastry+-+2.0/2.0.0/pastry/Eclair Cafe`, { headers: traceparent('00f067aa0ba902b1') })).status()).toBe(200);
+  await page.goto('/');
+  await openFromMenu(page, 'Live traces');
+  await expect(page.getByRole('heading', { name: 'Latest calls' })).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect((await request.get(`${MICROCKS}/rest/API+Pastry+-+2.0/2.0.0/pastry/Millefeuille`, { headers: { ...traceparent('00f067aa0ba902b2'), 'user-agent': 'LateClient/1.0' } })).status()).toBe(200);
+  const list = page.getByRole('region', { name: 'Latest calls' });
+  await expect(list.getByRole('button', { name: /Millefeuille/ }).first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  // "newest first · 4 calls", or "newest first · 50 of 63 shown" when the list is cut: the second number is the total.
+  const listed = Number((await page.getByText(/newest first · \d+/).innerText()).match(/(\d+) (?:calls?|shown)$/)![1]);
+  const counted = Number((await page.locator('.tr2-stats > *').filter({ hasText: /^calls/ }).first().innerText()).match(/\d+/)![0]);
+  expect(counted).toBe(listed);
+  // A call received after the page opened is drawn too, with its client, even one the page had never seen.
+  await expect(page.getByRole('button', { name: /^Client LateClient/ })).toBeVisible();
+});

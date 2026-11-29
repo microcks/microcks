@@ -5,6 +5,7 @@
   import PageHeader from '#lib/components/PageHeader.svelte';
   import CallDetail from '#lib/components/observe/CallDetail.svelte';
   import CallGraph from '#lib/components/observe/CallGraph.svelte';
+  import { topologyOf } from '#lib/components/observe/span-mapping.js';
   import {
     workflowStep,
     workflowCallTitle,
@@ -52,7 +53,10 @@
   let now = $state(Date.now());
 
   function receive(call: TraceCall) {
-    if (streamed.some((c) => c.callId === call.callId) || pending.some((c) => c.callId === call.callId)) return;
+    // Microcks sends again the whole trace of a call each time one of its spans ends: a call the page opened with, or
+    // one it already received, is not counted twice (all the calls of a .NET client share the trace of its request).
+    const known = (c: TraceCall) => c.callId === call.callId;
+    if (topology?.history.some(known) || streamed.some(known) || pending.some(known)) return;
     if (paused) {
       pending = [call, ...pending].slice(0, MAX_CALLS);
       return;
@@ -112,17 +116,20 @@
   const shown = $derived(matching.slice(0, MAX_ROWS));
   const selected = $derived(selectedId ? pool.find((c) => c.callId === selectedId) : undefined);
 
-  const counts = $derived(topology ? flowCounts(topology, streamed) : { clientEdge: {}, exampleEdge: {} });
+  // The graph counts every call the page knows, those it opened with and those it received since: a call received
+  // after the page opened adds its client, its operation and its example, not only a count on an edge already drawn.
+  const graph = $derived(topology ? topologyOf(pool) : undefined);
+  const counts = $derived(graph ? flowCounts(graph, []) : { clientEdge: {}, exampleEdge: {} });
   const totalCalls = $derived(Object.values(counts.clientEdge).reduce((a, b) => a + b, 0));
   const noMatch = $derived(
-    topology
-      ? topology.exampleEdges
-          .filter((e) => !topology.examples.find((x) => x.id === e.to)?.ok)
+    graph
+      ? graph.exampleEdges
+          .filter((e) => !graph.examples.find((x) => x.id === e.to)?.ok)
           .reduce((a, e) => a + (counts.exampleEdge[`${e.from}>${e.to}`] ?? 0), 0)
       : 0
   );
   const mcpCalls = $derived(
-    topology ? topology.clientEdges.filter((e) => e.kind === 'MCP').reduce((a, e) => a + (counts.clientEdge[`${e.from}>${e.to}`] ?? 0), 0) : 0
+    graph ? graph.clientEdges.filter((e) => e.kind === 'MCP').reduce((a, e) => a + (counts.clientEdge[`${e.from}>${e.to}`] ?? 0), 0) : 0
   );
   const workflowCount = $derived(visible.filter((c) => c.baggage || c.sessionId).length);
   const flashCall = $derived(flashId ? pool.find((c) => c.callId === flashId) : undefined);
@@ -131,13 +138,13 @@
 
   const serviceOptions = $derived.by(() => {
     const seen = new Map<string, string>();
-    for (const e of topology?.endpoints ?? []) {
+    for (const e of graph?.endpoints ?? []) {
       const sample = pool.find((c) => c.serviceId === e.serviceId);
       seen.set(e.serviceId, sample?.serviceName ?? e.detail.split(' · ')[0]);
     }
     return [...seen];
   });
-  const focusNode = $derived([...(topology?.clients ?? []), ...(topology?.endpoints ?? []), ...(topology?.examples ?? [])].find((n) => n.id === focus));
+  const focusNode = $derived([...(graph?.clients ?? []), ...(graph?.endpoints ?? []), ...(graph?.examples ?? [])].find((n) => n.id === focus));
   const focusLabel = $derived(focusNode ? ('method' in focusNode ? `${focusNode.method} ${focusNode.label}` : focusNode.label) : '');
 
   function resetFilters() {
@@ -235,7 +242,7 @@
         </div>
       </div>
 
-      <CallGraph {topology} {counts} filter={{ serviceId, kind, status }} {focus} onFocus={(id) => (focus = focus === id ? '' : id)} flash={flashCall} />
+      <CallGraph topology={graph!} {counts} filter={{ serviceId, kind, status }} {focus} onFocus={(id) => (focus = focus === id ? '' : id)} flash={flashCall} />
 
       <div class="split-pane" style="--split-side: 400px; --split-side-max: none; --split-main: 560px">
         <section class="split-pane-main tr2-list" aria-labelledby="tr2-list-title">
