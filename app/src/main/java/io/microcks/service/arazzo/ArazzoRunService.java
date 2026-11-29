@@ -313,9 +313,12 @@ public class ArazzoRunService {
       }
       List<ResolvedSource> linked = sources.values().stream().filter(source -> source.api() != null).toList();
       Map<String, String> baseUrls = baseUrlsOf(document, workflowId, linked, implementations);
+      // The sources the run reaches: a source the workflow does not call, given no base URL, is left out.
+      List<ResolvedSource> reached = linked.stream().filter(source -> baseUrls.containsKey(source.link().sourceName()))
+            .toList();
       // The secret is for the implementations: a run sending no source to its implementation neither needs nor
       // keeps it.
-      boolean callsAnImplementation = linked.stream()
+      boolean callsAnImplementation = reached.stream()
             .anyMatch(source -> !onMocks(source.link().sourceName(), implementations));
       Secret secret = callsAnImplementation ? secretOf(implementations) : null;
       WorkflowResult run = new WorkflowResult();
@@ -324,7 +327,7 @@ public class ArazzoRunService {
       run.setDocumentVersion(document.getVersion());
       run.setWorkflowId(workflowId);
       run.setTarget(targetOf(implementations));
-      run.setSources(linked.stream()
+      run.setSources(reached.stream()
             .map(source -> new WorkflowSourceTarget(source.link().sourceName(), source.serviceId(),
                   source.link().apiName(), source.link().apiVersion(), baseUrls.get(source.link().sourceName())))
             .toList());
@@ -340,7 +343,7 @@ public class ArazzoRunService {
       WorkflowResult launched = workflowResultRepository.saveNumbered(run);
       try {
          arazzoMinionClient.launch(new ArazzoRunRequest(launched.getId(), workflowId,
-               arazzoDocumentService.contentOf(document), givenInputs, targets(linked, baseUrls, validateSchema),
+               arazzoDocumentService.contentOf(document), givenInputs, targets(reached, baseUrls, validateSchema),
                launched.getTimeout(), authorizationOf(secret), validateSchema));
       } catch (ArazzoMinionException ame) {
          log.warn("Run {} of workflow {} was not handed to the Arazzo minion: {} ({})", launched.getId(), workflowId,
@@ -366,7 +369,10 @@ public class ArazzoRunService {
             + URLEncoder.encode(source.link().apiVersion(), StandardCharsets.UTF_8);
    }
 
-   /** Where each linked source is called: its mocks, or the base URL of its implementation. */
+   /**
+    * Where each linked source is called: its mocks, or the base URL of its implementation. A source sent to its
+    * implementation that the workflow does not call needs no base URL: it is then left out of the run.
+    */
    private static Map<String, String> baseUrlsOf(WorkflowDocument document, String workflowId,
          List<ResolvedSource> linked, WorkflowRunImplementations implementations) throws WorkflowRunRefusedException {
       if (implementations != null && implementations.mixed()) {
@@ -374,9 +380,14 @@ public class ArazzoRunService {
       } else if (implementations != null) {
          requireLinkedSources(document, workflowId, linked, implementations.baseUrls().keySet());
       }
+      List<String> called = document.calls(workflowId).stream().map(WorkflowStepOperation::sourceName).toList();
       Map<String, String> baseUrls = new LinkedHashMap<>();
       for (ResolvedSource source : linked) {
          String sourceName = source.link().sourceName();
+         if (!onMocks(sourceName, implementations) && !called.contains(sourceName)
+               && isBlank(implementations.baseUrls().get(sourceName))) {
+            continue;
+         }
          baseUrls.put(sourceName, onMocks(sourceName, implementations) ? mocksOf(source)
                : implementationOf(workflowId, sourceName, implementations.baseUrls().get(sourceName)));
       }
@@ -433,6 +444,10 @@ public class ArazzoRunService {
                   + " is sent to its mocks and given the base URL of an implementation");
          }
       }
+   }
+
+   private static boolean isBlank(String value) {
+      return value == null || value.isBlank();
    }
 
    /** The names of the first collection, then those of the second it does not hold. */

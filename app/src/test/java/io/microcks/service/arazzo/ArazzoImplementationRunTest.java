@@ -63,7 +63,8 @@ class ArazzoImplementationRunTest {
    private static final String PASTRY_IMPLEMENTATION = "http://localhost:8080";
    /** The inputs each workflow needs to be launched. */
    private static final Map<String, Map<String, Object>> INPUTS = Map.of("placeOrder", Map.of("customerId", "c-42"),
-         "readThenReprice", Map.of("pastry", "Eclair Cafe", "newPrice", 2.6));
+         "readThenReprice", Map.of("pastry", "Eclair Cafe", "newPrice", 2.6), "searchThenRead",
+         Map.of("name", "Laurent"));
 
    @Inject
    private ArazzoRunService arazzoRunService;
@@ -110,6 +111,31 @@ class ArazzoImplementationRunTest {
             minion.requests().get(0).sources());
       assertNull(minion.requests().get(0).secret());
       assertEquals(WorkflowRunTarget.IMPLEMENTATIONS, run.getTarget());
+   }
+
+   /** A source the workflow does not call needs no base URL: the run leaves it out. */
+   @Test
+   void aSourceTheWorkflowDoesNotCallNeedsNoBaseUrl() throws Exception {
+      WorkflowDocument document = orderFulfilmentIsImportedAndLinked();
+
+      WorkflowResult run = launch(document, "searchThenRead",
+            new WorkflowRunImplementations(Map.of("customerApi", CUSTOMERS), null));
+
+      assertEquals(List.of("customerApi"), List.copyOf(minion.requests().get(0).sources().keySet()));
+      assertEquals(CUSTOMERS, minion.requests().get(0).sources().get("customerApi").baseUrl());
+      assertEquals(List.of("customerApi"), run.getSources().stream().map(WorkflowSourceTarget::sourceName).toList());
+   }
+
+   /** A base URL given for a source the workflow does not call is still accepted, as before. */
+   @Test
+   void aBaseUrlForASourceTheWorkflowDoesNotCallIsAccepted() throws Exception {
+      WorkflowDocument document = orderFulfilmentIsImportedAndLinked();
+
+      WorkflowResult run = launch(document, "searchThenRead",
+            new WorkflowRunImplementations(baseUrls("customerApi", CUSTOMERS, "orderApi", ORDERS), null));
+
+      assertEquals(WorkflowRunTarget.IMPLEMENTATIONS, run.getTarget());
+      assertEquals(CUSTOMERS, minion.requests().get(0).sources().get("customerApi").baseUrl());
    }
 
    @Test
