@@ -26,39 +26,54 @@ export function exampleUrlPath(pathTemplate: string, params: Record<string, stri
   return query.length ? `${path}?${query.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')}` : path;
 }
 
-function compactBody(body: string | undefined): string {
+/** The body as indented JSON, aligned under the curl options; a body that is not JSON is kept as is. */
+function curlBody(body: string | undefined): string {
   if (!body) return '';
+  let text = body;
   try {
-    return JSON.stringify(JSON.parse(body));
+    text = JSON.stringify(JSON.parse(body), null, 2).replace(/\n/g, '\n  ');
   } catch {
-    return body;
+    // not JSON: sent as written
   }
+  return text.replace(/'/g, "'\\''");
 }
 
 export function curlSnippet(spec: SnippetSpec): string {
   const url = `${spec.mockBase}${exampleUrlPath(spec.pathTemplate, spec.example.request.params)}`;
-  const body = compactBody(spec.example.request.body);
+  const body = curlBody(spec.example.request.body);
   return (
     `curl -X ${spec.method} '${url}' \\\n  -H 'Accept: application/json'` +
     (body ? ` \\\n  -H 'Content-Type: application/json' \\\n  -d '${body}'` : '')
   );
 }
 
+const shellQuote = (text: string) => `'${text.replace(/'/g, "'\\''")}'`;
+
+/** One HTTPie request item per line: a string field as k=v, any other value as k:= indented JSON. */
+function httpieItems(body: string | undefined): string[] {
+  if (!body) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return [`--raw ${shellQuote(body)}`];
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return [`--raw ${shellQuote(JSON.stringify(parsed, null, 2).replace(/\n/g, '\n  '))}`];
+  }
+  return Object.entries(parsed).map(([k, v]) =>
+    typeof v === 'string' ? shellQuote(`${k}=${v}`) : `${k}:=${shellQuote(JSON.stringify(v, null, 2).replace(/\n/g, '\n  '))}`,
+  );
+}
+
 export function httpieSnippet(spec: SnippetSpec): string {
   const { path, query } = splitParams(spec.pathTemplate, spec.example.request.params);
-  const extras = query.map(([k, v]) => ` ${k}==${v}`).join('');
-  let json = '';
-  if (spec.example.request.body) {
-    try {
-      const body = JSON.parse(spec.example.request.body) as Record<string, unknown>;
-      json = Object.entries(body)
-        .map(([k, v]) => ` ${k}:=${JSON.stringify(v)}`)
-        .join('');
-    } catch {
-      json = '';
-    }
-  }
-  return `http ${spec.method} '${spec.mockBase}${path}' Accept:application/json${extras}${json}`;
+  const items = [
+    'Accept:application/json',
+    ...query.map(([k, v]) => shellQuote(`${k}==${v}`)),
+    ...httpieItems(spec.example.request.body),
+  ];
+  return [`http ${spec.method} ${shellQuote(`${spec.mockBase}${path}`)}`, ...items].join(' \\\n  ');
 }
 
 export function mcpSnippet(spec: SnippetSpec): string {
