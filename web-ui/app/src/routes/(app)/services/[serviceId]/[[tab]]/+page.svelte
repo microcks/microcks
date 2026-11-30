@@ -14,18 +14,24 @@
   import TestHistory from '#lib/components/testing/TestHistory.svelte';
   import { runConformance, summarize } from '#lib/components/testing/model.js';
   import SplitPane from '#lib/components/catalog/SplitPane.svelte';
+  import { isScriptDispatcher, ruleSummary } from '#lib/components/catalog/dispatch.js';
   import { buildSnippet, deriveInputSchema, exampleUrlPath, mcpBaseUrl, mcpServerName, mcpToolName, paramLines, requestHead, type SnippetFormat } from '#lib/components/catalog/snippets.js';
   import { fmt, formatDay, formatHourMinute, formatRelative, pluralize } from '#lib/format.js';
 
   let { data } = $props();
 
   const TABS = ['operations', 'properties', 'tests'];
-  const SHOW_WORKFLOW_USAGE = false;
+  /** Workflows calling this API, read from the Arazzo documents; undefined when only placeholder data is available. */
+  const usages = $derived(data.usages);
+  const callsOp = (s: { method: string; path: string; calls: boolean }) =>
+    s.calls && !!currentOp && s.method.toUpperCase() === currentOp.method.toUpperCase() && s.path === currentOp.path;
+  const opSteps = $derived((usages ?? []).flatMap((u) => u.steps.filter(callsOp).map((s) => ({ ref: `${u.workflowId}.${s.stepId}`, operationId: s.operationId }))));
   const detail = $derived(data.detail);
   const svc = $derived(detail?.service);
   const tab = $derived(TABS.includes(page.params.tab ?? '') ? (page.params.tab as string) : 'operations');
   const ops = $derived(detail?.operations ?? []);
   const currentOp = $derived(ops.find((o) => o.id === page.url.searchParams.get('op')) ?? ops[0]);
+  const dispatchRule = $derived(currentOp ? ruleSummary(currentOp.behavior.dispatcher, currentOp.behavior.rule) : '');
   const examples = $derived(currentOp?.examples ?? []);
   const selected = $derived(examples.find((e) => e.id === page.url.searchParams.get('example')) ?? examples[0]);
   const fromContract = $derived(examples.filter((e) => !e.aiGenerated));
@@ -210,17 +216,55 @@
         </div>
 
         <div class="dispatch-strip">
-          <span class="dispatch-strip-item"><span class="dispatch-strip-key">Dispatcher</span><span class="dispatch-strip-value">{currentOp.behavior.dispatcher}{currentOp.behavior.rule ? ` · rule: ${currentOp.behavior.rule}` : ''}</span></span>
+          <span class="dispatch-strip-item dispatch-strip-dispatcher"><span class="dispatch-strip-key">Dispatcher</span><span class="dispatch-strip-value">{currentOp.behavior.dispatcher}</span>{#if dispatchRule}<span class="dispatch-strip-rule" title={currentOp.behavior.rule}>{dispatchRule}</span>{/if}</span>
           <span class="dispatch-strip-sep" aria-hidden="true"></span>
           <span class="dispatch-strip-item"><span class="dispatch-strip-key">Delay</span><span class="dispatch-strip-value">{currentOp.behavior.delayMs} ms</span><span class="dispatch-strip-key">{currentOp.behavior.delayStrategy}</span></span>
           <Button size="sm" variant="secondary" icon="pencil" class="dispatch-strip-edit" href={`/services/${svc!.id}/operations/${currentOp.id}`}>Edit behavior</Button>
         </div>
+        {#if dispatchRule && isScriptDispatcher(currentOp.behavior.dispatcher)}
+          <details class="dispatch-script">
+            <summary>Show dispatcher script</summary>
+            <CodeBlock code={currentOp.behavior.rule} language={String(currentOp.behavior.dispatcher) === 'JS' ? 'javascript' : 'groovy'} lineNumbers maxHeight={360} copy />
+          </details>
+        {/if}
 
-        <!-- Hidden for now (see IDEAS.md M2-009): re-enable by setting SHOW_WORKFLOW_USAGE to true. -->
-        {#if SHOW_WORKFLOW_USAGE}
+        <!-- Workflows of the imported Arazzo documents that call this API (feature/arazzo S12). Hidden on placeholder data. -->
+        {#if usages}
         <div role="group" aria-labelledby="wf-used-title" class="wf-usage">
-          <div class="wf-usage-head"><h3 id="wf-used-title"><Icon name="dispatcher" size={15} />Used in 0 workflows</h3></div>
-          <span class="wf-usage-line"><span class="wf-usage-op">{currentOp.method} {currentOp.path}</span> is not called by any workflow step. Workflows are not part of this preview.</span>
+          <div class="wf-usage-head">
+            <h3 id="wf-used-title"><Icon name="dispatcher" size={15} />Used in {pluralize(usages.length, 'workflow')}</h3>
+            <a href="/workflows">All workflows</a>
+          </div>
+          <span class="wf-usage-line">
+            <span class="wf-usage-op">{currentOp.method} {currentOp.path}</span>
+            {opSteps.length === 0
+              ? 'is not called by any workflow step.'
+              : `is called by ${pluralize(opSteps.length, 'workflow step')}: ${opSteps.map((s) => s.ref).join(', ')} (operationId ${opSteps[0].operationId}).`}
+          </span>
+          <ul class="wf-usage-list">
+            {#each usages as u (u.documentId + '/' + u.workflowId)}
+              <li>
+                <a href={`/workflows/${u.documentId}/${u.workflowId}`} class="wf-usage-name">{u.summary}</a>
+                <span class="wf-usage-steps">
+                  {#each u.steps as s (s.stepId)}
+                    {@const on = callsOp(s)}
+                    <span class="wf-usage-step" data-on={on ? '' : undefined} title={`operationId: ${s.operationId}${on ? ' · calls this operation' : ''}`}>
+                      {s.stepId}<span class="sr-only"> (operationId {s.operationId}{on ? ', calls this operation' : ''})</span>
+                    </span>
+                  {/each}
+                </span>
+                {#if u.lastRun}
+                  <span class="wf-usage-result" data-tone={u.lastRun.status === 'SUCCESS' ? 'passed' : u.lastRun.status === 'FAILURE' ? 'failed' : undefined}>
+                    <Icon name={u.lastRun.status === 'SUCCESS' ? 'check-circle' : u.lastRun.status === 'FAILURE' ? 'x-circle' : 'running'} size={13} />
+                    Run #{u.lastRun.number} · {formatRelative(u.lastRun.startedAt)}
+                  </span>
+                {:else}
+                  <span class="wf-usage-result"><Icon name="never-tested" size={13} />Never run</span>
+                {/if}
+              </li>
+            {/each}
+            {#if usages.length === 0}<li class="wf-usage-empty">No workflow calls this service.</li>{/if}
+          </ul>
         </div>
         {/if}
 

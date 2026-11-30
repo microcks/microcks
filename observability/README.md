@@ -25,6 +25,23 @@ Optionally, you may override this following environment variables to fit your en
 
 The above environment variables may be easily setup via the Microcks Helm Chart or Operator using the `microcks.env` properties.
 
+### Microcks 2.0 (Quarkus) and the Arazzo minion
+
+The Quarkus app and the Arazzo minion read the standard variables directly:
+
+* `OTEL_EXPORTER_OTLP_ENDPOINT` (default `http://localhost:4317`, gRPC): where the spans are exported.
+* `OTEL_SERVICE_NAME` (default `microcks` for the app, `microcks-arazzo-minion` for the minion).
+* `OTEL_SDK_DISABLED=true` turns tracing off in the minion. Keep it on in the app: Live traces read the spans it records.
+* Any `QUARKUS_OTEL_*` variable also applies (for instance `QUARKUS_OTEL_TRACES_SAMPLER_ARG`).
+
+A workflow run is one trace: the request that launches it on Microcks, the run in the Arazzo minion, each call of its
+steps to the mocks (with the `workflow.run.id`, `workflow.step.id` and `workflow.attempt` attributes) and the reports of
+the minion back to Microcks. A quick local collector and UI:
+
+```
+docker run -d --name jaeger -p 16686:16686 -p 4317:4317 jaegertracing/all-in-one:1.62.0
+```
+
 ## Grafana dashboard
 
 You can find a Grafana dashboard for Microcks in the `./dashboards/microcks-overview.json` file. You'll get here detailed performance

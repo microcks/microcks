@@ -1,9 +1,8 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
-  import { ApiBadge, Button, Callout, Chip, Choice, Facts, Field, Input, Select } from '@microcks/deep-ink';
+  import { ApiBadge, Button, Callout, Choice, Facts, Field, Input, Select } from '@microcks/deep-ink';
   import PageHeader from '#lib/components/PageHeader.svelte';
-  import DemoFlag from '#lib/components/workflows/DemoFlag.svelte';
   import RunApiPanel from './RunApiPanel.svelte';
   import RunBadges from './RunBadges.svelte';
   import RunMeta from './RunMeta.svelte';
@@ -111,10 +110,15 @@
     }
   }
 
-  const TARGETS: { value: RunTargetKind; label: string; proposed?: boolean; description: string }[] = [
-    { value: 'mocks', label: 'Microcks mocks', description: 'Each step calls the mocks of its linked API, for example /rest/API+Pastry/2.0. Checks that the mock examples form a coherent scenario.' },
+  /** The mock base path of the API the first source is linked to, as Microcks serves it (/rest/<name>/<version>). */
+  const mockExample = untrack(() => {
+    const linked = Object.values(setup.services)[0];
+    return linked ? `/rest/${encodeURIComponent(linked.name).replace(/%20/g, '+')}/${encodeURIComponent(linked.version)}` : undefined;
+  });
+  const TARGETS: { value: RunTargetKind; label: string; description: string }[] = [
+    { value: 'mocks', label: 'Microcks mocks', description: `Each step calls the mocks of its linked API${mockExample ? `, for example ${mockExample}` : ''}. Checks that the mock examples form a coherent scenario.` },
     { value: 'implementations', label: 'Implementations', description: 'Each step calls the base URL you set per source description. Checks the real services against the workflow.' },
-    { value: 'mixed', label: 'Mixed', proposed: true, description: 'Per source description: its mocks or its implementation URL.' }
+    { value: 'mixed', label: 'Mixed', description: 'Per source description: its mocks or its implementation URL.' }
   ];
   const targetLabel = $derived(TARGETS.find((t) => t.value === target)?.label ?? '');
   const documentLabel = `${document.title} ${document.version}`;
@@ -139,7 +143,9 @@
     ...(target !== 'mocks'
       ? { implementations: target === 'implementations' ? baseUrls : Object.fromEntries(Object.entries(baseUrls).filter(([k]) => effectivePer(k) === 'implementation')) }
       : {}),
-    ...(request.secret ? { secretName: request.secret } : {}),
+    ...(target === 'mixed' ? { target: { kind: 'mixed' as const, perSource: Object.fromEntries(sources.map((name) => [name, effectivePer(name)])) } } : {}),
+    // As the BFF sends it: the secret is for the implementations, so a mixed run with none of them leaves it out.
+    ...(request.secret && (target !== 'mixed' || usesImplementation) ? { secretName: request.secret } : {}),
     validateSchema: validate,
     ...(example ? { example } : {})
   });
@@ -160,7 +166,6 @@
     <RunBadges workflowId={workflow.workflowId} {documentLabel} href={workflowTo}>
       {#snippet chip()}<ApiBadge label="status" value="not started" icon="circle" />{/snippet}
     </RunBadges>
-    <DemoFlag />
   {/snippet}
   <RunMeta
     class="wfr-run-meta"
@@ -168,8 +173,7 @@
       { term: 'Document', kind: 'url', value: document.file, href: workflowPath(document.id, workflow.workflowId, 'source') },
       { term: 'Run against', value: targetLabel },
       { term: 'Started', value: 'not yet' },
-      { term: 'Elapsed', value: '—' },
-      { term: 'Launched by', value: 'MA' }
+      { term: 'Elapsed', value: '—' }
     ]}
   />
 </PageHeader>
@@ -190,14 +194,19 @@
             <Select
               {...c}
               class="wfr-mono-control"
-              value={workflow.workflowId}
+              value={`${document.id}/${workflow.workflowId}`}
               onchange={(e) => {
-                const w = setup.workflows.find((x) => x.workflowId === e.currentTarget.value);
+                const w = setup.workflows.find((x) => `${x.documentId}/${x.workflowId}` === e.currentTarget.value);
                 if (w) goto(runSetupPath(w.documentId, w.workflowId));
               }}
             >
-              {#each setup.workflows as w (`${w.documentId}/${w.workflowId}`)}
-                <option value={w.workflowId}>{w.workflowId} · {w.steps.length} steps{w.runnability.runnable ? '' : ' · not runnable'}</option>
+              <!-- Two documents can both define placeOrder: the options are grouped by document and keyed by both ids. -->
+              {#each setup.documents.filter((d) => setup.workflows.some((w) => w.documentId === d.id)) as d (d.id)}
+                <optgroup label="{d.title} {d.version}">
+                  {#each setup.workflows.filter((w) => w.documentId === d.id) as w (w.workflowId)}
+                    <option value={`${d.id}/${w.workflowId}`}>{w.workflowId} · {w.steps.length} step{w.steps.length === 1 ? "" : "s"}{w.runnability.runnable ? '' : ' · not runnable'}</option>
+                  {/each}
+                </optgroup>
               {/each}
             </Select>
           {/snippet}
@@ -212,18 +221,14 @@
         <div class="wfr-target-grid">
           {#each TARGETS as t (t.value)}
             <Choice kind="radio" variant="card" name="run-target" value={t.value} bind:group={targetValue}>
-              {#snippet label()}
-                {t.label}
-                {#if t.proposed}<Chip size="sm" variant="dashed" tone="warning" class="wfr-proposed">Proposed · beyond POC</Chip>{/if}
-              {/snippet}
+              {#snippet label()}{t.label}{/snippet}
               {#snippet description()}{t.description}{/snippet}
             </Choice>
           {/each}
         </div>
         {#if target === 'mixed'}
           <p class="wfr-muted">
-            Proposal beyond the POC: the POC sends every source to its mocks or every source to its implementation. Mixed lets a workflow spanning several APIs hit one real service while
-            Microcks mocks the others, e.g. <span class="wfr-mono">compare-prices</span> with apiPastry on staging and apiPastryV1 on its mocks.
+            Each source goes to its mocks or to its implementation: a workflow spanning several APIs hits one real service while Microcks mocks the others. The secret, if any, is sent to the implementations only.
           </p>
         {/if}
 
@@ -273,7 +278,7 @@
             {/if}
             {#if usesImplementation}
               <div class="wfr-source-secret">
-                <Field label="Secret" help="Every call carries the authorization this secret defines, as in contract tests." class="wfr-field wfr-w-320">
+                <Field label="Secret" help={target === 'mixed' ? 'Every call to an implementation carries the authorization this secret defines, as in contract tests; the calls to the mocks never do.' : 'Every call carries the authorization this secret defines, as in contract tests.'} class="wfr-field wfr-w-320">
                   {#snippet children(c)}
                     <Select {...c} class="wfr-mono-control" bind:value={secret}>
                       <option value="">No secret</option>
@@ -292,7 +297,9 @@
         <Field
           label="Example"
           class="wfr-field wfr-w-420"
-          help={`Recorded in ${document.file.replace(/\.arazzo\.yaml$/, '.arazzo-sources.yaml')}. Picking one fills the inputs; the run is then judged on it.`}
+          help={setup.examples.length === 0
+            ? 'No example is recorded for this workflow: enter the inputs.'
+            : `Recorded in the ArazzoExamples of ${document.title} ${document.version}. Picking one fills the inputs; the run is then judged on it.`}
         >
           {#snippet children(c)}
             <Select {...c} value={example} onchange={(e) => pickExample(e.currentTarget.value)}>
@@ -305,23 +312,17 @@
           <div class="wfr-inputs">
             {#each workflow.inputs as input (input.name)}
               <Field class="wfr-field wfr-input-field" error={errorOf(`input.${input.name}`)} help={helpOf(input.name)}>
-                {#snippet label()}<span class="wfr-mono wfr-strong">{input.name}</span> <span class="wfr-label-type">{input.name === 'size' ? 'string · S | M | L' : input.type}</span>{/snippet}
+                {#snippet label()}<span class="wfr-mono wfr-strong">{input.name}</span> <span class="wfr-label-type">{input.type}</span>{/snippet}
                 {#snippet children(c)}
-                  {#if input.name === 'size'}
-                    <Select {...c} class="wfr-mono-control" value={inputs[input.name] ?? 'M'} onchange={(e) => setInput(input.name, e.currentTarget.value)}>
-                      {#each ['S', 'M', 'L'] as s (s)}<option>{s}</option>{/each}
-                    </Select>
-                  {:else}
-                    <Input
-                      {...c}
-                      class="wfr-mono-control"
-                      inputmode={input.type === 'number' ? 'decimal' : undefined}
-                      spellcheck={false}
-                      autocomplete="off"
-                      value={inputs[input.name] ?? ''}
-                      oninput={(e) => setInput(input.name, e.currentTarget.value)}
-                    />
-                  {/if}
+                  <Input
+                    {...c}
+                    class="wfr-mono-control"
+                    inputmode={input.type === 'number' ? 'decimal' : undefined}
+                    spellcheck={false}
+                    autocomplete="off"
+                    value={inputs[input.name] ?? ''}
+                    oninput={(e) => setInput(input.name, e.currentTarget.value)}
+                  />
                 {/snippet}
               </Field>
             {/each}
@@ -414,7 +415,8 @@
     <RunApiPanel
       hint="Launches the same run as the form above."
       documentApiId={document.apiId}
-      {documentLabel}
+        documentTitle={document.title}
+        documentVersion={document.version}
       workflowId={workflow.workflowId}
       mockUrl={workflow.mockUrl}
       mixed={target === 'mixed'}

@@ -1,11 +1,11 @@
 import { stoppedStep, verdictExplanation } from './describe.js';
 import { schemaName } from './inspector.js';
-import type { ArazzoDocument, Workflow, WorkflowRun } from './types.js';
+import type { WorkflowDocument, Workflow, WorkflowRun } from './types.js';
 
 export const WEEK_MS = 7 * 24 * 3600_000;
 
 /** "Synced 12 min ago" from the document origin "Synced 12 min ago from GitHub". */
-export function syncedText(document: Pick<ArazzoDocument, 'origin'>): string | undefined {
+export function syncedText(document: Pick<WorkflowDocument, 'origin'>): string | undefined {
   return document.origin.startsWith('Synced') ? document.origin.replace(/ from .*$/, '') : undefined;
 }
 

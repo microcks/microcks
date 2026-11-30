@@ -8,8 +8,11 @@
     "dev": "vite dev --host 127.0.0.1 --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "node --test --experimental-strip-types src/lib/workflows/*.test.ts src/lib/components/observe/*.test.ts src/lib/components/catalog/*.test.ts",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "e2e": "playwright test",
+    "seed": "node scripts/seed-workflows.mjs"
   },
   "dependencies": {
     "@fontsource/alegreya-sans-sc": "5.2.5",
@@ -23,6 +26,7 @@
     "yaml": "2.8.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.55.0",
     "@sveltejs/adapter-node": "6.0.0",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "@tailwindcss/vite": "4.3.0",

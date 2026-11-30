@@ -26,8 +26,6 @@ export const DEMO_RECENT_TESTS = [
   { id: 'demo-3', label: 'Conformance · AsyncAPI', result: 'passed', when: 'yesterday' }
 ];
 
-export const DEMO_TRACE_STATUS = [200, 200, 201, 404, 200];
-
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 function vary(body: string, i: number): string {

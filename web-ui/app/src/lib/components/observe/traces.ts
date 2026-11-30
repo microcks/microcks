@@ -3,10 +3,20 @@ import type { Protocol } from '#lib/types.js';
 /** Which way a mock call went: a REST call, an MCP tool call or an event. */
 export type TraceKind = 'REST' | 'MCP' | 'EVENT';
 
-/** One mock call, as shown in Live traces. */
+/** Something Microcks did while answering a call: an event of its spans. */
+export interface TraceEvent {
+  /** When, as an ISO date: shown in the viewer's time zone. */
+  at: string;
+  text: string;
+}
+
+/** One mock call, as shown in Live traces: what Microcks recorded in the spans of the call. */
 export interface TraceCall {
   seq: number;
   callId: string;
+  /** W3C ids of the call, as recorded by Microcks. */
+  traceId: string;
+  spanId: string;
   at: string;
   serviceId: string;
   serviceName: string;
@@ -19,7 +29,7 @@ export interface TraceCall {
   operationId?: string;
   /** W3C baggage when the call belongs to an Arazzo run. */
   baggage?: string;
-  arazzoRun?: number;
+  workflowRun?: number;
   workflowName?: string;
   kind: TraceKind;
   clientId: string;
@@ -35,6 +45,8 @@ export interface TraceCall {
   sessionId?: string;
   rawRequest: string;
   rawResponse: string;
+  /** The events of the spans of the call, in order. */
+  events: TraceEvent[];
 }
 
 export interface TopologyClient {
@@ -69,7 +81,7 @@ export interface TopologyEdge {
   from: string;
   to: string;
   kind?: TraceKind;
-  /** Calls in the last hour when the page opens. */
+  /** Calls Microcks recorded when the page opens. */
   base: number;
 }
 
@@ -86,7 +98,7 @@ export interface TraceFilter {
   serviceId?: string;
   kind?: TraceKind;
   status?: 'ok' | 'error';
-  arazzoOnly?: boolean;
+  workflowOnly?: boolean;
   runId?: string;
 }
 
@@ -104,21 +116,22 @@ export function parseRunParam(value: string | null | undefined): string | undefi
   } catch {
     return undefined;
   }
-  const id = /microcks-arazzo-run=([^,;\s]+)/.exec(trimmed)?.[1] ?? trimmed;
+  const id = /microcks-workflow-run=([^,;\s]+)/.exec(trimmed)?.[1] ?? trimmed;
   return /^[A-Za-z0-9_-]+$/.test(id) ? id : undefined;
 }
 
-export const arazzoRunId = (c: Pick<TraceCall, 'baggage'>) =>
-  c.baggage ? /microcks-arazzo-run=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
-export const arazzoStep = (c: Pick<TraceCall, 'baggage'>) =>
-  c.baggage ? /microcks-arazzo-step=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
-export const arazzoWorkflow = (c: Pick<TraceCall, 'baggage'>) =>
-  c.baggage ? /microcks-arazzo-workflow=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
-export const arazzoAttempt = (c: Pick<TraceCall, 'baggage'>) =>
-  c.baggage ? /microcks-arazzo-attempt=(\d+)/.exec(c.baggage)?.[1] : undefined;
+export const workflowRunId = (c: Pick<TraceCall, 'baggage'>) =>
+  c.baggage ? /microcks-workflow-run=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
+export const workflowStep = (c: Pick<TraceCall, 'baggage'>) =>
+  c.baggage ? /microcks-workflow-step=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
+export const workflowIdOf = (c: Pick<TraceCall, 'baggage'>) =>
+  c.baggage ? /microcks-workflow-id=([^,;\s]+)/.exec(c.baggage)?.[1] : undefined;
+export const workflowAttempt = (c: Pick<TraceCall, 'baggage'>) =>
+  c.baggage ? /microcks-workflow-attempt=(\d+)/.exec(c.baggage)?.[1] : undefined;
 
-export function arazzoTitle(c: TraceCall): string {
-  return `From workflow ${c.workflowName ?? arazzoWorkflow(c) ?? ''} · run #${c.arazzoRun ?? ''} · step ${arazzoStep(c) ?? ''} · attempt ${arazzoAttempt(c) ?? '1'}`;
+export function workflowCallTitle(c: TraceCall): string {
+  const run = c.workflowRun !== undefined ? `#${c.workflowRun}` : (workflowRunId(c) ?? '').slice(0, 8);
+  return `From workflow ${c.workflowName ?? workflowIdOf(c) ?? ''} · run ${run} · step ${workflowStep(c) ?? ''} · attempt ${workflowAttempt(c) ?? '1'}`;
 }
 
 export function matchesTraceFilter(call: TraceCall, f: TraceFilter): boolean {
@@ -126,8 +139,8 @@ export function matchesTraceFilter(call: TraceCall, f: TraceFilter): boolean {
   if (f.kind && call.kind !== f.kind) return false;
   if (f.status === 'ok' && call.status >= 400) return false;
   if (f.status === 'error' && call.status < 400) return false;
-  if (f.arazzoOnly && !call.baggage && !call.sessionId) return false;
-  if (f.runId && arazzoRunId(call) !== f.runId) return false;
+  if (f.workflowOnly && !call.baggage && !call.sessionId) return false;
+  if (f.runId && workflowRunId(call) !== f.runId) return false;
   return true;
 }
 
@@ -141,45 +154,16 @@ export function statusLabel(call: Pick<TraceCall, 'status' | 'kind'>): string {
   return String(call.status);
 }
 
+/** The time of a call in the viewer's own time zone, to the millisecond ("23:54:17.720"). */
 export function clockTime(iso: string): string {
   const d = new Date(iso);
   const two = (n: number, w = 2) => String(n).padStart(w, '0');
-  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}.${two(d.getUTCMilliseconds(), 3)}`;
-}
-
-const hex = (n: number) => ((n * 2654435761) >>> 0).toString(16).padStart(8, '0');
-
-/** Deterministic W3C trace and span ids for a call. */
-export function traceIds(seq: number): { traceId: string; spanId: string } {
-  return { traceId: hex(seq) + hex(seq + 7) + hex(seq + 13) + hex(seq + 29), spanId: hex(seq + 3) + hex(seq + 5) };
+  return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${two(d.getMilliseconds(), 3)}`;
 }
 
 /** Span events of a call (what Microcks did), in order. */
-export function traceEvents(call: TraceCall): { at: string; text: string }[] {
-  const base = new Date(call.at).getTime();
-  const at = (offset: number) => clockTime(new Date(base + offset).toISOString());
-  const events =
-    call.kind === 'EVENT'
-      ? [
-          { at: at(0), text: `message produced · SUBSCRIBE ${call.endpointLabel}` },
-          { at: at(1), text: `example selected · ${call.exampleName ?? 'none'}` },
-          { at: at(1), text: `published to ${call.path}` }
-        ]
-      : [
-          {
-            at: at(0),
-            text: `invocation received · ${call.kind === 'MCP' ? `tools/call ${call.mcpTool ?? ''}` : `${call.method} ${call.endpointLabel}`}`
-          },
-          { at: at(1), text: `dispatcher ${call.dispatcher.split(' ·')[0]} · criteria ${call.criteria}` },
-          { at: at(1), text: isMiss(call) ? 'no response found for criteria' : `response selected · ${call.exampleName ?? 'none'}` },
-          { at: at(call.ms), text: `response sent · ${call.status}` }
-        ];
-  const run = call.baggage
-    ? /microcks-arazzo-workflow=([^,]+),microcks-arazzo-step=([^,]+),microcks-arazzo-attempt=(\d+)/.exec(call.baggage)
-    : null;
-  if (run) events.splice(1, 0, { at: at(0), text: `baggage · workflow ${run[1]} · step ${run[2]} · attempt ${run[3]}` });
-  if (call.sessionId) events.splice(1, 0, { at: at(0), text: `session ${call.sessionId} · answered along restock-pastry` });
-  return events;
+export function traceEvents(call: Pick<TraceCall, 'events'>): TraceEvent[] {
+  return call.events;
 }
 
 /** Base counts of the topology plus the calls streamed since the page opened. */

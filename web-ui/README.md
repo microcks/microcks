@@ -32,18 +32,18 @@ The UI server asks the backend (`MICROCKS_API_URL`, default `http://localhost:80
 
 | Route | Page | Data |
 |---|---|---|
-| `/` | Cockpit | real counts from the store; tests, conformance, traffic = placeholders |
-| `/services/:id/:tab?`, `/services/:id/operations/:op`, `/services/:id/copilot` | Service, operation behavior, AI Copilot | real services, operations and contract examples; Copilot generation = placeholder |
-| `/workflows`, `/workflows/:doc/:wf/:tab?`, `.../run`, `/workflows/runs/:id` | Workflows, Loom, run setup, run | placeholders (Arazzo is not parsed yet); runs are simulated |
+| `/` | Cockpit | real counts from the store; live traces from `/api/traces`; tests, conformance = placeholders |
+| `/services/:id/:tab?`, `/services/:id/operations/:op`, `/services/:id/copilot` | Service, operation behavior, AI Copilot | real services, operations and contract examples, "Used in N workflows" from the imported Arazzo documents; Copilot generation = placeholder |
+| `/workflows`, `/workflows/:doc/:wf/:tab?`, `.../run`, `/workflows/runs/:id` | Workflows, Loom, run setup, run | everything from `/api/workflows`: Arazzo documents, workflows, steps, data threads, source, links, runs (executed by the Arazzo minion), sessions and examples. Nothing is simulated: an empty Microcks shows empty screens, an unreachable one an error |
 | `/tests` (redirect), `/tests/service/:id`, `/tests/runner/:id`, `/tests/agent/:id?` | Test history, test run, Agent test | demo history + simulated runs |
 | `/metrics/:id?` | Usage & conformance | generated placeholder series |
-| `/traces` | Live traces (SSE) | placeholders |
+| `/traces` | Live traces (SSE) | the calls Microcks recorded on its mocks (`/api/traces`, spans of each trace) and, live, the ones it records (`/api/traces/operations/stream`); empty until a mock is called |
 | `/hub/:pkg?` | Hub catalogue and install | read directly by the browser from the Hub (`/mocks`, endpoint from the `microcks-hub` feature); each API version installs through `/api/hub/install` (importers or one-shot download) |
 | `/map`, any other | Screen map, 404 | routes really present |
 
 Placeholders live in `app/src/lib/placeholders/*.ts` (header `PLACEHOLDER:`) and `lib/server/*`; the UI shows a discreet "Demo data" marker. BFF routes under `app/src/routes/api/**` mirror Microcks endpoints where they exist (`/api/services/{id}`, `/api/tests/service/{id}`, `/api/tests/{id}`, `/api/metrics/invocations|conformance/...`); others (traces, workflows, agent runs) have no Microcks counterpart yet. The BFF is **not yet connected to the Quarkus backend**.
 
-Per-area screenshot scripts: `app/scripts/screenshots-{catalog,workflows,runs,testing,observe}.mjs`.
+Per-area screenshot scripts: `app/scripts/screenshots-{catalog,testing,observe}.mjs` (the workflow screens have no demo data to capture).
 
 ## Layout
 
@@ -77,6 +77,25 @@ cd app && npm run dev        # http://127.0.0.1:5173
 npm run check                # svelte-check
 npm run build                # adapter-node output in app/build
 node scripts/screenshots.mjs ../../screenshots   # needs the dev server and Playwright Chromium
+```
+
+### Loading data and end-to-end tests
+
+Microcks starts empty and the UI shows only what was loaded. To load the workflow samples of `samples/` (Pastry and
+Order tracking APIs, their Arazzo documents, ArazzoMetadata and ArazzoExamples) through the public API:
+
+```
+cd app && MICROCKS_URL=http://localhost:8080 npm run seed            # everything
+node scripts/seed-workflows.mjs --only arazzo                         # or one step: apis, arazzo, overlays
+```
+
+The end-to-end suite (`app/e2e`) starts its own Microcks, Arazzo minion and UI on a brand-new database
+(`e2e-<timestamp>`) and drives the workflow screens as a user would. It needs `mvn -Pprod -DskipTests install` at the
+repository root and a MongoDB on `MONGODB_URL` (default `mongodb://localhost:27017`):
+
+```
+cd app && npx playwright install chromium   # once, or set E2E_CHROMIUM to an installed Chromium
+npm run e2e
 ```
 
 ## Data layer

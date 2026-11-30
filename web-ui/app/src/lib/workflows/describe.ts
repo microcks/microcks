@@ -1,6 +1,7 @@
 import { resolveExpression, type EvaluationContext } from './expression.js';
 import type { StepResult, StepStatus, WorkflowRun } from './types.js';
 import type { Action, Criterion, Step, WorkflowExample } from './types.js';
+import { didNotStart, noCallReceived, notStartedExplanation } from './run-start.js';
 
 /** "$statusCode == 200" or "status is …"; several criteria are joined with " and ". */
 export function criteriaText(criteria: readonly Criterion[] | undefined): string {
@@ -61,7 +62,7 @@ export function runHeadline(run: WorkflowRun): { title: string; detail: string }
       detail: stopped ? `Ended early at ${stopped.stepId}` : 'Every step passed',
     };
   }
-  if (!stopped) return { title: `Run #${run.number} failed`, detail: '' };
+  if (!stopped) return { title: `Run #${run.number} failed`, detail: didNotStart(run) ? 'Did not start' : noCallReceived(run) ? 'No call received' : '' };
   const parts = [`Stops at ${stopped.stepId}`];
   if (stopped.schema.state === 'fail') parts.push('schema validation');
   const attempts = stopped.attempts.length;
@@ -81,7 +82,10 @@ export function verdictExplanation(run: WorkflowRun): string {
         : ''
     }`;
   }
-  if (!stopped) return 'The run failed.';
+  if (!stopped) {
+    if (didNotStart(run)) return notStartedExplanation(run);
+    return noCallReceived(run) ? 'The session received no call of this workflow: the application called none of its steps.' : 'The run failed.';
+  }
   const index = run.steps.findIndex((s) => s.stepId === stopped.stepId) + 1;
   const attempts = stopped.attempts.length;
   const head = `Step ${index}, ${stopped.stepId}, failed${attempts > 1 ? ` after ${attempts} attempts` : ''}`;
@@ -131,8 +135,9 @@ export function stepOffsets(run: Pick<WorkflowRun, 'steps'>): number[] {
 }
 
 /** "Stops at patchPastry", "Stops at getPastry · ended early" or "Runs to its end". */
-export function endLabel(run: Pick<WorkflowRun, 'steps' | 'status'>): string {
+export function endLabel(run: Pick<WorkflowRun, 'steps' | 'status'> & { origin?: WorkflowRun['origin'] }): string {
   const stopped = stoppedStep(run);
+  if (!stopped && run.status === 'FAILURE') return didNotStart(run) ? 'Did not start' : noCallReceived(run) ? 'No call received' : 'Failed';
   if (!stopped) return 'Runs to its end';
   return `Stops at ${stopped.stepId}${run.status === 'SUCCESS' ? ' · ended early' : ''}`;
 }
@@ -197,7 +202,7 @@ export function judgeExample(
     const code = ran ? step.attempts[step.attempts.length - 1]?.httpStatus : undefined;
     let met = ran && code === e.status;
     if (!ran) unmet.push(`Step ${e.stepId}: expected to run but was not run`);
-    else if (code !== e.status) unmet.push(`Step ${e.stepId}: expecting ${e.status} but got ${code}`);
+    else if (code !== e.status) unmet.push(`Step ${e.stepId}: expecting ${e.status} but got ${code ? code : 'no response'}`);
     const outs = Object.entries(e.outputs ?? {});
     const seen: string[] = [];
     if (ran) {

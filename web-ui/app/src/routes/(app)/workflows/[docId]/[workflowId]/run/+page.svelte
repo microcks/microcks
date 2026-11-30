@@ -14,6 +14,6 @@
   {/key}
 {:else}
   <PageHeader title="Run workflow" breadcrumb={[{ label: 'Workflows', href: '/workflows' }, { label: 'Run workflow' }]} />
-  <Callout tone="danger" title="Workflow not found" live="polite">{data.error}</Callout>
+  <Callout tone="danger" title={data.status === 404 ? 'Workflow not found' : 'The workflow could not be loaded'} live="polite">{data.error}</Callout>
   <p><Button href="/workflows">Back to workflows</Button></p>
 {/if}

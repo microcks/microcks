@@ -1,36 +1,32 @@
 <script lang="ts">
   import { ApiBadge, Button, Facts, FactRow, Icon } from '@microcks/deep-ink';
   import {
-    arazzoAttempt,
-    arazzoRunId,
-    arazzoStep,
-    arazzoWorkflow,
+    workflowAttempt,
+    workflowRunId,
+    workflowStep,
+    workflowIdOf,
     clockTime,
     isMiss,
     shortPath,
     statusLabel,
     traceEvents,
-    traceIds,
     type TraceCall
   } from './traces.js';
 
   interface Props {
     call: TraceCall;
-    replayNote: string;
     onClose: () => void;
-    onReplay: () => void;
   }
 
-  let { call: c, replayNote, onClose, onReplay }: Props = $props();
+  let { call: c, onClose }: Props = $props();
 
   const miss = $derived(isMiss(c));
   const isEvent = $derived(c.kind === 'EVENT');
-  const runId = $derived(arazzoRunId(c));
-  const workflowId = $derived(arazzoWorkflow(c));
-  const ids = $derived(traceIds(c.seq));
+  const runId = $derived(workflowRunId(c));
+  const workflowId = $derived(workflowIdOf(c));
   const title = $derived(c.kind === 'MCP' ? `tools/call · ${c.mcpTool ?? ''}` : isEvent ? `SUBSCRIBE ${c.endpointLabel}` : shortPath(c));
   const tone = $derived(c.kind === 'EVENT' ? 'event' : c.kind === 'MCP' ? 'mcp' : ['PATCH', 'PUT', 'POST'].includes(c.method) ? 'event' : 'rest');
-  const request = $derived(c.rawRequest.replace('Accept: application/json', `Accept: application/json\ntraceparent: 00-${ids.traceId}-${ids.spanId}-01`));
+  const request = $derived(c.rawRequest);
 </script>
 
 <section aria-labelledby="tr2-detail-title" class="split-pane-side tr2-detail">
@@ -63,7 +59,7 @@
         <span class="demo-mono">{statusLabel(c)} · {c.ms} ms</span>
       </span>
     </FactRow>
-    <FactRow term="Trace id"><span class="tr2-trace-id demo-mono">{ids.traceId}</span></FactRow>
+    <FactRow term="Trace id"><span class="tr2-trace-id demo-mono">{c.traceId}</span></FactRow>
   </Facts>
 
   {#if c.baggage}
@@ -71,8 +67,8 @@
       <div class="tr2-note-line">
         <span class="tr2-arazzo-tag">ARAZZO</span>
         <span>
-          From workflow <a class="tr2-strong-link" href={`/workflows/pastry/${workflowId ?? 'restock-pastry'}/loom`}>{c.workflowName ?? workflowId}</a>
-          · <a href={`/workflows/runs/${runId ?? ''}`}>run #{c.arazzoRun}</a> · step <span class="demo-mono">{arazzoStep(c)}</span> · attempt {arazzoAttempt(c) ?? '1'}
+          From workflow <span class="tr2-strong">{c.workflowName ?? workflowId}</span>
+          · <a href={`/workflows/runs/${runId ?? ''}`}>run {c.workflowRun !== undefined ? `#${c.workflowRun}` : (runId ?? '').slice(0, 8)}</a> · step <span class="demo-mono">{workflowStep(c)}</span> · attempt {workflowAttempt(c) ?? '1'}
         </span>
       </div>
       <span class="tr2-note-label">W3C baggage</span>
@@ -82,9 +78,7 @@
   {#if c.sessionId}
     <div role="note" aria-label="Arazzo session of this call" class="tr2-note" data-variant="session">
       <span>Session <span class="demo-mono tr2-strong">{c.sessionId}</span></span>
-      <span class="tr2-secondary">
-        verification of <a class="tr2-strong-link" href="/workflows/pastry/restock-pastry/loom">Restock a pastry</a> · the mocks answer along the workflow
-      </span>
+      <span class="tr2-secondary">verification session · the mocks answer along its workflow</span>
       <code class="tr2-note-code tr2-muted">x-microcks-session: {c.sessionId}</code>
     </div>
   {/if}
@@ -117,15 +111,11 @@
   <div class="tr2-events">
     <h3 class="section-label">Span events</h3>
     {#each traceEvents(c) as e, i (i)}
-      <div class="tr2-event"><span class="tr2-event-at">{e.at}</span><span class="tr2-event-text">{e.text}</span></div>
+      <div class="tr2-event"><span class="tr2-event-at">{clockTime(e.at)}</span><span class="tr2-event-text">{e.text}</span></div>
     {/each}
   </div>
 
   <div class="tr2-actions">
-    <Button variant="primary" icon="replay" onclick={onReplay}>Replay this call</Button>
     <Button icon="external" href={`/services/${c.serviceId}`}>Open service</Button>
   </div>
-  <p role="status" class="tr2-replayed">
-    {#if replayNote}<Icon name="check" size={13} />{replayNote}{/if}
-  </p>
 </section>

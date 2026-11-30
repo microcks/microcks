@@ -1,13 +1,14 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { ApiBadge, Button, Callout, EmptyState, Field, Icon, LiveIndicator, Select } from '@microcks/deep-ink';
+  import { ApiBadge, Button, EmptyState, Field, Icon, LiveIndicator, Select } from '@microcks/deep-ink';
   import { onMount } from 'svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import CallDetail from '#lib/components/observe/CallDetail.svelte';
   import CallGraph from '#lib/components/observe/CallGraph.svelte';
+  import { topologyOf } from '#lib/components/observe/span-mapping.js';
   import {
-    arazzoStep,
-    arazzoTitle,
+    workflowStep,
+    workflowCallTitle,
     clockTime,
     flowCounts,
     isMiss,
@@ -26,9 +27,11 @@
   const MAX_ROWS = 12;
   const FLASH_MS = 1400;
   const DESCRIPTION =
-    'Real-time calls hitting your mocks, from REST and Kafka endpoints to MCP tool calls made by AI agents. Each call shows who called, which operation answered, which example the dispatcher picked and, for calls of an Arazzo run or session, the workflow step it belongs to.';
+    'Real-time calls hitting your mocks, as Microcks records them. Each call shows who called, which operation answered, which example the dispatcher picked and, for calls of an Arazzo run, the workflow step it belongs to.';
+  /** The window of the live rate shown in the header. */
+  const RATE_WINDOW_MS = 60_000;
 
-  type KindFilter = '' | Extract<TraceKind, 'REST' | 'MCP' | 'EVENT'>;
+  type KindFilter = '' | Extract<TraceKind, 'REST' | 'MCP'>;
 
   const topology = $derived(data.topology);
   const initialRun = parseRunParam(page.url.searchParams.get('run'));
@@ -37,20 +40,23 @@
   let serviceId = $state(page.url.searchParams.get('service') ?? '');
   let kind = $state<KindFilter>('');
   let status = $state<'' | 'ok' | 'error'>('');
-  let arazzoOnly = $state(Boolean(initialRun));
+  let workflowOnly = $state(Boolean(initialRun));
   let focus = $state('');
-  let selectedId = $state<string | undefined>('call-4');
+  let selectedId = $state<string | undefined>();
   let clearedAt = $state('');
-  let replayed = $state<TraceCall[]>([]);
-  let replayError = $state('');
   let streamed = $state<TraceCall[]>([]);
   let pending = $state<TraceCall[]>([]);
   let paused = $state(false);
   let flashId = $state('');
   let announcement = $state('');
   let lastAnnounce = 0;
+  let now = $state(Date.now());
 
   function receive(call: TraceCall) {
+    // Microcks sends again the whole trace of a call each time one of its spans ends: a call the page opened with, or
+    // one it already received, is not counted twice (all the calls of a .NET client share the trace of its request).
+    const known = (c: TraceCall) => c.callId === call.callId;
+    if (topology?.history.some(known) || streamed.some(known) || pending.some(known)) return;
     if (paused) {
       pending = [call, ...pending].slice(0, MAX_CALLS);
       return;
@@ -76,7 +82,11 @@
     if (!topology) return;
     const source = new EventSource('/api/traces/stream');
     source.addEventListener('call', (e) => receive(JSON.parse((e as MessageEvent<string>).data) as TraceCall));
-    return () => source.close();
+    const tick = setInterval(() => (now = Date.now()), 5000);
+    return () => {
+      source.close();
+      clearInterval(tick);
+    };
   });
 
   $effect(() => {
@@ -87,57 +97,61 @@
 
   const pool = $derived.by(() => {
     const byId = new Map<string, TraceCall>();
-    for (const c of [...replayed, ...streamed, ...(topology?.history ?? [])]) if (!byId.has(c.callId)) byId.set(c.callId, c);
+    for (const c of [...streamed, ...(topology?.history ?? [])]) if (!byId.has(c.callId)) byId.set(c.callId, c);
     return [...byId.values()].sort((a, b) => b.at.localeCompare(a.at) || b.seq - a.seq);
   });
-  const replayedIds = $derived(new Set(replayed.map((c) => c.callId)));
   const visible = $derived(pool.filter((c) => !clearedAt || c.at > clearedAt));
 
   const filter = $derived<TraceFilter>({
     serviceId: serviceId || undefined,
     kind: kind || undefined,
     status: status || undefined,
-    arazzoOnly: arazzoOnly || undefined,
+    workflowOnly: workflowOnly || undefined,
     runId
   });
-  const hasFilters = $derived(Boolean(serviceId || kind || status || arazzoOnly || runId));
+  const hasFilters = $derived(Boolean(serviceId || kind || status || workflowOnly || runId));
   const matching = $derived(
     visible.filter((c) => matchesTraceFilter(c, filter) && (!focus || c.clientId === focus || c.endpointId === focus || c.exampleId === focus))
   );
   const shown = $derived(matching.slice(0, MAX_ROWS));
   const selected = $derived(selectedId ? pool.find((c) => c.callId === selectedId) : undefined);
 
-  const counts = $derived(topology ? flowCounts(topology, [...replayed, ...streamed]) : { clientEdge: {}, exampleEdge: {} });
+  // The graph counts every call the page knows, those it opened with and those it received since: a call received
+  // after the page opened adds its client, its operation and its example, not only a count on an edge already drawn.
+  const graph = $derived(topology ? topologyOf(pool) : undefined);
+  const counts = $derived(graph ? flowCounts(graph, []) : { clientEdge: {}, exampleEdge: {} });
   const totalCalls = $derived(Object.values(counts.clientEdge).reduce((a, b) => a + b, 0));
   const noMatch = $derived(
-    topology
-      ? topology.exampleEdges
-          .filter((e) => !topology.examples.find((x) => x.id === e.to)?.ok)
+    graph
+      ? graph.exampleEdges
+          .filter((e) => !graph.examples.find((x) => x.id === e.to)?.ok)
           .reduce((a, e) => a + (counts.exampleEdge[`${e.from}>${e.to}`] ?? 0), 0)
       : 0
   );
   const mcpCalls = $derived(
-    topology ? topology.clientEdges.filter((e) => e.kind === 'MCP').reduce((a, e) => a + (counts.clientEdge[`${e.from}>${e.to}`] ?? 0), 0) : 0
+    graph ? graph.clientEdges.filter((e) => e.kind === 'MCP').reduce((a, e) => a + (counts.clientEdge[`${e.from}>${e.to}`] ?? 0), 0) : 0
   );
-  const arazzoCount = $derived(visible.filter((c) => c.baggage || c.sessionId).length);
+  const workflowCount = $derived(visible.filter((c) => c.baggage || c.sessionId).length);
   const flashCall = $derived(flashId ? pool.find((c) => c.callId === flashId) : undefined);
+  /** Calls Microcks recorded in the last minute: the live rate of the header, never a made-up figure. */
+  const perMinute = $derived(pool.filter((c) => now - new Date(c.at).getTime() <= RATE_WINDOW_MS).length);
 
   const serviceOptions = $derived.by(() => {
     const seen = new Map<string, string>();
-    for (const e of topology?.endpoints ?? []) {
+    for (const e of graph?.endpoints ?? []) {
       const sample = pool.find((c) => c.serviceId === e.serviceId);
       seen.set(e.serviceId, sample?.serviceName ?? e.detail.split(' · ')[0]);
     }
     return [...seen];
   });
-  const focusNode = $derived([...(topology?.clients ?? []), ...(topology?.endpoints ?? []), ...(topology?.examples ?? [])].find((n) => n.id === focus));
+  const focusNode = $derived([...(graph?.clients ?? []), ...(graph?.endpoints ?? []), ...(graph?.examples ?? [])].find((n) => n.id === focus));
   const focusLabel = $derived(focusNode ? ('method' in focusNode ? `${focusNode.method} ${focusNode.label}` : focusNode.label) : '');
 
   function resetFilters() {
     serviceId = '';
     kind = '';
     status = '';
-    arazzoOnly = false;
+    workflowOnly = false;
     runId = undefined;
   }
 
@@ -146,19 +160,6 @@
     selectedId = undefined;
   }
 
-  async function replay(call: TraceCall) {
-    replayError = '';
-    try {
-      const res = await fetch(`/api/traces/${encodeURIComponent(call.callId)}/replay`, { method: 'POST' });
-      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { message?: string }).message ?? 'The call could not be replayed.');
-      const again = (await res.json()) as TraceCall;
-      replayed = [again, ...replayed];
-      selectedId = again.callId;
-      flashId = again.callId;
-    } catch (e) {
-      replayError = e instanceof Error ? e.message : 'The call could not be replayed.';
-    }
-  }
 
   const methodTone = (c: TraceCall) => (c.kind === 'EVENT' ? 'event' : c.kind === 'MCP' ? 'mcp' : ['PATCH', 'PUT', 'POST'].includes(c.method) ? 'event' : 'rest');
   const listMeta = $derived(`newest first · ${matching.length > MAX_ROWS ? `${MAX_ROWS} of ${matching.length} shown` : pluralize(matching.length, 'call')}`);
@@ -168,7 +169,7 @@
 <div data-main-pad="roomy">
   <PageHeader title="Live traces" description={DESCRIPTION} descriptionTone="secondary" descriptionWidth={780} align="start">
     {#snippet meta()}
-      <LiveIndicator label={paused && pending.length ? `live · ${newCalls} waiting` : 'live · ~19 calls/min'} {paused} />
+      <LiveIndicator label={paused && pending.length ? `live · ${newCalls} waiting` : `live · ${pluralize(perMinute, 'call')}/min`} {paused} />
     {/snippet}
     {#snippet actions()}
       <Button icon={paused ? 'play' : 'pause'} aria-pressed={paused} onclick={togglePause}>{paused ? 'Resume' : 'Pause'}</Button>
@@ -180,12 +181,11 @@
     <div style="margin-top: 24px">
       <EmptyState title="Live traces are unavailable" headingLevel={2} icon="search-x">
         <p>{data.error}</p>
-        {#snippet actions()}<Button variant="primary" href="/sources/new">Add a source</Button>{/snippet}
+        {#snippet actions()}<Button variant="primary" href="/traces" data-sveltekit-reload>Retry</Button>{/snippet}
       </EmptyState>
     </div>
   {:else}
     <div class="stack tr2-page">
-      <p class="tr2-demo-note tr2-muted" role="note">Demo traffic: Microcks has no per-call trace API yet, so these calls are generated for the services of this catalogue.</p>
       <div class="tr2-filters" role="group" aria-label="Trace filters">
         <Field label="Service" class="tr2-filter-service">
           {#snippet children(c)}
@@ -201,7 +201,6 @@
               <option value="">All protocols</option>
               <option value="REST">REST (HTTP)</option>
               <option value="MCP">MCP tool calls</option>
-              <option value="EVENT">Event (Kafka)</option>
             </Select>
           {/snippet}
         </Field>
@@ -217,16 +216,16 @@
         <button
           type="button"
           class="tr2-toggle"
-          aria-pressed={arazzoOnly}
-          title={runId ? `Calls of the Arazzo run ${runId}` : 'Calls carrying microcks-arazzo-* baggage entries or an x-microcks-session header'}
+          aria-pressed={workflowOnly}
+          title={runId ? `Calls of the Arazzo run ${runId}` : 'Calls made by an Arazzo run (workflow.* span attributes)'}
           onclick={() => {
-            if (arazzoOnly) runId = undefined;
-            arazzoOnly = !arazzoOnly;
+            if (workflowOnly) runId = undefined;
+            workflowOnly = !workflowOnly;
           }}
         >
           <Icon name="graph" size={14} />
           From Arazzo runs
-          <span class="tr2-toggle-count">{arazzoCount}</span>
+          <span class="tr2-toggle-count">{workflowCount}</span>
           {#if runId}<span class="sr-only">, run {runId}</span>{/if}
         </button>
         {#if focus}
@@ -237,13 +236,13 @@
         {/if}
         {#if hasFilters}<button type="button" class="tr2-reset" onclick={resetFilters}>Reset filters</button>{/if}
         <div class="tr2-stats">
-          <ApiBadge label="calls · 1 h" value={fmt(totalCalls)} status="action" />
+          <ApiBadge label="calls" value={fmt(totalCalls)} status="action" />
           <ApiBadge label="no match" value={fmt(noMatch)} status="warning" />
           <ApiBadge label="mcp" value={fmt(mcpCalls)} status="info" />
         </div>
       </div>
 
-      <CallGraph {topology} {counts} filter={{ serviceId, kind, status }} {focus} onFocus={(id) => (focus = focus === id ? '' : id)} flash={flashCall} />
+      <CallGraph topology={graph!} {counts} filter={{ serviceId, kind, status }} {focus} onFocus={(id) => (focus = focus === id ? '' : id)} flash={flashCall} />
 
       <div class="split-pane" style="--split-side: 400px; --split-side-max: none; --split-main: 560px">
         <section class="split-pane-main tr2-list" aria-labelledby="tr2-list-title">
@@ -256,9 +255,6 @@
               <button type="button" class="tr2-show-new" onclick={togglePause}><Icon name="arrow-down" size={12} />Show {newCalls}</button>
             {/if}
           </div>
-          {#if replayError}
-            <Callout tone="danger" title="Replay failed" live="assertive"><p>{replayError}</p></Callout>
-          {/if}
           <div class="tr2-list-scroll">
             <div class="tr2-list-inner">
               <div class="tr2-row tr2-row-head" aria-hidden="true">
@@ -266,13 +262,13 @@
               </div>
               {#if shown.length === 0}
                 <div class="tr2-empty">
-                  <span>{clearedAt && !hasFilters && !focus ? 'List cleared. Waiting for the next call…' : 'No call matches the current filters.'}</span>
+                  <span>{clearedAt && !hasFilters && !focus ? 'List cleared. Waiting for the next call…' : pool.length === 0 ? 'No call received yet. Call a mock or run a workflow.' : 'No call matches the current filters.'}</span>
                   <span class="tr2-muted">New calls appear here as soon as a client hits a mock.</span>
                 </div>
               {:else}
                 <ul class="tr2-rows">
                   {#each shown as c (c.callId)}
-                    {@const step = arazzoStep(c)}
+                    {@const step = workflowStep(c)}
                     <li>
                       <button type="button" class="tr2-row" aria-pressed={c.callId === selectedId} data-flash={c.callId === flashId ? '' : undefined} onclick={() => (selectedId = c.callId)}>
                         <span class="tr2-time">{clockTime(c.at)}</span>
@@ -283,8 +279,7 @@
                             <span class="tr2-ellipsis">{c.path}</span>
                             {#if c.mcpTool}<span class="tr2-tool">tools/call · {c.mcpTool}</span>{/if}
                           </span>
-                          {#if replayedIds.has(c.callId)}<span class="tr2-tag" data-tag="replay">replay</span>{/if}
-                          {#if step}<span class="tr2-arazzo" title={arazzoTitle(c)}><span>ARAZZO</span> <span>{step}</span></span>{/if}
+                          {#if step}<span class="tr2-arazzo" title={workflowCallTitle(c)}><span>ARAZZO</span> <span>{step}</span></span>{/if}
                           {#if c.sessionId}<span class="tr2-tag" data-tag="session" title={`x-microcks-session: ${c.sessionId}`}>session</span>{/if}
                         </span>
                         <span class="tr2-crit tr2-ellipsis">{c.criteria}</span>
@@ -294,7 +289,7 @@
                           <span class="demo-mono">{statusLabel(c)}</span>
                         </span>
                         <span class="tr2-ms">{c.ms}</span>
-                        <span class="sr-only">ms{c.baggage ? `, ${arazzoTitle(c)}` : ''}{c.sessionId ? `, session ${c.sessionId}` : ''}</span>
+                        <span class="sr-only">ms{c.baggage ? `, ${workflowCallTitle(c)}` : ''}{c.sessionId ? `, session ${c.sessionId}` : ''}</span>
                       </button>
                     </li>
                   {/each}
@@ -305,16 +300,11 @@
         </section>
 
         {#if selected}
-          <CallDetail
-            call={selected}
-            replayNote={replayedIds.has(selected.callId) ? `Replayed at ${clockTime(selected.at)} · new call at the top of the list` : ''}
-            onClose={() => (selectedId = undefined)}
-            onReplay={() => replay(selected)}
-          />
+          <CallDetail call={selected} onClose={() => (selectedId = undefined)} />
         {:else}
           <aside aria-label="Call detail" class="split-pane-side tr2-noselect">
             <span class="tr2-noselect-title">Select a call</span>
-            <span>See its request and response, the dispatch criteria Microcks computed and the example it served. You can replay it from there.</span>
+            <span>See its request, the dispatch criteria Microcks computed, the example it served and the events of its trace.</span>
           </aside>
         {/if}
       </div>

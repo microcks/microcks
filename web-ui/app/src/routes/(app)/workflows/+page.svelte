@@ -14,11 +14,13 @@
     Segmented
   } from '@microcks/deep-ink';
   import PageHeader from '#lib/components/PageHeader.svelte';
-  import DemoFlag from '#lib/components/workflows/DemoFlag.svelte';
   import DocumentGroup from '#lib/components/workflows/DocumentGroup.svelte';
+  import { callsOneOf, distinctSources, sourceKey } from '#lib/workflows/source-key.js';
   import LinkSourceDialog from '#lib/components/workflows/LinkSourceDialog.svelte';
+  import { filterFeature, isAvailable, isFilterAvailable, unavailableReason } from '#lib/workflows/availability.js';
   import { listWorkflows, type ResultFilter } from '#lib/workflows/list.js';
-  import type { ArazzoDocument, RunKindFilter, SourceDescription } from '#lib/workflows/types.js';
+  import { pluralize } from '#lib/format.js';
+  import type { WorkflowDocument, RunKindFilter, SourceDescription } from '#lib/workflows/types.js';
 
   let { data } = $props();
 
@@ -62,7 +64,7 @@ workflows:
           firstName: $response.body#/0/name`;
 
   const ONBOARDING = [
-    { title: 'Import an Arazzo document', text: 'Upload a file or import it from a URL in Importers. Link each source description to a Microcks API, in the dialog or with an ArazzoSources overlay.' },
+    { title: 'Import an Arazzo document', text: 'Upload a file or import it from a URL in Importers. Link each source description to a Microcks API, in the dialog or with an ArazzoMetadata overlay.' },
     { title: 'Play it on the mocks', text: 'Run it on the Microcks mocks, call its Mock URL, or open a verification session for the application under test.' },
     { title: 'Run it on your implementations', text: 'Give a base URL per source; each step is checked on its successCriteria and, optionally, against its OpenAPI schema.' }
   ];
@@ -71,11 +73,11 @@ workflows:
   let result = $state<ResultFilter>('all');
   let runKind = $state<RunKindFilter>('any');
   let sources = $state<string[]>([]);
-  let demo = $state<'loading' | 'empty' | null>(null);
-  let linking = $state<{ document: ArazzoDocument; source: SourceDescription } | null>(null);
+  let linking = $state<{ document: WorkflowDocument; source: SourceDescription } | null>(null);
   let linked = $state<string | null>(null);
 
-  const documents = $derived<ArazzoDocument[]>(data.documents);
+  const mockUrlOn = $derived(isAvailable('mock-url'));
+  const documents = $derived<WorkflowDocument[]>(data.documents);
   const run = (f: Parameters<typeof listWorkflows>[3]) => listWorkflows(data.documents, data.workflows, data.runs, f);
 
   // The counts of a filter are computed with that filter left out (as in the prototype).
@@ -86,32 +88,34 @@ workflows:
   );
   const bySource = $derived(run({ query: q, runKind, result }));
   const allWorkflows = $derived(run({}));
-  const allSources = $derived(documents.flatMap((d) => d.sources));
-  const unlinkedTotal = $derived(allSources.filter((s) => s.link.status === 'not-linked').length);
+  const allSources = $derived(distinctSources(documents));
+  const sourceCount = $derived(documents.reduce((n, d) => n + d.sources.length, 0));
+  const unlinkedTotal = $derived(documents.flatMap((d) => d.sources).filter((s) => s.link.status === 'not-linked').length);
   const totalWorkflows = $derived(documents.reduce((n, d) => n + d.workflowIds.length, 0));
 
   const activeDesc = $derived([
     ...(q.trim() ? [`“${q.trim()}”`] : []),
     ...(result !== 'all' ? [RESULT_LABEL[result]] : []),
     ...(runKind !== 'any' ? [TARGET_LABEL[runKind]] : []),
-    ...sources
+    ...sources.map((k) => k.split('|')[0] ?? k)
   ]);
-  const showOnboarding = $derived(demo === 'empty' || documents.length === 0);
-  const loading = $derived(demo === 'loading');
-  const ready = $derived(!loading && !showOnboarding);
+  /** Microcks could not be read: no list, no onboarding, only the reason and a way to retry. */
+  const unreachable = $derived(data.error);
+  const showOnboarding = $derived(!unreachable && documents.length === 0);
+  const ready = $derived(!unreachable && !showOnboarding);
   const targetPhrase = $derived(runKind === 'any' ? 'any target' : TARGET_LABEL[runKind]);
   const groups = $derived(
     documents.map((d) => ({ document: d, rows: items.filter((i) => i.document.id === d.id) })).filter((g) => g.rows.length > 0)
   );
   const countLine = $derived(
-    showOnboarding
-      ? '0 workflows · 0 Arazzo documents'
-      : loading
-        ? 'Loading…'
-        : `${totalWorkflows} workflows · ${documents.length} Arazzo documents · ${allSources.length} source descriptions (${unlinkedTotal} not linked)`
+    unreachable
+      ? 'Microcks unreachable'
+      : showOnboarding
+        ? '0 workflows · 0 Arazzo documents'
+        : `${pluralize(totalWorkflows, 'workflow')} · ${pluralize(documents.length, 'Arazzo document')} · ${pluralize(sourceCount, 'source description')} (${unlinkedTotal} not linked)`
   );
   const serviceOf = (id: string) => data.services.find((s) => s.id === id);
-  const usesSource = (w: (typeof items)[number], name: string) => w.workflow.steps.some((s) => s.sourceName === name);
+  const usesSource = (w: (typeof items)[number], key: string) => callsOneOf(w.workflow, w.document, [key]);
 
   function reset() {
     q = '';
@@ -126,9 +130,9 @@ workflows:
   <PageHeader
     title="Workflows"
     size="lg"
-    description="Multi-step API journeys described with Arazzo. Each step calls an operation of an API already in Microcks; play them against the mocks or against your implementations, or call them through their Mock URL."
+    description={`Multi-step API journeys described with Arazzo. Each step calls an operation of an API already in Microcks; play them against the mocks or against your implementations${mockUrlOn ? ', or call them through their Mock URL' : ''}.`}
   >
-    {#snippet meta()}{countLine} <DemoFlag />{/snippet}
+    {#snippet meta()}{countLine}{/snippet}
     {#snippet actions()}
       <Button href="/sources" icon="git-branch">Sources</Button>
       <Button href="/sources/new" variant="primary" icon="download">Import Arazzo document</Button>
@@ -139,7 +143,7 @@ workflows:
     <Callout tone="success" title="{linked} linked" live="polite">The workflows that use it can run now.</Callout>
   {/if}
 
-  {#if !showOnboarding}
+  {#if ready}
     <FilterBar label="Workflow filters">
       <FilterRow>
         <FilterSearch label="Filter workflows" placeholder="Filter by name, workflowId or stepId…" autocomplete="off" bind:value={q} />
@@ -151,21 +155,22 @@ workflows:
         />
         <Segmented
           label="Run target"
-          options={TARGETS.map((t) => ({ ...t, count: targetCounts[t.id] }))}
+          options={TARGETS.map((t) => ({ ...t, count: targetCounts[t.id], ...(isFilterAvailable(t.id) ? {} : { disabled: true, title: unavailableReason(filterFeature(t.id)!) }) }))}
           value={runKind}
           onchange={(id) => (runKind = id as RunKindFilter)}
         />
       </FilterRow>
       <FilterRow title="Sources">
-        {#each allSources as source (source.name)}
+        {#each allSources as source (sourceKey(source))}
           {@const svc = source.link.status === 'linked' ? serviceOf(source.link.serviceId) : undefined}
-          {@const count = bySource.filter((w) => usesSource(w, source.name)).length}
+          {@const key = sourceKey(source)}
+          {@const count = bySource.filter((w) => usesSource(w, key)).length}
           {#if source.link.status === 'not-linked'}
-            <Chip class="wf-src-unlinked" pressed={sources.includes(source.name)} {count} onclick={() => toggleSource(source.name)}>
+            <Chip class="wf-src-unlinked" pressed={sources.includes(key)} {count} onclick={() => toggleSource(key)}>
               <Icon name="warning" size={13} />{source.name} · not linked
             </Chip>
           {:else}
-            <Chip protocol={source.link.protocol} pressed={sources.includes(source.name)} {count} onclick={() => toggleSource(source.name)}>
+            <Chip protocol={source.link.protocol} pressed={sources.includes(key)} {count} onclick={() => toggleSource(key)}>
               {svc ? `${svc.name} ${svc.version}` : source.name}
             </Chip>
           {/if}
@@ -175,34 +180,14 @@ workflows:
     </FilterBar>
   {/if}
 
-  {#if loading}
-    <section aria-busy="true" aria-label="Loading workflows" class="wf-doc wf-skel">
-      <span class="sr-only" role="status">Loading workflows…</span>
-      <div aria-hidden="true" class="wf-skel-head">
-        <div class="wf-skel-line">
-          <span class="wf-skel-bar" data-fill="raised" style="width:240px;max-width:60%;height:14px"></span>
-          <span class="wf-skel-bar" style="width:90px;height:14px"></span>
-          <span class="wf-skel-bar" style="width:90px;height:14px"></span>
-        </div>
-        <div class="wf-skel-line">
-          {#each [170, 200, 150] as w (w)}<span class="wf-skel-bar" data-shape="chip" style="width:{w}px;height:22px"></span>{/each}
-        </div>
-      </div>
-      {#each [0, 1, 2, 3] as i (i)}
-        <div aria-hidden="true" class="wf-skel-row" style="opacity:{1 - i * 0.18}">
-          <span class="wf-skel-stack">
-            <span class="wf-skel-bar" data-fill="raised" data-shape="chip" style="width:{62 + ((i * 13) % 30)}%;height:22px"></span>
-            <span class="wf-skel-bar" style="width:40%;height:10px;border-radius:3px"></span>
-          </span>
-          <span class="wf-skel-bar" data-shape="pill" style="width:88px;height:10px"></span>
-          <span class="wf-skel-bar wf-skel-flex" style="max-width:{180 + ((i * 47) % 120)}px;height:12px"></span>
-          <span class="wf-skel-bar wf-skel-end" style="width:64px;height:30px"></span>
-        </div>
-      {/each}
-    </section>
+  {#if unreachable}
+    <Callout tone="danger" title="The workflows could not be loaded" live="polite">
+      {unreachable}
+      {#snippet actions()}<Button onclick={() => invalidate('app:workflows')} icon="reset">Retry</Button>{/snippet}
+    </Callout>
   {/if}
 
-  {#if showOnboarding && !loading}
+  {#if showOnboarding}
     <section aria-labelledby="wf-onb-title" class="wf-onb">
       <div class="wf-onb-main">
         <div class="wf-onb-head">
@@ -283,9 +268,4 @@ workflows:
     />
   {/if}
 
-  <section aria-label="Prototype states" class="wf-demo">
-    <span>Prototype states</span>
-    <button type="button" class="wf-demo-btn" aria-pressed={demo === 'loading'} onclick={() => (demo = demo === 'loading' ? null : 'loading')}>Show loading</button>
-    <button type="button" class="wf-demo-btn" aria-pressed={demo === 'empty'} onclick={() => (demo = demo === 'empty' ? null : 'empty')}>Show empty state</button>
-  </section>
 </div>

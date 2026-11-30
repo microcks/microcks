@@ -1,6 +1,10 @@
+import { criteriaState } from './criteria-state.js';
 import { stoppedStep } from './describe.js';
+import { didNotStart, noCallReceived } from './run-start.js';
+import { mockUrlStatus } from './mock-url.js';
 import type { Session, Step, StepResult, Workflow, WorkflowRun } from './types.js';
 import { formatDuration } from './time.js';
+import { statusLabel } from './http-status.js';
 import { valueIn, wrongValue } from './loom-model.js';
 
 /** Where a run's results come from, in words: "Implementations", "Session", "Microcks mocks", "Mock URL". */
@@ -35,12 +39,12 @@ export function runSummary(run: WorkflowRun, workflow: Workflow, when: string, s
     const urls = sources.map((s) => `${s} → ${(run.target as { baseUrls: Record<string, string> }).baseUrls[s] ?? '?'}`).join(', ');
     text = `Implementations · ${urls} · schema validation ${run.options.validateSchemas ? 'on' : 'off'} · ${when}`;
   } else if (run.origin.kind === 'mock-url') {
-    text = `Microcks mocks · played by a POST to the Mock URL · answered ${run.status === 'SUCCESS' ? '200 with the outputs' : '409'} · ${when}`;
+    text = `Microcks mocks · played by a POST to the Mock URL · answered ${run.status === 'SUCCESS' ? '200 with the outputs' : mockUrlStatus(run)} · ${when}`;
   } else {
     const judged = run.options.example ? ` · example ${run.options.example}${run.status === 'SUCCESS' ? ' · Matches the example' : ''}` : '';
     text = `Microcks mocks${judged} · ${when}`;
   }
-  const unexpected = session?.calls.filter((c) => c.stepId === 'unexpected').length ?? 0;
+  const unexpected = (run.sessionCalls ?? session?.calls ?? []).filter((c) => c.stepId === 'unexpected').length;
   const end =
     run.status === 'RUNNING'
       ? 'Running'
@@ -49,7 +53,11 @@ export function runSummary(run: WorkflowRun, workflow: Workflow, when: string, s
         : run.status === 'FAILURE'
           ? stopped
             ? `Stops at ${stopped.stepId}`
-            : 'Failed'
+            : didNotStart(run)
+              ? 'Did not start'
+              : noCallReceived(run)
+                ? 'No call received'
+                : 'Failed'
           : stopped
             ? `Ends early at ${stopped.stepId}`
             : 'Runs to its end';
@@ -80,9 +88,9 @@ export function httpLine(step: Step, result: StepResult | undefined, run: Workfl
   const url = calledUrl(step, result, run, override) ?? step.path;
   const last = result.attempts[result.attempts.length - 1];
   if (!last) return `${step.method} ${url}`;
-  if (last.when.startsWith('call #')) return `${last.when} · ${step.method} ${url} → ${last.httpStatus}`;
-  if (result.attempts.length > 1) return `${step.method} ${url} → ${last.httpStatus}, on each of the ${result.attempts.length} attempts`;
-  return `${step.method} ${url} → ${last.httpStatus} · ${formatDuration(last.ms)}`;
+  if (last.when.startsWith('call #')) return `${last.when} · ${step.method} ${url} → ${statusLabel(last.httpStatus)}`;
+  if (result.attempts.length > 1) return `${step.method} ${url} → ${statusLabel(last.httpStatus)}, on each of the ${result.attempts.length} attempts`;
+  return `${step.method} ${url} → ${statusLabel(last.httpStatus)} · ${formatDuration(last.ms)}`;
 }
 
 export type Tone = 'pass' | 'fail' | 'off';
@@ -108,10 +116,14 @@ export function stepChecksOf(result: StepResult | undefined, run: WorkflowRun): 
       { label: 'Contract', tone: 'pass', word: 'conforms' },
     ];
   }
-  const held = result.criteria.every((c) => c.held);
+  const criteria = criteriaState(result);
   const sc = result.schema.state;
   return [
-    { label: 'Success criteria', tone: notRun ? 'off' : held ? 'pass' : 'fail', word: notRun ? 'not evaluated' : held ? 'held' : 'did not hold' },
+    {
+      label: 'Success criteria',
+      tone: criteria === 'held' ? 'pass' : criteria === 'failed' ? 'fail' : 'off',
+      word: criteria === 'held' ? 'held' : criteria === 'failed' ? 'did not hold' : 'not evaluated'
+    },
     {
       label: 'Schema validation',
       tone: notRun || sc === 'off' || sc === 'na' ? 'off' : sc === 'pass' ? 'pass' : 'fail',
