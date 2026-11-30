@@ -43,9 +43,9 @@
         <scope>import</scope>
       </dependency>
       <dependency>
-        <groupId>${quarkus.platform.group-id}</groupId>
+        <groupId>io.quarkiverse.googlecloudservices</groupId>
         <artifactId>quarkus-google-cloud-services-bom</artifactId>
-        <version>${quarkus.platform.version}</version>
+        <version>${quarkus-google-cloud-services.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -57,13 +57,6 @@
       <groupId>io.microcks</groupId>
       <artifactId>microcks-async-minion</artifactId>
       <version>${project.version}</version>
-      <exclusions>
-        <!-- Shaded Netty is not linkable by native-image: gRPC runs on grpc-netty and Quarkus Netty. -->
-        <exclusion>
-          <groupId>io.grpc</groupId>
-          <artifactId>grpc-netty-shaded</artifactId>
-        </exclusion>
-      </exclusions>
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>

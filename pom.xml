@@ -71,6 +71,8 @@
     <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
     <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
     <quarkus.platform.version>3.40.1.2</quarkus.platform.version>
+    <!-- Overrides the 2.24.0 of the platform: it breaks the native build of Pub/Sub (quarkiverse/quarkus-google-cloud-services#1128). -->
+    <quarkus-google-cloud-services.version>2.25.1</quarkus-google-cloud-services.version>
     <commons-io.version>2.22.0</commons-io.version>
     <hazelcast.version>5.7.0</hazelcast.version>
   </properties>
