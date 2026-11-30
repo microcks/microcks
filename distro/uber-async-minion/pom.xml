@@ -132,6 +132,12 @@
           <artifactId>xz</artifactId>
           <version>1.10</version>
         </dependency>
+        <!-- Newer zstd-jni releases ship a Java 22+ FFM binding that native-image cannot compile (linkToNative). -->
+        <dependency>
+          <groupId>com.github.luben</groupId>
+          <artifactId>zstd-jni</artifactId>
+          <version>1.5.7-7</version>
+        </dependency>
       </dependencies>
     </profile>
   </profiles>
