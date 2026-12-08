@@ -118,8 +118,9 @@ jobs:
 
       - name: Push image for ${{ matrix.arch }}
         run: |
-          docker push quay.io/microcks/microcks-uber:${{ env.IMAGE_TAG }}-${{ matrix.arch }}
-          docker push docker.io/microcks/microcks-uber:${{ env.IMAGE_TAG }}-${{ matrix.arch }}
+          skopeo copy docker-daemon:quay.io/microcks/microcks-uber:${{ env.IMAGE_TAG }}-${{ matrix.arch }} docker://quay.io/microcks/microcks-uber:${{ env.IMAGE_TAG }}-${{ matrix.arch }}
+          skopeo copy docker-daemon:docker.io/microcks/microcks-uber:${{ env.IMAGE_TAG }}-${{ matrix.arch }} docker://docker.io/microcks/microcks-uber:${{ env.IMAGE_TAG }}-${{ matrix.arch }}
+
 
   build-async-minion-images:
     if: github.repository_owner == 'microcks' && inputs.image-tag != ''
