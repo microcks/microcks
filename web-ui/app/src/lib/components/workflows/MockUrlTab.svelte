@@ -105,7 +105,7 @@
       <div class="wf-mu-boxes">
         <div class="wf-mu-box" data-size="curl">
           <div class="wf-mu-box-head">
-            <span class="wf-mu-box-title">curl <span class="wf-mu-box-sub">· inputs of {examples[0] ? `the example ${examples[0].id}` : 'the workflow examples'}</span></span>
+            <span class="wf-mu-box-title">curl <span class="wf-mu-box-sub">· inputs of {examples[0] ? `the scenario ${examples[0].id}` : 'the input examples'}</span></span>
             <Button size="sm" class="wf-mu-box-btn" aria-label="{copied === 'curl' ? 'Copied' : 'Copy curl'} of {workflow.workflowId}" onclick={() => copy('curl', curl)}>
               {copied === 'curl' ? 'Copied' : 'Copy curl'}
             </Button>

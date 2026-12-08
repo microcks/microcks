@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mockUrlOf, originOf, sampleInputs, mockUrlStatus } from './mock-url.ts';
+import { mockUrlOf, mockUrlPreview, originOf, sampleInputs, mockUrlStatus } from './mock-url.ts';
 
 test('the Mock URL writes the spaces of the title as + like the Mock URLs of APIs', () => {
   assert.equal(mockUrlOf('http://localhost:8080', 'Pastry tasting', '1.0.0', 'tasteThenReprice'), 'http://localhost:8080/workflow/Pastry+tasting/1.0.0/tasteThenReprice');
@@ -40,4 +40,38 @@ test('the Mock URL answers 200 for a passed run, else the error of the failed st
   assert.equal(mockUrlStatus(failedWith(404)), 404);
   assert.equal(mockUrlStatus(failedWith(200)), 502);
   assert.equal(mockUrlStatus({ status: 'FAILURE', steps: [] }), 502);
+});
+
+const glanceWorkflow = {
+  inputs: [{ name: 'pastry', type: 'string' as const, example: 'Eclair Cafe' }, { name: 'newPrice', type: 'number' as const }],
+  outputs: [{ name: 'before', expression: '$steps.readPastry.outputs.price' }, { name: 'after', expression: '$steps.reprice.outputs.price' }]
+};
+
+test('the Mock URL preview of the definition posts the inputs of the first scenario and answers the output expressions', () => {
+  const preview = mockUrlPreview(glanceWorkflow, [{ id: 'eclair-repriced', inputs: { pastry: 'Eclair Cafe', newPrice: 2.6 } }]);
+  assert.deepEqual(preview.request, { pastry: 'Eclair Cafe', newPrice: 2.6 });
+  assert.equal(preview.requestFrom, 'inputs of the scenario eclair-repriced');
+  assert.deepEqual(preview.response, { before: '$steps.readPastry.outputs.price', after: '$steps.reprice.outputs.price' });
+  assert.equal(preview.responseFrom, 'the outputs of the workflow');
+});
+
+test('without a scenario the Mock URL preview posts a sample of each input', () => {
+  assert.deepEqual(mockUrlPreview(glanceWorkflow, []).request, { pastry: 'Eclair Cafe', newPrice: 0 });
+  assert.equal(mockUrlPreview(glanceWorkflow, []).requestFrom, 'sample inputs');
+});
+
+test('the Mock URL preview of a passed run shows its inputs and the outputs it answered', () => {
+  const run = { number: 3, status: 'SUCCESS' as const, options: { inputs: { pastry: 'Millefeuille', newPrice: 3 } }, outputs: { before: 2.5, after: 3 } };
+  const preview = mockUrlPreview(glanceWorkflow, [], run);
+  assert.deepEqual(preview.request, { pastry: 'Millefeuille', newPrice: 3 });
+  assert.equal(preview.requestFrom, 'inputs of run #3');
+  assert.deepEqual(preview.response, { before: 2.5, after: 3 });
+  assert.equal(preview.responseFrom, 'outputs of run #3');
+});
+
+test('the Mock URL preview of a failed run keeps the output expressions, since the run answered none', () => {
+  const run = { number: 4, status: 'FAILURE' as const, options: { inputs: { pastry: 'Nope', newPrice: 1 } }, outputs: {} };
+  const preview = mockUrlPreview(glanceWorkflow, [], run);
+  assert.deepEqual(preview.response, { before: '$steps.readPastry.outputs.price', after: '$steps.reprice.outputs.price' });
+  assert.equal(preview.responseFrom, 'the outputs of the workflow');
 });

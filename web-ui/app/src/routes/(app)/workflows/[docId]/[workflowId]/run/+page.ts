@@ -19,6 +19,6 @@ export const load = async ({ fetch, params, url }) => {
     };
   }
   const setup: RunSetupPayload = await res.json();
-  const example = url.searchParams.get('example') ?? undefined;
+  const example = url.searchParams.get('scenario') ?? url.searchParams.get('example') ?? undefined;
   return { setup, status: res.status, error: undefined as string | undefined, example, key: `${params.docId}/${params.workflowId}/${example ?? ''}` };
 };

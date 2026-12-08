@@ -34,7 +34,9 @@
   };
   const tab = $derived<WorkflowTab>(isWorkflowTab(rawTab) && !tabOff(rawTab) ? rawTab : 'loom');
   const runParam = $derived(Number(page.url.searchParams.get('run')));
-  const run = $derived(Number.isFinite(runParam) && runParam > 0 ? runs.find((r) => r.number === runParam) ?? runs[0] : runs[0]);
+  /** The run picked in the URL. The Loom shows the definition alone until one is picked; the other tabs default to the last run. */
+  const picked = $derived(Number.isFinite(runParam) && runParam > 0 ? runs.find((r) => r.number === runParam) : undefined);
+  const run = $derived(picked ?? runs[0]);
   const step = $derived(page.url.searchParams.get('step') ?? undefined);
   const filter = $derived(page.url.searchParams.get('filter') ?? undefined);
   const lastRun = $derived(runs[0]);
@@ -54,10 +56,11 @@
     goto(workflowPath(workflow.documentId, workflow.workflowId, target, query), { replace: true, reset: false });
   }
 
-  const carry = (extra: Record<string, string | undefined> = {}) => ({ run: run ? String(run.number) : undefined, ...extra });
+  const carry = (extra: Record<string, string | undefined> = {}) => ({ run: picked ? String(picked.number) : undefined, ...extra });
   const goTab = (id: string) => go(id as WorkflowTab, id === 'loom' || id === 'steps' ? carry() : {});
   const setStep = (stepId: string | undefined) => go(tab, carry({ step: stepId }));
   const pickRun = (n: number) => go(tab, { run: String(n), step });
+  const pickDefinition = () => go(tab, { step });
   const inspectLink = (stepId: string) => (workflow ? workflowPath(workflow.documentId, workflow.workflowId, 'loom', carry({ step: stepId })) : '#');
   const sourceStep = $derived(step ?? (run?.status === 'FAILURE' ? stoppedStep(run)?.stepId : undefined));
 </script>
@@ -88,13 +91,27 @@
         tabItem('source', 'Source'),
         tabItem('mock-url', 'Mock URL'),
         tabItem('sessions', 'Sessions', detail.sessions.length || undefined),
-        tabItem('examples', 'Examples', detail.examples.length || undefined),
+        tabItem('scenarios', 'Scenarios', detail.examples.length || undefined),
         tabItem('runs', 'Runs', detail.runCount || undefined)
       ]}
     >
       {#snippet children()}
         {#if tab === 'loom'}
-          <LoomTab {workflow} document={doc} siblings={data.siblings} {runs} {run} {step} sessions={detail.sessions} {serviceLabel} onpickrun={pickRun} onselectstep={setStep} />
+          <LoomTab
+            {workflow}
+            document={doc}
+            siblings={data.siblings}
+            {runs}
+            run={picked}
+            {step}
+            sessions={detail.sessions}
+            scenarios={detail.examples}
+            {serviceLabel}
+            onpickrun={pickRun}
+            onpickdefinition={pickDefinition}
+            onselectstep={setStep}
+            onmockurl={() => go('mock-url')}
+          />
         {:else if tab === 'steps'}
           <StepsTab {workflow} document={doc} {runs} {run} onpickrun={pickRun} {inspectLink} />
         {:else if tab === 'source'}
@@ -103,7 +120,7 @@
           <MockUrlTab {workflow} document={doc} {runs} examples={detail.examples} onshowruns={() => go('runs', { filter: 'mock-url' })} />
         {:else if tab === 'sessions'}
           <SessionsTab {workflow} document={doc} sessions={detail.sessions} {runs} />
-        {:else if tab === 'examples'}
+        {:else if tab === 'scenarios'}
           <ExamplesTab {workflow} document={doc} {runs} examples={detail.examples} {serviceLabel} />
         {:else}
           <RunsTab {workflow} document={doc} {runs} sessions={detail.sessions} initialFilter={filter} runCount={detail.runCount} />

@@ -9,6 +9,11 @@ test('a run launched from the form plays the steps on the mocks and shows their 
   await openFromMenu(page, 'Workflows');
   await page.getByRole('link', { name: 'Run readThenReprice' }).click();
   await expect(page.getByText('Each step calls the mocks of its linked API, for example /rest/API+Pastry+-+2.0/2.0.0.')).toBeVisible();
+  // The Workflow choice keeps the workflows of this document only, not those of Order tracking (imported in 02b).
+  const workflowChoice = page.getByRole('combobox', { name: 'Workflow' });
+  await expect(workflowChoice.locator('optgroup')).toHaveCount(1);
+  await expect(workflowChoice.locator('optgroup')).toHaveAttribute('label', 'API Pastry scenarios 1.0.0');
+  await expect(workflowChoice.locator('option')).toHaveText([/^readThenReprice/, /^listThenReadFirst/]);
   await page.getByRole('textbox', { name: /^pastry/ }).fill('Eclair Cafe');
   await page.getByRole('textbox', { name: /^newPrice/ }).fill('2.6');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -19,7 +24,7 @@ test('a run launched from the form plays the steps on the mocks and shows their 
   await expectNoSimulation(page);
 });
 
-test('the recorded examples are played in one call and judged', async ({ page, request }) => {
+test('the recorded scenarios are played in one call and judged', async ({ page, request }) => {
   await loadSample('APIPastry-scenarios.arazzo-examples.yaml', false);
   const docId = await documentId(request, 'API Pastry scenarios');
   const res = await request.post(`${MICROCKS}/api/workflows/documents/${docId}/workflows/readThenReprice/examples/runs`, { data: {} });
@@ -34,9 +39,31 @@ test('the recorded examples are played in one call and judged', async ({ page, r
   await expect(page.getByRole('tab', { name: /Runs\W*3$/ })).toBeVisible();
   await page.getByRole('tab', { name: /Runs/ }).click();
   await expect(page.getByText('Last 3 of 3 runs')).toBeVisible();
-  await page.getByRole('tab', { name: /Examples/ }).click();
-  await expect(page.getByText('Matches the example').first()).toBeVisible();
+  await page.getByRole('tab', { name: /Scenarios/ }).click();
+  await expect(page.getByText('Matches the scenario').first()).toBeVisible();
   await expect(page.getByText('eclair-repriced').first()).toBeVisible();
+});
+
+test('a workflow opens on its definition and what its Mock URL renders, a run is shown only once picked', async ({ page }) => {
+  await page.goto('/');
+  await openFromMenu(page, 'Workflows');
+  await page.getByRole('link', { name: /Reads a pastry, then changes its price/ }).first().click();
+  await expect(page.getByRole('button', { name: 'Definition' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('2 steps on pastryApi · takes pastry, newPrice · returns before, after.')).toBeVisible();
+  const renders = page.getByRole('region', { name: 'What the workflow renders' });
+  await expect(renders.getByText('/workflow/API+Pastry+scenarios/1.0.0/readThenReprice')).toBeVisible();
+  await expect(renders.getByText('inputs of the scenario eclair-repriced')).toBeVisible();
+  await expect(renders.getByLabel('Response body')).toContainText('"after": "$steps.reprice.outputs.price"');
+
+  await page.getByRole('button', { name: /^#1/ }).click();
+  await expect(page).toHaveURL(/[?&]run=1/);
+  await expect(page.getByText('Run #1 passed')).toBeVisible();
+  await expect(renders.getByText('outputs of run #1')).toBeVisible();
+  await expect(renders.getByLabel('Response body')).toContainText('"after": 2.6');
+
+  await page.getByRole('button', { name: 'Definition' }).click();
+  await expect(page.getByText('Run #1 passed')).toBeHidden();
+  await expectNoSimulation(page);
 });
 
 test('the Mock URL plays the workflow and answers its outputs, or why it failed', async ({ request }) => {

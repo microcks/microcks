@@ -41,7 +41,7 @@ export function runSummary(run: WorkflowRun, workflow: Workflow, when: string, s
   } else if (run.origin.kind === 'mock-url') {
     text = `Microcks mocks · played by a POST to the Mock URL · answered ${run.status === 'SUCCESS' ? '200 with the outputs' : mockUrlStatus(run)} · ${when}`;
   } else {
-    const judged = run.options.example ? ` · example ${run.options.example}${run.status === 'SUCCESS' ? ' · Matches the example' : ''}` : '';
+    const judged = run.options.example ? ` · scenario ${run.options.example}${run.status === 'SUCCESS' ? ' · Matches the scenario' : ''}` : '';
     text = `Microcks mocks${judged} · ${when}`;
   }
   const unexpected = (run.sessionCalls ?? session?.calls ?? []).filter((c) => c.stepId === 'unexpected').length;

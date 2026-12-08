@@ -37,7 +37,7 @@
     }
   }
 
-  /** Microcks plays every recorded example in one call (CI style). */
+  /** Microcks plays every recorded scenario in one call (CI style). */
   const canPlayAll = $derived(workflow.runnability.runnable);
   let playing = $state(false);
   let playError = $state<string>();
@@ -67,29 +67,29 @@
 
 {#if examples.length === 0}
   <section aria-labelledby="wf-ex-title" class="wf-ex-panel">
-    <h2 id="wf-ex-title">No recorded example</h2>
-    <p class="wf-ex-lead">Examples come from an ArazzoExamples: they give the inputs of a run and what it must show. Import one for {document.title} {document.version} from Sources.</p>
+    <h2 id="wf-ex-title">No recorded scenario</h2>
+    <p class="wf-ex-lead">Scenarios come from an ArazzoExamples: they give the inputs of a run and what it must show. Import one for {document.title} {document.version} from Sources.</p>
   </section>
 {:else}
   <section aria-labelledby="wf-ex-title" class="wf-ex-panel">
     <div class="wf-ex-head">
       <div class="wf-ex-intro">
-        <h2 id="wf-ex-title">{examples.length} recorded {examples.length === 1 ? 'example' : 'examples'}</h2>
+        <h2 id="wf-ex-title">{examples.length} recorded {examples.length === 1 ? 'scenario' : 'scenarios'}</h2>
         <p class="wf-ex-lead">
-          From the ArazzoExamples of {document.title} {document.version}. An example gives
-          inputs and what the run must show: step statuses, where it ends and its outputs. Running an example judges the run against it.
+          From the ArazzoExamples of {document.title} {document.version}. A scenario gives
+          inputs and what the run must show: step statuses, where it ends and its outputs. Running a scenario judges the run against it.
         </p>
       </div>
       <div class="wf-ex-head-actions">
         {#if canPlayAll}
-          <Button size="sm" variant="primary" icon="play" loading={playing} onclick={playAll}>Run every example</Button>
+          <Button size="sm" variant="primary" icon="play" loading={playing} onclick={playAll}>Run every scenario</Button>
         {/if}
         <Button size="sm" aria-expanded={showFile} aria-controls="wf-examples-file" onclick={toggle}>{showFile ? 'Hide the ArazzoExamples' : 'Show the ArazzoExamples'}</Button>
       </div>
     </div>
     {#if playError}<p role="alert" class="wf-ex-lead">{playError}</p>{/if}
     {#if launched}
-      <ul class="wf-ex-launched" role="status" aria-label="Runs launched for the examples">
+      <ul class="wf-ex-launched" role="status" aria-label="Runs launched for the scenarios">
         {#each launched as l (l.example)}
           <li>
             <span class="wf-ex-mono">{l.example}</span>
@@ -121,7 +121,7 @@
               {#if ex.description}<span class="wf-ex-desc">{ex.description}</span>{/if}
             </div>
             {#if workflow.runnability.runnable}
-              <Button variant="primary" size="compact" icon="play" href="{runSetupPath(document.id, workflow.workflowId)}?example={ex.id}" aria-label="Run this example {ex.id}">Run this example</Button>
+              <Button variant="primary" size="compact" icon="play" href={runSetupPath(document.id, workflow.workflowId, ex.id)} aria-label="Run this scenario {ex.id}">Run this scenario</Button>
             {/if}
           </div>
           <dl class="wf-ex-facts">
@@ -157,7 +157,7 @@
               <dd class="wf-ex-judged">
                 {#if judged}
                   <span class="wf-ex-verdict" data-tone={judged.matched ? 'pass' : 'fail'}>
-                    <Icon name={judged.matched ? 'check-circle' : 'x-circle'} size={13} />{judged.matched ? 'Matches the example' : 'Does not match the example'}
+                    <Icon name={judged.matched ? 'check-circle' : 'x-circle'} size={13} />{judged.matched ? 'Matches the scenario' : 'Does not match the scenario'}
                   </span>
                   <span class="wf-ex-muted">
                     {#if judged.run}<a href={runPath(judged.run.id)}>Run #{judged.number}</a>{:else}Run #{judged.number}{/if} · {formatRelative(judged.at)} · {judged.where}
@@ -175,7 +175,7 @@
       <p class="wf-ex-foot">
         The source descriptions are linked:
         {#each document.sources as s, i (s.name)}{i > 0 ? ', ' : ''}<span class="wf-ex-mono">{s.name}</span>{s.link.status === 'linked' ? ` → ${serviceLabel(s.link.serviceId) ?? s.link.serviceId}` : ' (not linked)'}{/each}.
-        {#if isAvailable('mock-url')}The Mock URL curl uses the inputs of the first example.{/if}
+        {#if isAvailable('mock-url')}The Mock URL curl uses the inputs of the first scenario.{/if}
       </p>
     {/if}
   </section>

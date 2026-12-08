@@ -331,7 +331,7 @@ export function lensOf(expression: string, workflow: Pick<Workflow, 'steps' | 'o
   return { expression, value: !run ? 'no run selected' : missing ? `— (${why})` : shown, missing, ...(warn ? { warn } : {}), producedBy, uses };
 }
 
-/** Run picker parts: "#14" and its target "Implementations", "Session", "Mocks · example", "Mock URL". */
+/** Run picker parts: "#14" and its target "Implementations", "Session", "Mocks · scenario", "Mock URL". */
 export function runPick(run: Pick<WorkflowRun, 'number' | 'origin' | 'target' | 'options'>): { label: string; target: string } {
   const target =
     run.origin.kind === 'mock-url'
@@ -343,7 +343,7 @@ export function runPick(run: Pick<WorkflowRun, 'number' | 'origin' | 'target' | 
           : run.target.kind === 'mixed'
             ? 'Mixed'
             : run.options.example
-              ? 'Mocks · example'
+              ? 'Mocks · scenario'
               : 'Mocks';
   return { label: `#${run.number}`, target };
 }

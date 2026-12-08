@@ -5,8 +5,9 @@
   import { buildLoomProps, lensOf } from '#lib/workflows/loom-model.js';
   import { workflowPath } from '#lib/workflows/paths.js';
   import { runSummary } from '#lib/workflows/run-facts.js';
-  import type { WorkflowDocument, Session, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Session, Workflow, WorkflowExample, WorkflowRun } from '#lib/workflows/types.js';
   import Loom from './Loom.svelte';
+  import MockUrlGlance from './MockUrlGlance.svelte';
   import RunPicker from './RunPicker.svelte';
   import StepInspector from './StepInspector.svelte';
 
@@ -18,12 +19,15 @@
     run?: WorkflowRun;
     step?: string;
     sessions?: Session[];
+    scenarios?: WorkflowExample[];
     serviceLabel: (serviceId: string) => string | undefined;
     onpickrun: (n: number) => void;
+    onpickdefinition: () => void;
     onselectstep: (stepId: string | undefined) => void;
+    onmockurl: () => void;
   }
 
-  let { workflow, document, siblings, runs, run, step, sessions, serviceLabel, onpickrun, onselectstep }: Props = $props();
+  let { workflow, document, siblings, runs, run, step, sessions, scenarios = [], serviceLabel, onpickrun, onpickdefinition, onselectstep, onmockurl }: Props = $props();
 
   let lensId = $state<string | undefined>();
 
@@ -42,6 +46,7 @@
   const sourceNames = $derived(loomProps.sources.map((s) => s.name).join(', '));
   const trace = (id: string | undefined) => (lensId = id && id === lensId ? undefined : id);
   const join = (i: number, n: number) => (i === 0 ? '' : i === n - 1 ? ' and ' : ', ');
+  const names = (list: readonly { name: string }[]) => list.map((x) => x.name).join(', ');
 
   function focusDeferred(id: string, tries = 10) {
     requestAnimationFrame(() => {
@@ -55,7 +60,7 @@
 <div class="wf-loom-tab">
   <section aria-label="Workflow loom" class="wf-loom">
     <div class="wf-loom-toolbar">
-      <RunPicker {runs} {run} onpick={onpickrun} label="Show results and resolved values from a run" caption="Results & values from" />
+      <RunPicker {runs} {run} onpick={onpickrun} ondefinition={onpickdefinition} label="Show the definition, or the results and resolved values of a run" caption="Show" />
       <div aria-label="Legend" role="group" class="wf-loom-legend">
         <span><span aria-hidden="true" class="wf-loom-legend-warp"></span>warp: {sourceNames}</span>
         <span><span aria-hidden="true" class="wf-loom-legend-thread"></span>data thread</span>
@@ -73,8 +78,14 @@
         <span class="wf-run-summary-end">{summary.end}</span>
       </div>
     {:else}
-      <div class="wf-run-summary" data-tone="info">
-        <span class="wf-run-summary-text">No run yet: the loom shows the definition of the workflow. Run it to see the results on its steps.</span>
+      <div class="wf-run-summary" data-tone="info" aria-label="Definition of the workflow">
+        <span class="wf-run-summary-title"><Icon name="layers" size={14} />Definition</span>
+        <span class="wf-run-summary-text">
+          {workflow.steps.length} {workflow.steps.length === 1 ? 'step' : 'steps'} on {sourceNames}
+          · takes {workflow.inputs.length ? names(workflow.inputs) : 'no input'}
+          · returns {workflow.outputs.length ? names(workflow.outputs) : 'no output'}.
+          {runs.length ? 'Pick a run to see its results on the steps.' : 'Run it to see the results on its steps.'}
+        </span>
       </div>
     {/if}
 
@@ -118,6 +129,8 @@
         {/if}
       </p>
     {/if}
+
+    <MockUrlGlance {workflow} {scenarios} {run} ondetails={onmockurl} />
   </section>
 
   <StepInspector

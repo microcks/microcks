@@ -53,7 +53,7 @@
       return runHeadline(run).detail;
     }
     if (run.origin.kind === 'mock-url') return 'Called through its Mock URL';
-    if (run.options.example) return `Example ${run.options.example} · Matches the example`;
+    if (run.options.example) return `Scenario ${run.options.example} · Matches the scenario`;
     return '';
   }
 

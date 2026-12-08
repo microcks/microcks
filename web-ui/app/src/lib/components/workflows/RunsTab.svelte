@@ -56,7 +56,7 @@
       const url = Object.values(run.target.baseUrls)[0] ?? '';
       return `${/staging/.test(url) ? 'staging' : 'implementation'} · ${url.replace(/^https?:\/\//, '')}`;
     }
-    return run.options.example ? `example ${run.options.example}` : 'Microcks mocks';
+    return run.options.example ? `scenario ${run.options.example}` : 'Microcks mocks';
   }
 
   function endOf(run: WorkflowRun): string {
@@ -109,7 +109,7 @@
       const outs = Object.entries(run.outputs).map(([k, v]) => `${k} = ${String(v)}`);
       return { text: outs.length ? `Outputs ${outs.join(' · ')}` : 'No outputs.', tone: 'info' };
     }
-    if (run.options.example && run.target.kind === 'mocks') return { text: `Matches the example ${run.options.example}: every expectation holds.`, tone: 'pass' };
+    if (run.options.example && run.target.kind === 'mocks') return { text: `Matches the scenario ${run.options.example}: every expectation holds.`, tone: 'pass' };
     return { text: verdictExplanation(run), tone: run.status === 'SUCCESS' ? 'pass' : 'info' };
   }
 

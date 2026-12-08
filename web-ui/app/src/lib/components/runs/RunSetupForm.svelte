@@ -49,6 +49,7 @@
   let summary = $state<HTMLElement>();
 
   const chosen = $derived(setup.examples.find((e) => e.id === example));
+  const sameDocument = $derived(setup.workflows.filter((w) => w.documentId === document.id));
   const detached = $derived(example === '');
   const effectivePer = (name: string): Where => perSource[name] ?? 'mock';
   const usesImplementation = $derived(target === 'implementations' || (target === 'mixed' && Object.values(perSource).includes('implementation')));
@@ -135,7 +136,7 @@
     return b ? `Body /${key ?? name} of ${b.stepId}` : undefined;
   }
   const launchHint = $derived(
-    `${workflow.workflowId} · ${example ? `example ${example}` : 'own inputs'} against ${target === 'mocks' ? 'the mocks' : target === 'implementations' ? 'implementations' : 'mixed targets'}`
+    `${workflow.workflowId} · ${example ? `scenario ${example}` : 'own inputs'} against ${target === 'mocks' ? 'the mocks' : target === 'implementations' ? 'implementations' : 'mixed targets'}`
   );
   const apiBody = $derived({
     inputs: typedInputs(workflow.inputs, inputs),
@@ -184,7 +185,7 @@
     <form class="wfr-card wfr-setup" novalidate aria-labelledby="wfr-setup-h" onsubmit={launch}>
       <div class="wfr-setup-head">
         <h2 id="wfr-setup-h" class="wfr-setup-title">Run workflow</h2>
-        <span class="wfr-muted">Choose what the steps call, fill the inputs or play an example, then run.</span>
+        <span class="wfr-muted">Choose what the steps call, fill the inputs or play a scenario, then run.</span>
       </div>
 
       <div class="wfr-setup-group">
@@ -200,14 +201,12 @@
                 if (w) goto(runSetupPath(w.documentId, w.workflowId));
               }}
             >
-              <!-- Two documents can both define placeOrder: the options are grouped by document and keyed by both ids. -->
-              {#each setup.documents.filter((d) => setup.workflows.some((w) => w.documentId === d.id)) as d (d.id)}
-                <optgroup label="{d.title} {d.version}">
-                  {#each setup.workflows.filter((w) => w.documentId === d.id) as w (w.workflowId)}
-                    <option value={`${d.id}/${w.workflowId}`}>{w.workflowId} · {w.steps.length} step{w.steps.length === 1 ? "" : "s"}{w.runnability.runnable ? '' : ' · not runnable'}</option>
-                  {/each}
-                </optgroup>
-              {/each}
+              <!-- Only the workflows of the document being run: another document is another context. -->
+              <optgroup label="{document.title} {document.version}">
+                {#each sameDocument as w (w.workflowId)}
+                  <option value={`${document.id}/${w.workflowId}`}>{w.workflowId} · {w.steps.length} step{w.steps.length === 1 ? "" : "s"}{w.runnability.runnable ? '' : ' · not runnable'}</option>
+                {/each}
+              </optgroup>
             </Select>
           {/snippet}
         </Field>
@@ -295,10 +294,10 @@
       <fieldset class="wfr-setup-group">
         <legend class="wfr-legend">Inputs <span class="wfr-legend-note">From the workflow <span class="wfr-mono">inputs</span> schema</span></legend>
         <Field
-          label="Example"
+          label="Scenario"
           class="wfr-field wfr-w-420"
           help={setup.examples.length === 0
-            ? 'No example is recorded for this workflow: enter the inputs.'
+            ? 'No scenario is recorded for this workflow: enter the inputs.'
             : `Recorded in the ArazzoExamples of ${document.title} ${document.version}. Picking one fills the inputs; the run is then judged on it.`}
         >
           {#snippet children(c)}
@@ -344,7 +343,7 @@
             />
           </div>
         {:else if detached && Object.keys(inputs).length > 0}
-          <p class="wfr-note" role="status">This run plays no example, so its expected outputs will not be checked.</p>
+          <p class="wfr-note" role="status">This run plays no scenario, so its expected outputs will not be checked.</p>
         {/if}
       </fieldset>
 
