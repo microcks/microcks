@@ -16,12 +16,12 @@ jobs:
     environment: Build
     strategy:
       matrix:
-        os: [ ubuntu-latest-8-cores, ubuntu-24.04-arm ]
+        os: [ ubuntu-latest-8-cores, ubuntu-26.04-arm ]
         arch: [ amd64, arm64 ]
         exclude:
           - os: ubuntu-latest-8-cores
             arch: arm64
-          - os: ubuntu-24.04-arm
+          - os: ubuntu-26.04-arm
             arch: amd64
     runs-on: ${{ matrix.os }}
     permissions:
@@ -68,7 +68,7 @@ jobs:
           image: "microcks/microcks-uber:${{ env.IMAGE_TAG }}-${{ matrix.arch }}"
 
   push-app-images:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     environment: Build
@@ -101,6 +101,8 @@ jobs:
         with:
           image: "microcks/microcks-uber:${{ env.IMAGE_TAG }}-${{ matrix.arch }}"
 
+      # Images loaded from the artifact may have uncompressed layers declared with a Docker media type,
+      # which Quay rejects ("manifest invalid"). Skopeo recompresses layers when copying.
       - name: Tag image for ${{ matrix.arch }}
         run: |
           docker tag microcks/microcks-uber:${{ env.IMAGE_TAG }}-${{ matrix.arch }} quay.io/microcks/microcks-uber:${{ env.IMAGE_TAG }}-${{ matrix.arch }}
@@ -116,12 +118,12 @@ jobs:
     environment: Build
     strategy:
       matrix:
-        os: [ ubuntu-latest-8-cores, ubuntu-24.04-arm ]
+        os: [ ubuntu-latest-8-cores, ubuntu-26.04-arm ]
         arch: [ amd64, arm64 ]
         exclude:
           - os: ubuntu-latest-8-cores
             arch: arm64
-          - os: ubuntu-24.04-arm
+          - os: ubuntu-26.04-arm
             arch: amd64
     runs-on: ${{ matrix.os }}
     permissions:
@@ -169,7 +171,7 @@ jobs:
           image: "microcks/microcks-uber-async-minion:${{ env.IMAGE_TAG }}-${{ matrix.arch }}"
 
   push-async-minion-images:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     environment: Build
@@ -217,7 +219,7 @@ jobs:
       - push-app-images
       - push-async-minion-images
     environment: Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write # needed for signing the images with GitHub OIDC Token

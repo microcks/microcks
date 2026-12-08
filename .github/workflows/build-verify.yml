@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build-install:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -44,7 +44,7 @@ jobs:
         run: mvn -B clean install
 
   web-ui:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -69,7 +69,7 @@ jobs:
         working-directory: web-ui
 
   set-environment:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: build-install
     permissions:
       contents: read
@@ -93,7 +93,7 @@ jobs:
       package-image: ${{ steps.set-environment.outputs.PACKAGE_IMAGE }}
 
   integration-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: build-install
     permissions:
       contents: read
@@ -118,11 +118,11 @@ jobs:
             maven-repo-
 
       - name: Run Integration tests
-        # Dev Services start MongoDB containers: Docker is available on ubuntu-latest runners.
+        # Dev Services start MongoDB containers: Docker is available on ubuntu-26.04 runners.
         run: mvn -B -Pit test -pl app,minions/async
 
   javadoc-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: build-install
     permissions:
       contents: read

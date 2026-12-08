@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   run-api-tests-uber:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
 
     strategy:
       matrix:
@@ -123,7 +123,7 @@ jobs:
           docker stop microcks
 
   run-api-tests-regular:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
 
     strategy:
       matrix:
