@@ -2,11 +2,11 @@
   import RunPicker from './RunPicker.svelte';
   import StepsTable from './StepsTable.svelte';
   import { originWord } from '#lib/workflows/run-facts.js';
-  import type { ArazzoDocument, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Workflow, WorkflowRun } from '#lib/workflows/types.js';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     runs: WorkflowRun[];
     run?: WorkflowRun;
     onpickrun: (n: number) => void;

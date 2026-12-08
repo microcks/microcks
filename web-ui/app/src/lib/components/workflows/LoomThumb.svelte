@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { ArazzoDocument, StepStatus, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, StepStatus, Workflow, WorkflowRun } from '#lib/workflows/types.js';
   import { sourceColor } from '#lib/workflows/source-color.js';
 
   interface Props {
     workflow: Workflow;
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     run?: WorkflowRun;
   }
   let { workflow, document, run }: Props = $props();
@@ -17,7 +17,7 @@
   const LANE_GAP = 12;
   const LANE_Y0 = 7;
 
-  interface Lane { top: number; width: number; color: string; dashed: boolean }
+  interface Lane { left: number; top: number; width: number; color: string; dashed: boolean }
   interface Link { left: number; top: number; height: number }
   interface DotPos { left: number; top: number; state: Dot }
 
@@ -50,11 +50,24 @@
       const pos = raw.map((p) => ({ c: p.c, r: rowsInCol[p.c] === 1 ? (maxRows - 1) / 2 : p.r }));
       const nCols = Math.max(...pos.map((p) => p.c)) + 1;
       width = PADX * 2 + (nCols - 1) * SPACING;
-      const joinX = PADX + SPACING / 2;
-      const { color } = sourceColor(document, steps[0]?.sourceName ?? '');
-      const mid = (maxRows - 1) / 2;
-      lanes = Array.from({ length: maxRows }, (_, r) => ({ top: LANE_Y0 + r * LANE_GAP - 1, width: r === mid ? width : joinX, color, dashed: false }));
-      links = [{ left: joinX, top: LANE_Y0, height: (maxRows - 1) * LANE_GAP }];
+      // Each dependsOn is drawn as itself: from the step it waits for, across to the column before it, then down or
+      // up to its row. Fan-out (one step, then several in parallel) and fan-in (several, then one) both read right.
+      const xOf = (i: number) => PADX + (pos[i]?.c ?? 0) * SPACING;
+      const yOf = (i: number) => LANE_Y0 + (pos[i]?.r ?? 0) * LANE_GAP;
+      const indexOf = new Map(steps.map((s, i) => [s.stepId, i]));
+      lanes = [];
+      links = [];
+      steps.forEach((s, b) => {
+        const { color, linked } = sourceColor(document, s.sourceName);
+        for (const dep of s.dependsOn ?? []) {
+          const a = indexOf.get(dep);
+          if (a === undefined) continue;
+          const joinX = xOf(b) - SPACING / 2;
+          lanes.push({ left: xOf(a), top: yOf(a) - 1, width: joinX - xOf(a), color, dashed: !linked });
+          lanes.push({ left: joinX, top: yOf(b) - 1, width: xOf(b) - joinX, color, dashed: !linked });
+          if (yOf(a) !== yOf(b)) links.push({ left: joinX, top: Math.min(yOf(a), yOf(b)), height: Math.abs(yOf(b) - yOf(a)) });
+        }
+      });
       dots = steps.map((_, i) => ({ left: PADX + (pos[i]?.c ?? 0) * SPACING - 5, top: LANE_Y0 + (pos[i]?.r ?? 0) * LANE_GAP - 5, state: stateOf(i) }));
       height = LANE_Y0 * 2 + (maxRows - 1) * LANE_GAP;
       const firsts = steps.filter((s) => !s.dependsOn?.length).map((s) => s.stepId);
@@ -72,7 +85,7 @@
       height = LANE_Y0 * 2 + (keys.length - 1) * LANE_GAP;
       lanes = keys.map((k) => {
         const { color, linked } = sourceColor(document, k);
-        return { top: laneY(k) - 1, width, color, dashed: !linked };
+        return { left: 0, top: laneY(k) - 1, width, color, dashed: !linked };
       });
       dots = steps.map((s, i) => ({ left: PADX + i * SPACING - 5, top: laneY(s.sourceName) - 5, state: stateOf(i) }));
       links = [];
@@ -94,7 +107,7 @@
 
 <span role="img" aria-label={thumb.label} class="wf-loom-thumb" style="width:{thumb.width}px;height:{thumb.height}px">
   {#each thumb.lanes as l, i (i)}
-    <span aria-hidden="true" class="wf-loom-lane" data-dashed={l.dashed ? '' : undefined} data-disabled={disabled ? '' : undefined} style="top:{l.top}px;width:{l.width}px;--lane:{l.color}"></span>
+    <span aria-hidden="true" class="wf-loom-lane" data-dashed={l.dashed ? '' : undefined} data-disabled={disabled ? '' : undefined} style="left:{l.left}px;top:{l.top}px;width:{l.width}px;--lane:{l.color}"></span>
   {/each}
   {#each thumb.links as l, i (i)}
     <span aria-hidden="true" class="wf-loom-link" style="left:{l.left}px;top:{l.top}px;height:{l.height}px"></span>

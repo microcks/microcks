@@ -12,7 +12,9 @@
 
   let { run, example, pending }: Props = $props();
 
-  const judged = $derived(judgeExample(run, example));
+  // The verdict is Microcks's when it judged the run; the rows only show the expectations side by side.
+  const judgedRows = $derived(judgeExample(run, example));
+  const judged = $derived(run.exampleCheck ? { ...judgedRows, matches: run.exampleCheck.matches, unmet: run.exampleCheck.unmet } : judgedRows);
   // While the run plays, the expectations wait for its end.
   const rows = $derived(pending ? judged.rows.map((r) => ({ ...r, got: '…' })) : judged.rows);
   const unmet = $derived(pending ? [] : judged.unmet);
@@ -21,19 +23,19 @@
 
 <section aria-labelledby="wfr-ex-h" class="wfr-card wfr-example" data-result={pending ? 'pending' : judged.matches ? 'passed' : 'failed'}>
   <div class="wfr-example-head">
-    <h2 id="wfr-ex-h" class="wfr-example-title">Example <span class="wfr-example-name">{example.id}</span></h2>
+    <h2 id="wfr-ex-h" class="wfr-example-title">Scenario <span class="wfr-example-name">{example.id}</span></h2>
     <span role="status">
       {#if pending}
         <RunVerdict tone="muted" icon="running" size={14}>Judged once the run ends</RunVerdict>
       {:else}
         <RunVerdict tone={judged.matches ? 'success' : 'danger'} icon={judged.matches ? 'check' : 'cross'} size={14}>
-          {judged.matches ? 'Matches the example' : 'Does not match the example'}
+          {judged.matches ? 'Matches the scenario' : 'Does not match the scenario'}
         </RunVerdict>
       {/if}
     </span>
   </div>
   <DataTable
-    caption={`Expectations of the example ${example.id}`}
+    caption={`Expectations of the scenario ${example.id}`}
     captionHidden
     headerCase="sentence"
     density="compact"

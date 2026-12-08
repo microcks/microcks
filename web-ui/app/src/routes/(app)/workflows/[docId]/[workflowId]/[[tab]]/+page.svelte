@@ -3,7 +3,6 @@
   import { page } from '$app/state';
   import { Button, Callout, EmptyState, Tabs } from '@microcks/deep-ink';
   import CatalogPageHeader from '#lib/components/catalog/CatalogPageHeader.svelte';
-  import DemoFlag from '#lib/components/workflows/DemoFlag.svelte';
   import ExamplesTab from '#lib/components/workflows/ExamplesTab.svelte';
   import LastRunNote from '#lib/components/workflows/LastRunNote.svelte';
   import LoomTab from '#lib/components/workflows/LoomTab.svelte';
@@ -13,6 +12,7 @@
   import SourceTab from '#lib/components/workflows/SourceTab.svelte';
   import StepsTab from '#lib/components/workflows/StepsTab.svelte';
   import WorkflowHeader from '#lib/components/workflows/WorkflowHeader.svelte';
+  import { isAvailable, unavailableReason, type WorkflowFeature } from '#lib/workflows/availability.js';
   import { stoppedStep } from '#lib/workflows/describe.js';
   import { isWorkflowTab, workflowPath, type WorkflowTab } from '#lib/workflows/paths.js';
 
@@ -23,9 +23,20 @@
   const workflow = $derived(detail?.workflow);
   const runs = $derived(detail?.runs ?? []);
   const rawTab = $derived(page.params.tab);
-  const tab = $derived<WorkflowTab>(isWorkflowTab(rawTab) ? rawTab : 'loom');
+  const TAB_FEATURE: Partial<Record<WorkflowTab, WorkflowFeature>> = { 'mock-url': 'mock-url', sessions: 'sessions' };
+  const tabOff = (id: WorkflowTab) => {
+    const feature = TAB_FEATURE[id];
+    return feature !== undefined && !isAvailable(feature);
+  };
+  const tabItem = (id: WorkflowTab, label: string, count?: number) => {
+    const feature = TAB_FEATURE[id];
+    return { id, label, count, disabled: tabOff(id) || undefined, title: feature ? unavailableReason(feature) : undefined };
+  };
+  const tab = $derived<WorkflowTab>(isWorkflowTab(rawTab) && !tabOff(rawTab) ? rawTab : 'loom');
   const runParam = $derived(Number(page.url.searchParams.get('run')));
-  const run = $derived(Number.isFinite(runParam) && runParam > 0 ? runs.find((r) => r.number === runParam) ?? runs[0] : runs[0]);
+  /** The run picked in the URL. The Loom shows the definition alone until one is picked; the other tabs default to the last run. */
+  const picked = $derived(Number.isFinite(runParam) && runParam > 0 ? runs.find((r) => r.number === runParam) : undefined);
+  const run = $derived(picked ?? runs[0]);
   const step = $derived(page.url.searchParams.get('step') ?? undefined);
   const filter = $derived(page.url.searchParams.get('filter') ?? undefined);
   const lastRun = $derived(runs[0]);
@@ -35,7 +46,7 @@
   };
 
   $effect(() => {
-    if (workflow && rawTab !== undefined && !isWorkflowTab(rawTab)) {
+    if (workflow && rawTab !== undefined && (!isWorkflowTab(rawTab) || tabOff(rawTab))) {
       goto(workflowPath(workflow.documentId, workflow.workflowId, 'loom'), { replace: true });
     }
   });
@@ -45,10 +56,11 @@
     goto(workflowPath(workflow.documentId, workflow.workflowId, target, query), { replace: true, reset: false });
   }
 
-  const carry = (extra: Record<string, string | undefined> = {}) => ({ run: run ? String(run.number) : undefined, ...extra });
+  const carry = (extra: Record<string, string | undefined> = {}) => ({ run: picked ? String(picked.number) : undefined, ...extra });
   const goTab = (id: string) => go(id as WorkflowTab, id === 'loom' || id === 'steps' ? carry() : {});
   const setStep = (stepId: string | undefined) => go(tab, carry({ step: stepId }));
   const pickRun = (n: number) => go(tab, { run: String(n), step });
+  const pickDefinition = () => go(tab, { step });
   const inspectLink = (stepId: string) => (workflow ? workflowPath(workflow.documentId, workflow.workflowId, 'loom', carry({ step: stepId })) : '#');
   const sourceStep = $derived(step ?? (run?.status === 'FAILURE' ? stoppedStep(run)?.stepId : undefined));
 </script>
@@ -56,14 +68,13 @@
 {#if !detail || !doc || !workflow}
   <CatalogPageHeader titleText="Workflow" />
   <div style="margin-top: 24px">
-    <EmptyState title={data.status === 404 ? 'This workflow does not exist' : `The workflow could not be loaded (HTTP ${data.status})`} headingLevel={2} icon="search-x">
+    <EmptyState title={data.status === 404 ? 'This workflow does not exist' : data.status === 503 ? 'Microcks is unreachable' : `The workflow could not be loaded (HTTP ${data.status})`} headingLevel={2} icon="search-x">
       {#snippet actions()}<Button variant="primary" href="/workflows">Go to Workflows</Button>{/snippet}
     </EmptyState>
   </div>
 {:else}
   <div class="wf-page">
     <WorkflowHeader document={doc} {workflow} {runs} {serviceLabel} onmockurl={() => go('mock-url')} />
-    <DemoFlag />
 
     {#if !workflow.runnability.runnable}
       <Callout tone="warning" title="This workflow cannot run yet"><span id="wf-run-why">{workflow.runnability.message}.</span></Callout>
@@ -75,18 +86,32 @@
       value={tab}
       onchange={goTab}
       items={[
-        { id: 'loom', label: 'Loom' },
-        { id: 'steps', label: 'Steps', count: workflow.steps.length },
-        { id: 'source', label: 'Source' },
-        { id: 'mock-url', label: 'Mock URL' },
-        { id: 'sessions', label: 'Sessions', count: detail.sessions.length || undefined },
-        { id: 'examples', label: 'Examples', count: detail.examples.length || undefined },
-        { id: 'runs', label: 'Runs', count: lastRun?.number }
+        tabItem('loom', 'Loom'),
+        tabItem('steps', 'Steps', workflow.steps.length),
+        tabItem('source', 'Source'),
+        tabItem('mock-url', 'Mock URL'),
+        tabItem('sessions', 'Sessions', detail.sessions.length || undefined),
+        tabItem('scenarios', 'Scenarios', detail.examples.length || undefined),
+        tabItem('runs', 'Runs', detail.runCount || undefined)
       ]}
     >
       {#snippet children()}
         {#if tab === 'loom'}
-          <LoomTab {workflow} document={doc} siblings={data.siblings} {runs} {run} {step} sessions={detail.sessions} {serviceLabel} onpickrun={pickRun} onselectstep={setStep} />
+          <LoomTab
+            {workflow}
+            document={doc}
+            siblings={data.siblings}
+            {runs}
+            run={picked}
+            {step}
+            sessions={detail.sessions}
+            scenarios={detail.examples}
+            {serviceLabel}
+            onpickrun={pickRun}
+            onpickdefinition={pickDefinition}
+            onselectstep={setStep}
+            onmockurl={() => go('mock-url')}
+          />
         {:else if tab === 'steps'}
           <StepsTab {workflow} document={doc} {runs} {run} onpickrun={pickRun} {inspectLink} />
         {:else if tab === 'source'}
@@ -95,10 +120,10 @@
           <MockUrlTab {workflow} document={doc} {runs} examples={detail.examples} onshowruns={() => go('runs', { filter: 'mock-url' })} />
         {:else if tab === 'sessions'}
           <SessionsTab {workflow} document={doc} sessions={detail.sessions} {runs} />
-        {:else if tab === 'examples'}
+        {:else if tab === 'scenarios'}
           <ExamplesTab {workflow} document={doc} {runs} examples={detail.examples} {serviceLabel} />
         {:else}
-          <RunsTab {workflow} document={doc} {runs} sessions={detail.sessions} initialFilter={filter} />
+          <RunsTab {workflow} document={doc} {runs} sessions={detail.sessions} initialFilter={filter} runCount={detail.runCount} />
         {/if}
       {/snippet}
     </Tabs>

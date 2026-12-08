@@ -169,3 +169,14 @@
   background: transparent; color: var(--link); font: 600 12px/1.4 var(--font-ui); cursor: pointer;
 }
 .wf-ins-trace[aria-pressed='true'] { border-color: var(--action); background: var(--selected); }
+
+/* Mock URL glance: what the workflow renders, under the loom */
+.wf-run-summary[data-tone='info'] .wf-run-summary-title { color: var(--action); }
+.wf-glance { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-top: 1px solid var(--border); font: 400 13px/1.4 var(--font-ui); }
+.wf-glance-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.wf-glance-head h2 { margin: 0; font: 600 14px/1.3 var(--font-ui); }
+.wf-glance-lead { color: var(--text-secondary); }
+.wf-glance-url { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wf-glance-mono { flex: 1 1 320px; min-width: 0; font: 400 13px/1.4 var(--font-mono); color: var(--link); overflow-wrap: anywhere; }
+.wf-glance-io { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+.wf-glance-arrow { align-self: center; color: var(--text-muted); font: 400 18px/1 var(--font-ui); }

@@ -10,9 +10,11 @@
     label: string;
     caption?: string;
     onpick: (n: number) => void;
+    /** When given, a first choice shows the definition alone, with no run (pressed while no run is picked). */
+    ondefinition?: () => void;
   }
 
-  let { runs, run, label, caption, onpick }: Props = $props();
+  let { runs, run, label, caption, onpick, ondefinition }: Props = $props();
 
   const shown = $derived.by(() => {
     const list = runs.slice(0, 4);
@@ -24,6 +26,11 @@
 {#if runs.length > 0}
   <div role="group" aria-label={label} class="wf-run-picker">
     {#if caption}<span class="wf-run-picker-caption" aria-hidden="true">{caption}</span>{/if}
+    {#if ondefinition}
+      <button type="button" class="wf-run-pick" aria-pressed={run === undefined} data-kind="definition" onclick={ondefinition}>
+        <Icon name="layers" size={13} />Definition
+      </button>
+    {/if}
     {#each shown as r (r.number)}
       {@const pick = runPick(r)}
       <button type="button" class="wf-run-pick" aria-pressed={r.number === run?.number} data-status={r.status} onclick={() => onpick(r.number)}>

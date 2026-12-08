@@ -3,10 +3,10 @@
   import { stoppedStep } from '#lib/workflows/describe.js';
   import { failureText } from '#lib/workflows/header.js';
   import { runPath, workflowPath } from '#lib/workflows/paths.js';
-  import type { ArazzoDocument, Workflow, WorkflowRun } from '#lib/workflows/types.js';
+  import type { WorkflowDocument, Workflow, WorkflowRun } from '#lib/workflows/types.js';
 
   interface Props {
-    document: ArazzoDocument;
+    document: WorkflowDocument;
     workflow: Workflow;
     run: WorkflowRun;
   }

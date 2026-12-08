@@ -1,14 +1,14 @@
-import type { ArazzoDocument, Workflow, WorkflowExample, WorkflowInput, WorkflowRun, StepResult, SourceProtocol } from '#lib/workflows/types.js';
+import type { WorkflowDocument, Workflow, WorkflowExample, WorkflowInput, WorkflowRun, StepResult, SourceProtocol } from '#lib/workflows/types.js';
 import { DEFAULT_RUN_TIMEOUT_MS } from '#lib/workflows/types.js';
 import { stoppedStep } from '#lib/workflows/describe.js';
 
 /*
- * Pure, client-safe model of the workflow run pages (setup form and run view), ported from the Deep Ink demo
- * (`domain/arazzo/run-request`, `progress`, `application/arazzo/run-scenarios`). Execution is a simulation done by the
- * BFF (see lib/server/runs-sim.ts): Microcks has no Arazzo engine yet.
+ * Pure, client-safe model of the workflow run pages (setup form and run view), ported from the Deep Ink mockup
+ * (`domain/arazzo/run-request`, `progress`). Runs are executed by Microcks (Arazzo minion) and read back by the BFF.
  */
 
-export const EXAMPLE_BASE_URL = 'https://pastry.staging.acme.io/v2';
+/** The base URL shown as an example in validation messages. */
+export const EXAMPLE_BASE_URL = 'https://api.example.com';
 
 export type RunTargetKind = 'mocks' | 'implementations' | 'mixed';
 export type Where = 'mock' | 'implementation';
@@ -105,9 +105,7 @@ export interface StartRunInput {
   timeoutMs: number;
 }
 
-/* ------------------------------------------------------------------------------------ scenarios */
-
-export type RunScenario = 'impl14' | 'mocksEnd' | 'mocksMissing';
+/* ------------------------------------------------------------------------------------- defaults */
 
 export interface RunFormDefaults {
   target: RunTargetKind;
@@ -121,87 +119,21 @@ export interface RunFormDefaults {
   timeoutMs: string;
 }
 
-export const SCENARIO_RUN_IDS = {
-  impl14: '6729a1d27e4c0b5f93a8c214',
-  mocksEnd: '6729a3f08b1d6e2c45f7a930',
-  mocksMissing: '6729a4b15c9e7d3a28b0f6e1'
-} as const;
-
-const SECRET_STAGING = 'pastry-staging-oauth';
-
-/** The three prototype scenarios of restock-pastry, selected with `?scenario=` and linked by the run page. */
-export const RUN_SCENARIOS: Record<RunScenario, { label: string; runNumber: number; runId: string; defaults: RunFormDefaults }> = {
-  impl14: {
-    label: 'Implementations #14',
-    runNumber: 14,
-    runId: SCENARIO_RUN_IDS.impl14,
-    defaults: {
-      target: 'implementations',
-      baseUrls: { apiPastry: EXAMPLE_BASE_URL },
-      perSource: { apiPastry: 'implementation' },
-      secret: SECRET_STAGING,
-      example: 'restock-eclair',
-      detached: false,
-      inputs: { size: 'M', newPrice: '3.9' },
-      validateSchemas: true,
-      timeoutMs: String(DEFAULT_RUN_TIMEOUT_MS)
-    }
-  },
-  mocksEnd: {
-    label: 'Mocks · ended early',
-    runNumber: 15,
-    runId: SCENARIO_RUN_IDS.mocksEnd,
-    defaults: {
-      target: 'mocks',
-      baseUrls: { apiPastry: EXAMPLE_BASE_URL },
-      perSource: { apiPastry: 'mock' },
-      secret: '',
-      example: 'already-available',
-      detached: false,
-      inputs: { size: 'L', newPrice: '' },
-      validateSchemas: false,
-      timeoutMs: String(DEFAULT_RUN_TIMEOUT_MS)
-    }
-  },
-  mocksMissing: {
-    label: 'Mocks · missing example',
-    runNumber: 16,
-    runId: SCENARIO_RUN_IDS.mocksMissing,
-    defaults: {
-      target: 'mocks',
-      baseUrls: { apiPastry: EXAMPLE_BASE_URL },
-      perSource: { apiPastry: 'mock' },
-      secret: '',
-      example: '',
-      detached: true,
-      inputs: { size: 'S', newPrice: '4.2' },
-      validateSchemas: false,
-      timeoutMs: String(DEFAULT_RUN_TIMEOUT_MS)
-    }
-  }
-};
-
-export const isRunScenario = (v: string | null | undefined): v is RunScenario => v === 'impl14' || v === 'mocksEnd' || v === 'mocksMissing';
-
-export const scenarioOf = (runId: string): RunScenario | undefined => (Object.keys(RUN_SCENARIOS) as RunScenario[]).find((k) => RUN_SCENARIOS[k].runId === runId);
-
-const SAMPLE_INPUTS: Record<string, string> = { name: 'Eclair Cafe', quantity: '2', beerName: 'Pilsner' };
-
-const baseUrlOf = (source: string) => (source === 'apiPastry' ? EXAMPLE_BASE_URL : source === 'apiPastryV1' ? EXAMPLE_BASE_URL.replace(/\/v2$/, '/v1') : '');
-
-/** Initial values of the form: restock-pastry follows its scenario; any other workflow starts on the mocks. */
-export function defaultsFor(workflow: Pick<Workflow, 'workflowId' | 'steps' | 'inputs'>, scenario?: RunScenario): RunFormDefaults {
-  if (workflow.workflowId === 'restock-pastry') return RUN_SCENARIOS[scenario ?? 'impl14'].defaults;
+/**
+ * Initial values of the form: on the mocks, no base URL, the inputs' own examples, and schema validation off, as the
+ * form says ("Off by default"; the backend does not validate a response unless `validateSchema` is true).
+ */
+export function defaultsFor(workflow: Pick<Workflow, 'workflowId' | 'steps' | 'inputs'>): RunFormDefaults {
   const sources = [...new Set(workflow.steps.map((s) => s.sourceName))];
   return {
     target: 'mocks',
-    baseUrls: Object.fromEntries(sources.map((s) => [s, baseUrlOf(s)])),
+    baseUrls: Object.fromEntries(sources.map((s) => [s, ''])),
     perSource: Object.fromEntries(sources.map((s) => [s, 'mock' as const])),
     secret: '',
     example: '',
     detached: true,
-    inputs: Object.fromEntries(workflow.inputs.map((i) => [i.name, i.example ?? SAMPLE_INPUTS[i.name] ?? ''])),
-    validateSchemas: true,
+    inputs: Object.fromEntries(workflow.inputs.map((i) => [i.name, i.example ?? ''])),
+    validateSchemas: false,
     timeoutMs: String(DEFAULT_RUN_TIMEOUT_MS)
   };
 }
@@ -217,9 +149,11 @@ export interface LinkedService {
 
 /** GET /api/runs/workflow-setup/:docId/:workflowId */
 export interface RunSetupPayload {
-  document: ArazzoDocument;
+  document: WorkflowDocument;
   workflow: Workflow;
   workflows: Workflow[];
+  /** The documents of those workflows, to say which one each belongs to. */
+  documents: Pick<WorkflowDocument, 'id' | 'title' | 'version'>[];
   examples: WorkflowExample[];
   secrets: { id: string; name: string }[];
   defaults: RunFormDefaults;
@@ -230,7 +164,7 @@ export interface RunSetupPayload {
 /** GET /api/runs/workflow-runs/:id */
 export interface WorkflowRunPayload {
   run: WorkflowRun;
-  document?: ArazzoDocument;
+  document?: WorkflowDocument;
   workflow?: Workflow;
   examples: WorkflowExample[];
 }
@@ -300,6 +234,8 @@ export interface RunApiBody {
   inputs: Record<string, unknown>;
   timeout: number;
   implementations?: Record<string, string>;
+  /** Mixed run: where each source goes; `implementations` then holds the sources sent to their implementation. */
+  target?: { kind: 'mixed'; perSource: Record<string, 'mock' | 'implementation'> };
   secretName?: string;
   validateSchema: boolean;
   example?: string;
@@ -310,23 +246,27 @@ export function apiBodyOf(run: WorkflowRun): RunApiBody {
     inputs: run.options.inputs,
     timeout: run.options.timeoutMs,
     ...(run.target.kind === 'implementations' ? { implementations: run.target.baseUrls } : {}),
+    ...(run.target.kind === 'mixed'
+      ? { implementations: run.target.baseUrls ?? {}, target: { kind: 'mixed' as const, perSource: run.target.perSource } }
+      : {}),
     ...(run.target.kind !== 'mocks' && run.options.secret ? { secretName: run.options.secret } : {}),
     validateSchema: run.options.validateSchemas,
     ...(run.options.example ? { example: run.options.example } : {})
   };
 }
 
-export function launchedBy(run: WorkflowRun): string {
-  if (run.origin.kind === 'session') return run.origin.app;
-  if (run.origin.kind === 'api') return 'API';
-  if (run.origin.kind === 'mock-url') return 'Mock URL';
-  return 'MA';
-}
-
 export function targetLine(run: WorkflowRun): string {
   if (run.target.kind === 'mocks') return 'Microcks mocks';
   if (run.target.kind === 'implementations') return `Implementations · ${implementationsText(run.target.baseUrls)}`;
-  return 'Mixed · proposed, beyond POC';
+  const where = mixedText(run.target.perSource, run.target.baseUrls ?? {});
+  return where ? `Mixed · ${where}` : 'Mixed';
+}
+
+/** Where each source of a mixed run goes: `customerApi → https://…, orderApi → its mocks`. */
+export function mixedText(perSource: Record<string, 'mock' | 'implementation'>, baseUrls: Record<string, string>): string {
+  return Object.entries(perSource)
+    .map(([name, where]) => `${name} → ${where === 'implementation' ? (baseUrls[name] ?? 'its implementation') : 'its mocks'}`)
+    .join(', ');
 }
 
 export function originText(run: WorkflowRun): string {
@@ -336,13 +276,16 @@ export function originText(run: WorkflowRun): string {
   return 'Mock URL';
 }
 
-/** "apiPastry · /rest/API+Pastry/2.0": the mock endpoint of each source a mocks run calls. */
-export function mockSources(run: WorkflowRun): string {
-  return [...new Set(run.steps.flatMap((s) => (s.request ? [s.request.url] : [])))]
-    .map((u) => u.match(/^https?:\/\/[^/]+(\/rest\/[^/]+\/[^/]+)/)?.[1])
-    .filter((x, i, all): x is string => !!x && all.indexOf(x) === i)
-    .map((p) => `apiPastry · ${p}`)
-    .join(' · ');
+/**
+ * "quoteApi · /rest/Insurance+Quote+API/1.0.0": the mock endpoint each source of a mocks run calls, named by the source
+ * of the step that called it (`sourceOf`), in the order of the calls.
+ */
+export function mockSources(run: WorkflowRun, sourceOf: (stepId: string) => string | undefined): string {
+  const lines = run.steps.flatMap((s) => {
+    const path = s.request?.url.match(/^https?:\/\/[^/]+(\/rest\/[^/]+\/[^/]+)/)?.[1];
+    return path ? [`${sourceOf(s.stepId) ?? 'source'} · ${path}`] : [];
+  });
+  return [...new Set(lines)].join(' · ');
 }
 
 /** JSON-ish value as the prototype prints it. */

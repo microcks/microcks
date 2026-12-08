@@ -1,13 +1,13 @@
 <script lang="ts">
   import { ApiBadge, Button, Chip, ConformanceBand, Icon, LiveIndicator } from '@microcks/deep-ink';
-  import { onDestroy } from 'svelte';
+  import { onMount } from 'svelte';
   import CatalogPageHeader from '#lib/components/catalog/CatalogPageHeader.svelte';
   import SplitPane from '#lib/components/catalog/SplitPane.svelte';
   import StatCard from '#lib/components/catalog/StatCard.svelte';
   import StatGrid from '#lib/components/catalog/StatGrid.svelte';
   import { PROTOCOL_ATTR } from '#lib/components/catalog/types.js';
   import { PROTOCOL_ORDER, fmt, formatRelative, operationUnit, pluralize } from '#lib/format.js';
-  import { DEMO_TRACE_STATUS } from '#lib/placeholders/catalog.js';
+  import type { TraceCall, TraceTopology } from '#lib/components/observe/traces.js';
   import { TEST_RESULT_WORD, testRunHref } from '#lib/components/testing/model.js';
   import { microcksBaseUrl } from '#lib/base-url.js';
   import type { Protocol } from '#lib/types.js';
@@ -24,7 +24,9 @@
   let done = $state<Record<string, boolean>>({});
   let protos = $state<Protocol[]>([]);
   let paused = $state(false);
-  let ticks = $state(0);
+  /** The latest calls Microcks recorded on its mocks, newest first. */
+  let calls = $state<TraceCall[]>([]);
+  let tracesError = $state('');
   let status = $state('');
 
   const c = $derived(data.cockpit);
@@ -55,24 +57,30 @@
   const dateText = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
 
   const headerText = $derived(
-    `${microcksBaseUrl().replace(/^https?:\/\//, '')} · ${dateText} · ${empty ? 'fresh install, nothing imported yet' : `${pluralize(c?.services ?? 0, 'service')} mocked, ${pluralize(attention.length, 'item')} need attention`}`
+    `${microcksBaseUrl().replace(/^https?:\/\//, '')} · ${dateText} · ${empty ? 'fresh install, nothing imported yet' : `${pluralize(c?.services ?? 0, 'service')} mocked, ${pluralize(attention.length, 'item')} ${attention.length === 1 ? 'needs' : 'need'} attention`}`
   );
 
-  const traceRows = $derived.by(() => {
-    const src = wall.filter((s) => s.protocol !== 'EVENT');
-    if (!src.length) return [];
-    return Array.from({ length: 5 }, (_, i) => {
-      const s = src[(i + ticks) % src.length];
-      const when = new Date(Date.now() - (i + 1) * 7000);
-      const method = (i + ticks) % 3 === 0 ? 'POST' : 'GET';
-      return { id: `${ticks}-${i}`, time: when.toISOString().slice(11, 19), method, protocol: s.protocol, path: `/${s.name.replace(/\s+/g, '+')}/${s.version}`, status: DEMO_TRACE_STATUS[(i + ticks) % DEMO_TRACE_STATUS.length], ms: 6 + ((i + ticks) * 7) % 30 };
-    });
-  });
+  const TRACE_ROWS = 5;
+  const traceRows = $derived(
+    (empty ? [] : calls).slice(0, TRACE_ROWS).map((t) => ({ id: t.callId, time: new Date(t.at).toLocaleTimeString('en-GB', { hour12: false }), method: t.method, protocol: t.protocol, path: t.path, status: t.status, ms: t.ms }))
+  );
 
-  const timer = setInterval(() => {
-    if (!paused && !empty) ticks++;
-  }, 4000);
-  onDestroy(() => clearInterval(timer));
+  // The same calls as Live traces: the recent ones Microcks keeps, then each new one as it records it.
+  onMount(() => {
+    let source: EventSource | undefined;
+    fetch('/api/traces')
+      .then(async (res) => {
+        if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { message?: string }).message ?? 'Live traces are unavailable.');
+        calls = ((await res.json()) as TraceTopology).history.slice(0, TRACE_ROWS);
+        source = new EventSource('/api/traces/stream');
+        source.addEventListener('call', (e) => {
+          const call = JSON.parse((e as MessageEvent<string>).data) as TraceCall;
+          if (!paused && !calls.some((c) => c.callId === call.callId)) calls = [call, ...calls].slice(0, TRACE_ROWS);
+        });
+      })
+      .catch((e: unknown) => (tracesError = e instanceof Error ? e.message : String(e)));
+    return () => source?.close();
+  });
 
   function toggleProto(p: Protocol) {
     protos = protos.includes(p) ? protos.filter((x) => x !== p) : [...protos, p];
@@ -271,11 +279,11 @@
             <div class="cockpit-panel-heading">
               <h2 id="traces-title" class="cockpit-panel-title">Live traces</h2>
               <LiveIndicator size="sm" {paused} />
-              <Chip size="sm" tone="info">Demo data</Chip>
             </div>
             <button type="button" class="traces-pause" aria-pressed={paused} onclick={() => { paused = !paused; status = paused ? 'Live traces paused.' : 'Live traces resumed.'; }}>{paused ? 'Resume' : 'Pause'}</button>
           </div>
-          <div role="log" aria-live="off" aria-label="Latest mock calls (demo data)" class="trace-log">
+          <div role="log" aria-live="off" aria-label="Latest mock calls" class="trace-log">
+            {#if traceRows.length === 0}<div class="trace-row"><span class="trace-path">{tracesError || 'No mock call recorded yet.'}</span></div>{/if}
             {#each traceRows as t, i (t.id)}
               <div class="trace-row" data-new={i === 0 && !paused ? '' : undefined}>
                 <span class="trace-time">{t.time}</span>
@@ -285,7 +293,7 @@
               </div>
             {/each}
           </div>
-          <div class="cockpit-panel-foot"><span>Simulated calls. Real mock traffic is not traced yet.</span><a href="/traces">Open live traces<Icon name="chevron" size={13} /></a></div>
+          <div class="cockpit-panel-foot"><span>Calls Microcks recorded on its mocks.</span><a href="/traces">Open live traces<Icon name="chevron" size={13} /></a></div>
         </section>
       </div>
     {/if}

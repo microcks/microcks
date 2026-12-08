@@ -1,8 +1,8 @@
 import type { RunKindFilter, WorkflowRun } from './types.js';
 
-export type WorkflowTab = 'loom' | 'steps' | 'source' | 'mock-url' | 'sessions' | 'examples' | 'runs';
+export type WorkflowTab = 'loom' | 'steps' | 'source' | 'mock-url' | 'sessions' | 'scenarios' | 'runs';
 
-export const WORKFLOW_TABS: readonly WorkflowTab[] = ['loom', 'steps', 'source', 'mock-url', 'sessions', 'examples', 'runs'];
+export const WORKFLOW_TABS: readonly WorkflowTab[] = ['loom', 'steps', 'source', 'mock-url', 'sessions', 'scenarios', 'runs'];
 
 export function isWorkflowTab(value: string | undefined): value is WorkflowTab {
   return WORKFLOW_TABS.includes(value as WorkflowTab);

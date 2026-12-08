@@ -20,6 +20,8 @@ import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Duration;
@@ -44,6 +46,9 @@ class AuthenticationTest {
 
    private static final UserInfo MANAGER = new UserInfo("Jane Doe", "jane", "Jane", "Doe", "jane@example.com",
          new String[] { "user", "manager" }, new String[] { "/microcks/manager/team-a" });
+
+   private static final UserInfo USER = new UserInfo("John Roe", "john", "John", "Roe", "john@example.com",
+         new String[] { "user" }, new String[] {});
 
    private static AuthConfig config(boolean enabled) {
       AuthConfig config = mock(AuthConfig.class);
@@ -129,6 +134,35 @@ class AuthenticationTest {
       filter.filter(allowed);
       verify(allowed, never()).abortWith(any());
       assertEquals("jane", current.get().getUsername());
+   }
+
+   /**
+    * <pre>
+    * Scenario Outline: Each rule of /api/workflows takes the manager role
+    *   Given a user with the user role only, and a manager
+    *   When each calls an endpoint the rule guards
+    *   Then the user is refused with 403 and the manager goes through
+    *
+    *   Examples: POST documents, POST documents/analysis, POST documents/{id}/analysis,
+    *             PUT documents/{id}/sources, DELETE documents/{id}
+    * </pre>
+    */
+   @ParameterizedTest(name = "{0} {1} requires the manager role")
+   @CsvSource({ "POST,/api/workflows/documents", "POST,/api/workflows/documents/analysis",
+         "POST,/api/workflows/documents/abc/analysis", "PUT,/api/workflows/documents/abc/sources",
+         "DELETE,/api/workflows/documents/abc" })
+   void anArazzoDocumentEndpointRequiresTheManagerRole(String method, String path) {
+      AuthConfig config = config(true);
+      TokenService tokens = new TokenService(config);
+      AuthenticationFilter filter = filter(config, tokens, new CurrentUser());
+
+      ContainerRequestContext asUser = request(method, path, tokens.issue(USER));
+      filter.filter(asUser);
+      assertEquals(403, abortedStatus(asUser));
+
+      ContainerRequestContext asManager = request(method, path, tokens.issue(MANAGER));
+      filter.filter(asManager);
+      verify(asManager, never()).abortWith(any());
    }
 
    @Test

@@ -55,8 +55,20 @@
   font-size: 13px;
 }
 .dispatch-strip-item { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.dispatch-strip-dispatcher { flex: 1 1 240px; flex-wrap: nowrap; min-width: 0; }
+.dispatch-strip-rule {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .dispatch-strip-key { color: var(--text-muted); }
 .dispatch-strip-value { font-family: var(--font-mono); color: var(--text); }
+.dispatch-script { font-size: 13px; }
+.dispatch-script > summary { width: fit-content; color: var(--link); cursor: pointer; }
+.dispatch-script > summary + * { margin-top: 8px; }
 .dispatch-strip-sep { width: 1px; height: 16px; background: var(--border); }
 .dispatch-strip-edit { margin-inline-start: auto; }
 .dispatch-strip-edit.button { min-width: 0; height: auto; min-height: 28px; padding: 5px 10px; background: transparent; font: 500 13px/1.25 var(--font-ui); }

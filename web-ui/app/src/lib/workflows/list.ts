@@ -1,4 +1,5 @@
-import type { ArazzoDocument, RunKindFilter, Workflow, WorkflowRun } from './types.js';
+import type { WorkflowDocument, RunKindFilter, Workflow, WorkflowRun } from './types.js';
+import { callsOneOf } from './source-key.js';
 import { matchesRunKind } from './paths.js';
 
 export type ResultFilter = 'all' | 'passed' | 'failed' | 'never';
@@ -7,12 +8,13 @@ export interface WorkflowFilter {
   query?: string;
   result?: ResultFilter;
   runKind?: RunKindFilter;
+  /** `sourceKey`s of the source descriptions the workflows must call. */
   sources?: string[];
 }
 
 export interface WorkflowListItem {
   workflow: Workflow;
-  document: ArazzoDocument;
+  document: WorkflowDocument;
   lastRun?: WorkflowRun;
   lastMockUrlRun?: { number: number; startedAt: string };
 }
@@ -21,7 +23,7 @@ const newest = (runs: WorkflowRun[]) => [...runs].sort((a, b) => b.number - a.nu
 
 /** Mirrors the mockup's listWorkflows use case: filters the workflows and attaches their last run. */
 export function listWorkflows(
-  documents: ArazzoDocument[],
+  documents: WorkflowDocument[],
   workflows: Workflow[],
   runs: WorkflowRun[],
   filter: WorkflowFilter = {}
@@ -37,7 +39,7 @@ export function listWorkflows(
       .join(' ')
       .toLowerCase();
     if (q && !hay.includes(q)) continue;
-    if (filter.sources?.length && !workflow.steps.some((s) => filter.sources?.includes(s.sourceName))) continue;
+    if (filter.sources?.length && !callsOneOf(workflow, document, filter.sources)) continue;
     const mine = runs.filter((r) => r.documentId === workflow.documentId && r.workflowId === workflow.workflowId);
     const lastRun = newest(mine.filter((r) => matchesRunKind(r, kind)));
     const outcome = lastRun ? (lastRun.status === 'SUCCESS' ? 'passed' : 'failed') : 'never';
@@ -54,7 +56,9 @@ export function listWorkflows(
 }
 
 export interface WorkflowsPayload {
-  documents: ArazzoDocument[];
+  documents: WorkflowDocument[];
   workflows: Workflow[];
   runs: WorkflowRun[];
+  /** True when the Microcks backend is unreachable and the screen shows placeholder data. */
+  demo?: boolean;
 }

@@ -1,9 +1,10 @@
 import { error, json } from '@sveltejs/kit';
+import { orBackendError } from '#lib/server/backend-errors.js';
 import { getRunSetup } from '#lib/server/runs-workflow.js';
 
-// PLACEHOLDER form payload: Microcks has no Arazzo API (documents and workflows come from the workflows store).
-export const GET = ({ params, url }) => {
-  const setup = getRunSetup(params.docId, params.workflowId, url.searchParams.get('scenario'));
+// Run form payload: the workflow from Microcks (`/api/workflows`), with its examples, linked APIs and secrets.
+export const GET = async ({ params, locals }) => {
+  const setup = await orBackendError(() => getRunSetup(params.docId, params.workflowId, locals.token));
   if (!setup) error(404, `Workflow "${params.workflowId}" does not exist in document "${params.docId}".`);
   return json(setup);
 };
