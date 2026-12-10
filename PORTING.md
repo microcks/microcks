@@ -210,7 +210,7 @@ mock-controller classes are refactored. Moved unit tests keep their fixtures und
 
 Port of the Arazzo POC of `feature/arazzo` (1.x, Spring Boot + Angular, kept untouched as the reference), story by
 story. The Angular screens are not ported: the SvelteKit Workflows screens of the Deep Ink mockup are wired to the API.
-Architecture: see the Arazzo section of `ARCHITECTURE.md` and `minions/arazzo/README.md`.
+Architecture: see the Arazzo section of `ARCHITECTURE.md` and `minions/workflow`.
 
 | 1.x (`feature/arazzo`) | 2.0 |
 |---|---|
@@ -220,7 +220,7 @@ Architecture: see the Arazzo section of `ARCHITECTURE.md` and `minions/arazzo/RE
 | `@Service`, `@Value`, Spring MVC controllers under `/api/arazzo` and `/arazzo` | CDI `@ApplicationScoped`, `@ConfigProperty`, JAX-RS `@RunOnVirtualThread` under `/api/workflows` and `/workflow`; an unknown enum filter still answers 400 |
 | `SecurityConfiguration` matchers | `AccessRule`s of `security.AuthenticationFilter` (MANAGER to import, relink and delete documents) |
 | `HttpArazzoMinionClient` (`RestClient`) | JDK `HttpClient` produced as `ArazzoMinionClient` (`ArazzoMinionClientProducer`), swapped with `QuarkusMock` in tests |
-| `minions/arazzo` (standalone BOM, `io.github.microcks`) | parent `microcks-parent`, `io.microcks.minion.arazzo`, depends on `microcks-artifact-arazzo` and `microcks-artifact-openapi` |
+| `minions/workflow` (standalone BOM, `io.github.microcks`) | parent `microcks-parent`, `io.microcks.minion.arazzo`, depends on `microcks-artifact-arazzo` and `microcks-artifact-openapi` |
 | `commons/util` `JsonSchemaValidator` pointers, OpenAPI response validation | `artifacts/artifact-jsonschema` (`JsonSchemaViolation`), `artifacts/artifact-openapi` (`OpenAPIResponseValidator`, used by `OpenAPITestRunner` too) |
 | `ServiceStateStore.put` read-then-save | `ServiceStateRepository.upsert` + unique `(serviceId, key)` index (race fix) |
 | `kind: ArazzoSources` overlay (links + examples) | two kinds, like `APIMetadata` / `APIExamples`: `ArazzoMetadata` (links, merged into the document's `sources`) and `ArazzoExamples` (`workflows.<id>.<example>`), schemas in `api/` |

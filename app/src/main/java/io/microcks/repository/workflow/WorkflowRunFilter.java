@@ -15,8 +15,8 @@
  */
 package io.microcks.repository.workflow;
 
-import io.microcks.domain.workflow.WorkflowRunStatus;
-import io.microcks.domain.workflow.WorkflowRunTarget;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunTarget;
 
 /**
  * The filters of a runs history; a null filter keeps every run.

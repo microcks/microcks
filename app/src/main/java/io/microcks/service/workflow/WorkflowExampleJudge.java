@@ -15,14 +15,14 @@
  */
 package io.microcks.service.workflow;
 
-import io.microcks.domain.workflow.WorkflowStepExpectation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepExpectation;
 import io.microcks.domain.workflow.WorkflowExample;
-import io.microcks.domain.workflow.WorkflowExampleCheck;
-import io.microcks.domain.workflow.WorkflowExampleVerdict;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowExampleCheck;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowExampleVerdict;
 import io.microcks.domain.workflow.WorkflowResult;
-import io.microcks.domain.workflow.WorkflowRunStatus;
-import io.microcks.domain.workflow.WorkflowStepResult;
-import io.microcks.domain.workflow.WorkflowStepStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepStatus;
 import io.microcks.util.ObjectMapperFactory;
 
 import com.fasterxml.jackson.databind.JsonNode;

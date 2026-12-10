@@ -15,6 +15,8 @@
  */
 package io.microcks.domain.workflow;
 
+import io.microcks.domain.workflow.WorkflowModel.WorkflowInjectedFailure;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkus.mongodb.panache.common.MongoEntity;

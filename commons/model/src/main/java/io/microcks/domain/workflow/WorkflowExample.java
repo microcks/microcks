@@ -15,6 +15,8 @@
  */
 package io.microcks.domain.workflow;
 
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepExpectation;
+
 import io.quarkus.mongodb.panache.common.MongoEntity;
 import org.bson.BsonType;
 import org.bson.codecs.pojo.annotations.BsonId;

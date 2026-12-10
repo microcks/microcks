@@ -19,9 +19,9 @@ import jakarta.inject.Inject;
 import io.quarkus.test.junit.QuarkusTest;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.service.workflow.view.WorkflowRunCounts;
-import io.microcks.domain.workflow.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.service.workflow.view.WorkflowRunSummary;
-import io.microcks.domain.workflow.WorkflowRunTarget;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunTarget;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.workflow.WorkflowRunHistoryService;
 

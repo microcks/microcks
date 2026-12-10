@@ -16,9 +16,9 @@
 package io.microcks.web.workflow;
 
 import io.microcks.service.workflow.view.WorkflowRunCounts;
-import io.microcks.domain.workflow.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.service.workflow.view.WorkflowRunSummary;
-import io.microcks.domain.workflow.WorkflowRunTarget;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunTarget;
 import io.microcks.repository.workflow.WorkflowRunFilter;
 import io.microcks.service.workflow.WorkflowRunHistoryService;
 

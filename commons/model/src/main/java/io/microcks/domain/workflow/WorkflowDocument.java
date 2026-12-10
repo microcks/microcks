@@ -15,6 +15,12 @@
  */
 package io.microcks.domain.workflow;
 
+import io.microcks.domain.workflow.WorkflowModel.WorkflowFormat;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowDefinition;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStep;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowSource;
+
 import io.microcks.domain.ServiceRef;
 
 import io.quarkus.mongodb.panache.common.MongoEntity;

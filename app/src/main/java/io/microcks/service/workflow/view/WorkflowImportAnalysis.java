@@ -16,7 +16,7 @@
 package io.microcks.service.workflow.view;
 
 import io.microcks.domain.ServiceRef;
-import io.microcks.domain.workflow.WorkflowFormat;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowFormat;
 import java.util.List;
 
 /**

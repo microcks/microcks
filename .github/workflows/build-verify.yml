@@ -117,9 +117,13 @@ jobs:
           restore-keys: |
             maven-repo-
 
+      - name: Package the workflow minion
+        # The Arazzo integration tests of the app start the packaged workflow minion as a separate process.
+        run: mvn -B -q package -DskipTests -pl minions/workflow -am
+
       - name: Run Integration tests
         # Dev Services start MongoDB containers: Docker is available on ubuntu-26.04 runners.
-        run: mvn -B -Pit test -pl app,minions/async
+        run: mvn -B -Pit test -pl app,minions/async,minions/workflow
 
   javadoc-check:
     runs-on: ubuntu-26.04

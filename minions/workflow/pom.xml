@@ -23,9 +23,10 @@
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <modelVersion>4.0.0</modelVersion>
-  <name>Microcks Arazzo Minion</name>
-  <description>Runs the workflows of Arazzo documents against Microcks mocks or implementations</description>
-  <artifactId>microcks-arazzo-minion</artifactId>
+
+  <name>Microcks Workflow Minion</name>
+  <artifactId>microcks-workflow-minion</artifactId>
+
   <properties>
     <multi-project.rootdir>../..</multi-project.rootdir>
     <maven.compiler.parameters>true</maven.compiler.parameters>
@@ -33,6 +34,7 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <surefire-plugin.version>3.2.5</surefire-plugin.version>
   </properties>
+
   <dependencyManagement>
     <dependencies>
       <dependency>
@@ -44,6 +46,7 @@
       </dependency>
     </dependencies>
   </dependencyManagement>
+
   <dependencies>
     <dependency>
       <groupId>io.quarkus</groupId>
@@ -62,7 +65,7 @@
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-opentelemetry</artifactId>
     </dependency>
-    <!-- The Arazzo shared kernel: reads the workflows of an Arazzo document. -->
+    <!-- The Workflow shared kernel: reads the workflows of an Arazzo document. -->
     <dependency>
       <groupId>io.microcks</groupId>
       <artifactId>microcks-artifact-arazzo</artifactId>
@@ -101,6 +104,7 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
   <build>
     <plugins>
       <plugin>
@@ -131,6 +135,7 @@
       </plugin>
     </plugins>
   </build>
+
   <profiles>
     <profile>
       <id>it</id>

@@ -62,7 +62,7 @@ called together, and reuses the APIs it already mocks to run, mock and verify th
   `POST /workflow/{title}/{version}/{workflowId}` that plays a workflow on the mocks and answers its outputs, and
   verification sessions: calls to the ordinary mocks carrying `x-microcks-session` (or the `microcks-session` baggage)
   are recorded, answered consistently along the workflow, can fail on purpose, then are verified.
-- **Minion.** `minions/arazzo` is a separate Quarkus service that plays runs and reports each step back
+- **Minion.** `minions/workflow` is a separate Quarkus service that plays runs and reports each step back
   (see its README). The app sends it, per source, a base URL (relative for the mocks), the request media types of
   each operation and, when asked, the OpenAPI contract for schema validation.
 - **Web UI.** The Workflows screens of the SvelteKit app read `/api/workflows` through the BFF (`lib/server/workflows.ts`,

@@ -48,13 +48,13 @@ Known gap: when Microcks runs with authentication, the minion reports without a 
 
 ```bash
 # from the repository root
-mvn -pl minions/arazzo -am package -DskipTests
-java -jar minions/arazzo/target/quarkus-app/quarkus-run.jar
+mvn -pl minions/workflow -am package -DskipTests
+java -jar minions/workflow/target/quarkus-app/quarkus-run.jar
 
 # unit and Quarkus tests
-mvn -pl minions/arazzo test
+mvn -pl minions/workflow test
 # integration tests with Testcontainers (Docker needed)
-mvn -pl minions/arazzo verify -Pit
+mvn -pl minions/workflow verify -Pit
 ```
 
 The contract between Microcks and the minion is pinned on both sides by `ArazzoMinionContractTest` and the shared

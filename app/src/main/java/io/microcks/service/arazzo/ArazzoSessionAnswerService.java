@@ -15,14 +15,14 @@
  */
 package io.microcks.service.arazzo;
 
-import io.microcks.domain.workflow.WorkflowStepOperation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.artifact.arazzo.ArazzoExpressionEvaluator;
 import io.microcks.artifact.arazzo.ArazzoExpressionException;
 import io.microcks.artifact.arazzo.ArazzoOperationCall;
 import io.microcks.artifact.arazzo.ArazzoParameter;
 import io.microcks.artifact.arazzo.ArazzoRequestBody;
 import io.microcks.artifact.arazzo.ArazzoStep;
-import io.microcks.domain.workflow.WorkflowStep;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStep;
 import io.microcks.domain.Response;
 import io.microcks.domain.workflow.WorkflowSession;
 import io.microcks.domain.workflow.WorkflowSessionRecordedCall;

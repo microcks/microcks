@@ -15,8 +15,8 @@
  */
 package io.microcks.service.arazzo;
 
-import io.microcks.domain.workflow.WorkflowStep;
-import io.microcks.domain.workflow.WorkflowStepOperation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStep;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.service.workflow.view.WorkflowApiUsage;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.service.workflow.view.WorkflowLastResult;

@@ -10,11 +10,27 @@ on:
 jobs:
   build-containers:
     if: github.repository_owner == 'microcks' && inputs.image-tag != ''
+    name: Build ${{ matrix.image }}
     runs-on: ubuntu-26.04
     environment: Build
     permissions:
       contents: read
       id-token: write # needed for signing the images with GitHub OIDC Token
+    strategy:
+      # Every image is built and pushed even if another one fails; the workflow still fails if any job fails.
+      fail-fast: false
+      matrix:
+        include:
+          - image: microcks
+            module: app
+          - image: microcks-async-minion
+            module: minions/async
+          - image: microcks-workflow-minion
+            module: minions/workflow
+          - image: microcks-uber
+            module: distro/uber
+          - image: microcks-uber-async-minion
+            module: distro/uber-async-minion
 
     steps:
       - name: Get current date
@@ -41,8 +57,8 @@ jobs:
           restore-keys: |
             maven-repo-
 
-      - name: Package all Quarkus applications
-        run: mvn -B -q -DskipTests install
+      - name: Package ${{ matrix.module }} and its dependencies
+        run: mvn -B -q -DskipTests install -pl ${{ matrix.module }} -am
 
       - name: Set IMAGE_TAG environment from input
         env:
@@ -72,110 +88,26 @@ jobs:
           BUILDER=buildx-multi-arch
           docker buildx inspect $BUILDER || docker buildx create --name=$BUILDER --driver=docker-container --driver-opt=network=host
 
-      - name: Build and push container image for app
-        id: build-and-push-app
+      - name: Build and push container image
+        id: build-and-push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ${{github.workspace}}/app
+          context: ${{ github.workspace }}/${{ matrix.module }}
           sbom: true
           push: true
           provenance: mode=max
           platforms: linux/amd64,linux/arm64
           builder: buildx-multi-arch
-          file: app/src/main/docker/Dockerfile.jvm
+          file: ${{ matrix.module }}/src/main/docker/Dockerfile.jvm
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ steps.date.outputs.date }}
-          tags: quay.io/microcks/microcks:${{env.IMAGE_TAG}},docker.io/microcks/microcks:${{env.IMAGE_TAG}}
+          tags: quay.io/microcks/${{ matrix.image }}:${{ env.IMAGE_TAG }},docker.io/microcks/${{ matrix.image }}:${{ env.IMAGE_TAG }}
 
-      - name: Sign the app images with GitHub OIDC Token
+      - name: Sign the images with GitHub OIDC Token
         env:
-          DIGEST: ${{ steps.build-and-push-app.outputs.digest }}
-          TAGS: quay.io/microcks/microcks:${{env.IMAGE_TAG}} docker.io/microcks/microcks:${{env.IMAGE_TAG}}
-        run: |
-          images=""
-          for tag in ${TAGS}; do
-            images+="${tag}@${DIGEST} "
-          done
-          cosign sign --new-bundle-format=false --use-signing-config=false --yes ${images}
-
-      - name: Build and push container for async minion
-        id: build-and-push-async
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{github.workspace}}/minions/async
-          sbom: true
-          push: true
-          provenance: mode=max
-          platforms: linux/amd64,linux/arm64
-          builder: buildx-multi-arch
-          file: minions/async/src/main/docker/Dockerfile.jvm
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.created=${{ steps.date.outputs.date }}
-          tags: quay.io/microcks/microcks-async-minion:${{env.IMAGE_TAG}},docker.io/microcks/microcks-async-minion:${{env.IMAGE_TAG}}
-
-      - name: Sign the async minion images with GitHub OIDC Token
-        env:
-          DIGEST: ${{ steps.build-and-push-async.outputs.digest }}
-          TAGS: quay.io/microcks/microcks-async-minion:${{env.IMAGE_TAG}} docker.io/microcks/microcks-async-minion:${{env.IMAGE_TAG}}
-          COSIGN_EXPERIMENTAL: "true"
-        run: |
-          images=""
-          for tag in ${TAGS}; do
-            images+="${tag}@${DIGEST} "
-          done
-          cosign sign --new-bundle-format=false --use-signing-config=false --yes ${images}
-
-      - name: Build and push container image for uber distro
-        id: build-and-push-uber
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{github.workspace}}/distro/uber
-          sbom: true
-          push: true
-          provenance: mode=max
-          platforms: linux/amd64,linux/arm64
-          builder: buildx-multi-arch
-          file: distro/uber/src/main/docker/Dockerfile.jvm
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.created=${{ steps.date.outputs.date }}
-          tags: quay.io/microcks/microcks-uber:${{env.IMAGE_TAG}},docker.io/microcks/microcks-uber:${{env.IMAGE_TAG}}
-
-      - name: Sign the uber distro images with GitHub OIDC Token
-        env:
-          DIGEST: ${{ steps.build-and-push-uber.outputs.digest }}
-          TAGS: quay.io/microcks/microcks-uber:${{env.IMAGE_TAG}} docker.io/microcks/microcks-uber:${{env.IMAGE_TAG}}
-          COSIGN_EXPERIMENTAL: "true"
-        run: |
-          images=""
-          for tag in ${TAGS}; do
-            images+="${tag}@${DIGEST} "
-          done
-          cosign sign --new-bundle-format=false --use-signing-config=false --yes ${images}
-
-      - name: Build and push container for async minion in uber distro
-        id: build-and-push-uber-async
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{github.workspace}}/distro/uber-async-minion
-          sbom: true
-          push: true
-          provenance: mode=max
-          platforms: linux/amd64,linux/arm64
-          builder: buildx-multi-arch
-          file: distro/uber-async-minion/src/main/docker/Dockerfile.jvm
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.created=${{ steps.date.outputs.date }}
-          tags: quay.io/microcks/microcks-uber-async-minion:${{env.IMAGE_TAG}},docker.io/microcks/microcks-uber-async-minion:${{env.IMAGE_TAG}}
-
-      - name: Sign the async minion in uber distro images with GitHub OIDC Token
-        env:
-          DIGEST: ${{ steps.build-and-push-uber-async.outputs.digest }}
-          TAGS: quay.io/microcks/microcks-uber-async-minion:${{env.IMAGE_TAG}} docker.io/microcks/microcks-uber-async-minion:${{env.IMAGE_TAG}}
-          COSIGN_EXPERIMENTAL: "true"
+          DIGEST: ${{ steps.build-and-push.outputs.digest }}
+          TAGS: quay.io/microcks/${{ matrix.image }}:${{ env.IMAGE_TAG }} docker.io/microcks/${{ matrix.image }}:${{ env.IMAGE_TAG }}
         run: |
           images=""
           for tag in ${TAGS}; do

@@ -18,10 +18,10 @@ package io.microcks.service.workflow;
 import io.microcks.service.workflow.view.WorkflowLastResult;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.service.workflow.view.WorkflowRunCounts;
-import io.microcks.domain.workflow.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.service.workflow.view.WorkflowRunSummary;
-import io.microcks.domain.workflow.WorkflowStepResult;
-import io.microcks.domain.workflow.WorkflowStepStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepStatus;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.repository.workflow.WorkflowRunFilter;
 

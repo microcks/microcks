@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
  * End-to-end suite of the workflow screens. It starts its own stack on a brand-new database, filled only through the
  * UI or the public API (scripts/seed-workflows.mjs), as a user would:
  *   - the Microcks app (app/target/quarkus-app) on E2E_MICROCKS_PORT, database e2e-<timestamp>
- *   - the Arazzo minion (minions/arazzo/target/quarkus-app) on E2E_MINION_PORT
+ *   - the Arazzo minion (minions/workflow/target/quarkus-app) on E2E_MINION_PORT
  *   - the web UI (vite dev) on E2E_UI_PORT
  * Prerequisites: `mvn -Pprod -DskipTests install` at the repository root, and a MongoDB on MONGODB_URL
  * (default mongodb://localhost:27017).
@@ -48,7 +48,7 @@ export default defineConfig({
       stdout: 'ignore'
     },
     {
-      command: `java -Dquarkus.http.port=${MINION_PORT} -Dmicrocks.url=${MICROCKS_URL} -jar ../../minions/arazzo/target/quarkus-app/quarkus-run.jar`,
+      command: `java -Dquarkus.http.port=${MINION_PORT} -Dmicrocks.url=${MICROCKS_URL} -jar ../../minions/workflow/target/quarkus-app/quarkus-run.jar`,
       url: `http://localhost:${MINION_PORT}/q/health`,
       timeout: 120_000,
       reuseExistingServer: false,

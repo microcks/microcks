@@ -29,10 +29,10 @@ import io.microcks.domain.RequestResponsePair;
 import io.microcks.domain.Response;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.repository.workflow.WorkflowRunFilter;
-import io.microcks.domain.workflow.WorkflowRunStatus;
-import io.microcks.domain.workflow.WorkflowStepOperation;
-import io.microcks.domain.workflow.WorkflowStepResult;
-import io.microcks.domain.workflow.WorkflowStepStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepStatus;
 import io.microcks.service.workflow.WorkflowRunHistoryService;
 
 import org.junit.jupiter.api.Test;

@@ -16,9 +16,9 @@
 package io.microcks.service.workflow.view;
 
 import io.microcks.domain.workflow.WorkflowExample;
-import io.microcks.domain.workflow.WorkflowFormat;
-import io.microcks.domain.workflow.WorkflowStepExpectation;
-import io.microcks.domain.workflow.WorkflowStepOperation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowFormat;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepExpectation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;

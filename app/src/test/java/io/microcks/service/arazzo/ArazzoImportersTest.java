@@ -21,7 +21,7 @@ import io.microcks.service.ServiceService;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.domain.workflow.WorkflowDocumentRef;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowDocumentRef;
 import io.microcks.service.workflow.view.WorkflowDocumentSummary;
 import io.microcks.service.workflow.view.WorkflowImportAnalysis;
 import io.microcks.domain.workflow.WorkflowExample;

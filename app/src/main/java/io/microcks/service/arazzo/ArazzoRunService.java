@@ -15,7 +15,7 @@
  */
 package io.microcks.service.arazzo;
 
-import io.microcks.domain.workflow.WorkflowStepOperation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.service.workflow.view.WorkflowExampleLaunch;
 import io.microcks.domain.workflow.WorkflowExample;
@@ -26,13 +26,13 @@ import io.microcks.domain.ResourceType;
 import io.microcks.domain.Response;
 import io.microcks.domain.Secret;
 import io.microcks.domain.SecretRef;
-import io.microcks.domain.workflow.WorkflowExampleCheck;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowExampleCheck;
 import io.microcks.domain.workflow.WorkflowResult;
-import io.microcks.domain.workflow.WorkflowRunOrigin;
-import io.microcks.domain.workflow.WorkflowRunStatus;
-import io.microcks.domain.workflow.WorkflowRunTarget;
-import io.microcks.domain.workflow.WorkflowSourceTarget;
-import io.microcks.domain.workflow.WorkflowStepResult;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunOrigin;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunTarget;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowSourceTarget;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
 import io.microcks.repository.RequestRepository;
 import io.microcks.repository.ResourceRepository;
 import io.microcks.repository.ResponseRepository;

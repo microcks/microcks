@@ -17,7 +17,7 @@ package io.microcks.service.arazzo;
 
 import io.microcks.domain.Operation;
 import io.microcks.domain.Service;
-import io.microcks.domain.workflow.WorkflowInjectedFailure;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowInjectedFailure;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;

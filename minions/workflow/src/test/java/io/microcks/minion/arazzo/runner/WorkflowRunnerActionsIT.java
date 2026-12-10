@@ -47,8 +47,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @Testcontainers
 class WorkflowRunnerActionsIT {
 
-   private static final Path DEMO = Path.of("..", "..", "webapp", "src", "test", "resources", "io", "github",
-         "microcks", "service", "arazzo");
+   private static final Path DEMO = Path.of("..", "..", "app", "src", "test", "resources", "io", "microcks", "service",
+         "arazzo");
    private static final Map<String, OperationTarget> ORDER_STATUS_OPERATIONS = Map.of("getOrderStatus",
          new OperationTarget("GET", "/order/{id}/status"), "getOrder", new OperationTarget("GET", "/order/{id}"));
 

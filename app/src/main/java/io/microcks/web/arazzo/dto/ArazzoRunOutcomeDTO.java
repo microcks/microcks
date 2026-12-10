@@ -15,7 +15,7 @@
  */
 package io.microcks.web.arazzo.dto;
 
-import io.microcks.domain.workflow.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 
 import java.util.Arrays;
 import java.util.Map;

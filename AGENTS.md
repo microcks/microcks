@@ -28,13 +28,14 @@ Microcks is a Java/Spring Boot backend with an Angular frontend.
 ## 4. Working on Arazzo
 - **Where the code goes.** The stored model stays generic and format-agnostic in `io.microcks.domain.workflow` and
   `io.microcks.repository.workflow`
-  (`Workflow*`, no Arazzo concept, one type per file). What does not depend on the format is `Workflow*` too, in
+  (`Workflow*`, no Arazzo concept): each stored entity in its own class, the value records and enums nested in
+  `WorkflowModel`, like `McpSchema`. What does not depend on the format is `Workflow*` too, in
   `io.microcks.{service,web}.workflow` (runs, history, sessions, Mock URL, controllers, DTOs, and the views built for
   the REST API in `io.microcks.service.workflow.view`). Only code that reads Arazzo (the `artifact-arazzo` kernel, the
   `ArazzoMetadata` and `ArazzoExamples` kinds) or talks to the Arazzo minion stays `Arazzo*` in
   `io.microcks.{service,web}.arazzo`; tests mirrored. Reading Arazzo belongs to
   `artifacts/artifact-arazzo`, which depends on Jackson only (an ArchUnit test enforces it). Playing a run belongs to
-  `minions/arazzo`. See the Arazzo section of @ARCHITECTURE.md.
+  `minions/workflow`. See the Arazzo section of @ARCHITECTURE.md.
 - **Follow the Arazzo specification.** Arazzo 1.0.1 and 1.1.0 are the reference. When the specification is ambiguous or
   silent, do not pick a behaviour: ask the maintainers. Anything outside the supported subset is refused at import with
   its reason, never ignored.
@@ -55,4 +56,4 @@ Microcks is a Java/Spring Boot backend with an Angular frontend.
 - **Web UI.** A feature whose backend is not there yet is shown disabled, not hidden, through
   `lib/workflows/availability.ts`; flip `PORTED[feature]` when it lands. Demo (placeholder) data keeps its behaviour.
 - **Tests.** One test per observable behaviour. The minion's integration tests (`*IT`) need Docker (`-Pit`); the app's
-  Arazzo integration tests start the packaged minion: run `mvn -pl minions/arazzo package -DskipTests` first.
+  Arazzo integration tests start the packaged minion: run `mvn -pl minions/workflow package -DskipTests` first.

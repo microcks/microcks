@@ -18,7 +18,7 @@ package io.microcks.service.arazzo;
 import io.microcks.artifact.MockRepositoryImportException;
 import io.microcks.domain.ServiceRef;
 import io.microcks.domain.workflow.WorkflowDocument;
-import io.microcks.domain.workflow.WorkflowStepOperation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.ArtifactInfo;

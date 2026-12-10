@@ -15,10 +15,10 @@
  */
 package io.microcks.service.workflow.view;
 
-import io.microcks.domain.workflow.WorkflowExampleVerdict;
-import io.microcks.domain.workflow.WorkflowRunOrigin;
-import io.microcks.domain.workflow.WorkflowRunStatus;
-import io.microcks.domain.workflow.WorkflowRunTarget;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowExampleVerdict;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunOrigin;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunTarget;
 import java.util.Date;
 
 /**

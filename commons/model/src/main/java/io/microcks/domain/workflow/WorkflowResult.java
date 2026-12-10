@@ -15,6 +15,15 @@
  */
 package io.microcks.domain.workflow;
 
+import io.microcks.domain.workflow.WorkflowModel.WorkflowExampleCheck;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunTarget;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunOrigin;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowSourceTarget;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowMissingExample;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowSessionCheck;
+
 import io.microcks.domain.SecretRef;
 import io.quarkus.mongodb.panache.common.MongoEntity;
 import org.bson.BsonType;

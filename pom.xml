@@ -31,11 +31,11 @@
     <module>commons/model</module>
     <module>commons/util-el</module>
     <module>commons/util</module>
+    <module>commons/test-core</module>
     <module>artifacts/artifact-core</module>
     <module>artifacts/artifact-jsonschema</module>
     <module>artifacts/artifact-soap</module>
     <module>artifacts/artifact-metadata</module>
-    <module>commons/test-core</module>
     <module>artifacts/artifact-openapi</module>
     <module>artifacts/artifact-asyncapi</module>
     <module>artifacts/artifact-graphql</module>
@@ -47,7 +47,7 @@
     <module>artifacts/artifact-arazzo</module>
     <module>app</module>
     <module>minions/async</module>
-    <module>minions/arazzo</module>
+    <module>minions/workflow</module>
     <module>distro</module>
   </modules>
 

@@ -15,14 +15,14 @@
  */
 package io.microcks.service.workflow;
 
-import io.microcks.domain.workflow.WorkflowCriterionResult;
-import io.microcks.domain.workflow.WorkflowExpressionValue;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowCriterionResult;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowExpressionValue;
 import io.microcks.domain.workflow.WorkflowResult;
-import io.microcks.domain.workflow.WorkflowRunOrigin;
-import io.microcks.domain.workflow.WorkflowRunStatus;
-import io.microcks.domain.workflow.WorkflowStepOperation;
-import io.microcks.domain.workflow.WorkflowStepResult;
-import io.microcks.domain.workflow.WorkflowStepStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunOrigin;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepStatus;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.repository.workflow.WorkflowRunFilter;
 import io.microcks.service.ArtifactInfo;

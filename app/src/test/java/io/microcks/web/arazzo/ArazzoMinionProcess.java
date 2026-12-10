@@ -30,13 +30,13 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * The Arazzo minion, packaged by its module (minions/arazzo), run as a separate process for the end-to-end tests of the
- * webapp. Package it first with {@code mvn package -DskipTests -pl minions/arazzo -am}.
+ * The Arazzo minion, packaged by its module (minions/workflow), run as a separate process for the end-to-end tests of
+ * the webapp. Package it first with {@code mvn package -DskipTests -pl minions/workflow -am}.
  * @author SebastienDegodez
  */
 public final class ArazzoMinionProcess {
 
-   private static final Path QUARKUS_RUN = Path.of("..", "minions", "arazzo", "target", "quarkus-app",
+   private static final Path QUARKUS_RUN = Path.of("..", "minions", "workflow", "target", "quarkus-app",
          "quarkus-run.jar");
    private static final Duration STARTUP_TIMEOUT = Duration.ofSeconds(60);
 
@@ -62,7 +62,7 @@ public final class ArazzoMinionProcess {
    public void start(String microcksUrl) throws IOException, InterruptedException {
       if (!Files.exists(QUARKUS_RUN)) {
          throw new IllegalStateException(
-               "The Arazzo minion is not packaged: run mvn package -DskipTests -pl minions/arazzo -am first");
+               "The Arazzo minion is not packaged: run mvn package -DskipTests -pl minions/workflow -am first");
       }
       String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
       process = new ProcessBuilder(List.of(java, "-Dquarkus.http.port=" + port, "-Dmicrocks.url=" + microcksUrl, "-jar",

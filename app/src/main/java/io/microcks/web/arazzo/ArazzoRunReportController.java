@@ -16,7 +16,7 @@
 package io.microcks.web.arazzo;
 
 import io.microcks.domain.workflow.WorkflowResult;
-import io.microcks.domain.workflow.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.service.arazzo.ArazzoRunService;
 import io.microcks.service.workflow.WorkflowRunEndedException;
 import io.microcks.web.arazzo.dto.ArazzoRunOutcomeDTO;

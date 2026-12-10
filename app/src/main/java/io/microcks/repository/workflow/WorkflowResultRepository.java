@@ -16,7 +16,7 @@
 package io.microcks.repository.workflow;
 
 import io.microcks.domain.workflow.WorkflowResult;
-import io.microcks.domain.workflow.WorkflowRunStatus;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.repository.ObjectIdRepository;
 
 import com.mongodb.client.model.Filters;

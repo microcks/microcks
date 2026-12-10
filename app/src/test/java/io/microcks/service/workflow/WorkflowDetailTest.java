@@ -17,7 +17,7 @@ package io.microcks.service.workflow;
 
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.workflow.WorkflowResource;
-import io.microcks.domain.workflow.WorkflowStepOperation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowResourceRepository;
 import io.microcks.service.ArtifactInfo;
