@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - master
+      - v2
   schedule:
     - cron: '0 4 * * *'  # Everyday at 4am UTC
   pull_request:
