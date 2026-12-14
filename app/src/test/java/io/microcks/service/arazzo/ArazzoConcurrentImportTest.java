@@ -15,6 +15,8 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowResourceRepository;
@@ -54,7 +56,7 @@ class ArazzoConcurrentImportTest {
    private static final int IMPORTS = 6;
 
    @Inject
-   private ArazzoDocumentService service;
+   private WorkflowDocumentService service;
 
    @Inject
    private WorkflowDocumentRepository documents;

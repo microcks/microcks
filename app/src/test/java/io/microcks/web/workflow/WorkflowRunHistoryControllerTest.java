@@ -23,7 +23,7 @@ import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.service.workflow.view.WorkflowRunSummary;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowRunTarget;
 import io.microcks.repository.workflow.WorkflowResultRepository;
-import io.microcks.service.workflow.WorkflowRunHistoryService;
+import io.microcks.service.workflow.WorkflowRunService;
 
 import org.junit.jupiter.api.Test;
 
@@ -39,14 +39,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class WorkflowRunHistoryControllerTest {
 
    @Inject
-   private WorkflowRunHistoryService workflowRunHistoryService;
+   private WorkflowRunService workflowRunService;
 
    @Inject
    private WorkflowResultRepository workflowResultRepository;
 
    @Test
    void theRunsOfADocumentAreListedAndCountedWithTheFiltersAndPageAsked() {
-      WorkflowRunHistoryController controller = new WorkflowRunHistoryController(workflowRunHistoryService);
+      WorkflowRunHistoryController controller = new WorkflowRunHistoryController(workflowRunService);
       runIs(1, "readThenReprice", WorkflowRunTarget.MOCKS, WorkflowRunStatus.SUCCESS);
       runIs(2, "readThenReprice", WorkflowRunTarget.IMPLEMENTATIONS, WorkflowRunStatus.FAILURE);
       runIs(3, "listThenReadFirst", WorkflowRunTarget.MOCKS, WorkflowRunStatus.FAILURE);

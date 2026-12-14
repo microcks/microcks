@@ -23,7 +23,7 @@ import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
-import io.microcks.service.arazzo.ArazzoDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.service.workflow.view.WorkflowSourceLink;
 import io.microcks.service.workflow.view.WorkflowStatus;
 
@@ -51,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *
  * <pre>
  * Feature: Links of the sources of a document, merged into the document
- *   Scenario: An ArazzoMetadata imported before its document is refused
+ *   Scenario: An WorkflowMetadata imported before its document is refused
  *   Scenario: Importing the document again keeps the links of its sources
  * </pre>
  * 
@@ -63,7 +63,7 @@ class WorkflowSourceLinkTest {
    private static final String FIXTURES = "/io/microcks/service/arazzo/";
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -82,7 +82,7 @@ class WorkflowSourceLinkTest {
       apiIsImported("api-pastry-2.0.openapi.yaml");
 
       arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       assertEquals(List.of("pastryApi -> API Pastry - 2.0 2.0.0: linked"),
             sourceLinks("API Pastry scenarios", "1.0.0"));
@@ -95,7 +95,7 @@ class WorkflowSourceLinkTest {
       apiIsImported("customer-api.openapi.yaml");
 
       arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
 
       assertEquals(List.of("customerApi -> Customer API 1.0.0: linked", "orderApi -> Order API 1.0.0: not linked"),
             sourceLinks("Order fulfilment", "1.0.0"));
@@ -119,7 +119,7 @@ class WorkflowSourceLinkTest {
    void aStepCallingAnOperationTheLinkedApiDoesNotDefineIsReported() throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
       arazzoDocumentService.importArazzoDocument(fixture("pastry-delete.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       assertEquals(List.of("pastryApi -> API Pastry - 2.0 2.0.0: linked"),
             sourceLinks("API Pastry scenarios", "1.0.0"));
@@ -132,7 +132,7 @@ class WorkflowSourceLinkTest {
    void importingTheMissingApiLaterLinksTheSource() throws Exception {
       apiIsImported("customer-api.openapi.yaml");
       arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
 
       apiIsImported("order-api.openapi.yaml");
 
@@ -145,7 +145,7 @@ class WorkflowSourceLinkTest {
    @Test
    void everyReasonIsGivenOnceInTheOrderOfTheSteps() throws Exception {
       arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
 
       assertEquals(
             List.of("searchThenRead: not runnable [API Customer API 1.0.0 not found]",
@@ -157,7 +157,7 @@ class WorkflowSourceLinkTest {
    void anApiImportedFromAnotherFormatDefinesNoOperationAStepCanCall() throws Exception {
       serviceService.createGenericResourceService("API Pastry - 2.0", "2.0.0", "pastry", null);
       arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       assertEquals(
             List.of(
@@ -177,7 +177,7 @@ class WorkflowSourceLinkTest {
          resourceRepository.persistOrUpdate(contract);
       }
       arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       assertEquals(
             List.of(
@@ -193,7 +193,7 @@ class WorkflowSourceLinkTest {
       String metadata = fixture("pastry.arazzo-metadata.yaml");
 
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
-            () -> arazzoDocumentService.importArazzoMetadata(metadata));
+            () -> arazzoDocumentService.importWorkflowMetadata(metadata));
 
       assertEquals("Import the Arazzo document API Pastry scenarios 1.0.0 before its metadata", refusal.getMessage());
    }
@@ -201,7 +201,7 @@ class WorkflowSourceLinkTest {
    @Test
    void importingTheDocumentAgainKeepsTheLinksOfItsSources() throws Exception {
       arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
 
@@ -212,9 +212,9 @@ class WorkflowSourceLinkTest {
    @Test
    void reImportingAnOverlayWithTheSameNameAndVersionReplacesIt() throws Exception {
       arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry-previous.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry-previous.arazzo-metadata.yaml"));
 
-      WorkflowDocument imported = arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      WorkflowDocument imported = arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       assertEquals("API Pastry scenarios 1.0.0: {pastryApi=API Pastry - 2.0 2.0.0}", describe(imported));
       assertEquals(List.of("API Pastry scenarios 1.0.0: {pastryApi=API Pastry - 2.0 2.0.0}"),
@@ -226,22 +226,22 @@ class WorkflowSourceLinkTest {
     * and is refused rather than kept.
     */
    @ParameterizedTest
-   @CsvSource({ "no-metadata, Invalid ArazzoMetadata: metadata.name is required",
-         "no-metadata-name, Invalid ArazzoMetadata: metadata.name is required",
-         "no-metadata-version, Invalid ArazzoMetadata: metadata.version is required" })
+   @CsvSource({ "no-metadata, Invalid WorkflowMetadata: metadata.name is required",
+         "no-metadata-name, Invalid WorkflowMetadata: metadata.name is required",
+         "no-metadata-version, Invalid WorkflowMetadata: metadata.version is required" })
    void anOverlayThatNamesNoDocumentIsRefusedWithItsReason(String example, String reason) throws Exception {
       String content = exampleOf("invalid.arazzo-metadata.yaml", example);
 
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
-            () -> arazzoDocumentService.importArazzoMetadata(content));
+            () -> arazzoDocumentService.importWorkflowMetadata(content));
 
       assertEquals(reason, refusal.getMessage());
    }
 
    @ParameterizedTest
    @CsvSource({ "pastry.arazzo-metadata.yaml, true", "pastry.arazzo.yaml, false", "unparseable.arazzo.yaml, false" })
-   void onlyAnArtifactOfKindArazzoMetadataIsAMetadata(String fileName, boolean overlay) throws Exception {
-      assertEquals(overlay, arazzoDocumentService.isArazzoMetadata(fixture(fileName)));
+   void onlyAnArtifactOfKindWorkflowMetadataIsAMetadata(String fileName, boolean overlay) throws Exception {
+      assertEquals(overlay, arazzoDocumentService.isWorkflowMetadata(fixture(fileName)));
    }
 
    private List<String> sourceLinks(String title, String version) {

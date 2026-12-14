@@ -15,42 +15,98 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.test.workflow.WorkflowRunRequest;
+import io.microcks.util.ObjectMapperFactory;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * Stands for the Arazzo minion: keeps the runs it is handed, and plays them when told how, or refuses them when told
- * to.
+ * Stands for the workflow minion over HTTP: keeps the runs it receives, and plays them when told how, or refuses them
+ * when told to.
  * @author SebastienDegodez
  */
-public class RecordingMinionClient implements ArazzoMinionClient {
+public class RecordingMinionClient extends ArazzoMinionClient {
 
-   private final List<ArazzoRunRequest> requests = new ArrayList<>();
-   private ArazzoMinionException failure;
-   private Consumer<ArazzoRunRequest> play = request -> {};
+   private static final ObjectMapper OBJECT_MAPPER = ObjectMapperFactory.getJsonObjectMapper();
+   private static final HttpServer SERVER = startServer();
+   private static final List<WorkflowRunRequest> REQUESTS = new CopyOnWriteArrayList<>();
+   private static volatile String failureMessage;
+   private static volatile Consumer<WorkflowRunRequest> play = request -> {};
+
+   private static HttpServer startServer() {
+      try {
+         HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+         server.createContext("/api/runs", exchange -> {
+            byte[] body = exchange.getRequestBody().readAllBytes();
+            WorkflowRunRequest request = OBJECT_MAPPER.readValue(body, WorkflowRunRequest.class);
+            if (failureMessage != null) {
+               byte[] message = failureMessage.getBytes(StandardCharsets.UTF_8);
+               exchange.sendResponseHeaders(500, message.length);
+               try (OutputStream out = exchange.getResponseBody()) {
+                  out.write(message);
+               }
+               return;
+            }
+            REQUESTS.add(request);
+            play.accept(request);
+            exchange.sendResponseHeaders(202, -1);
+            exchange.close();
+         });
+         server.start();
+         return server;
+      } catch (IOException ioe) {
+         throw new UncheckedIOException(ioe);
+      }
+   }
+
+   public String url() {
+      return "http://localhost:" + SERVER.getAddress().getPort();
+   }
+
+   public RecordingMinionClient() {
+      System.setProperty("workflow-minion.url", url());
+   }
 
    @Override
-   public void launch(ArazzoRunRequest request) throws ArazzoMinionException {
-      if (failure != null) {
-         throw failure;
+   public void launch(WorkflowRunRequest request) throws ArazzoMinionException {
+      if (failureMessage != null) {
+         throw new ArazzoMinionException(failureMessage, null);
       }
-      requests.add(request);
+      REQUESTS.add(request);
       play.accept(request);
    }
 
+   /** Clears runs, play callback and configured refusal. */
+   public void reset() {
+      REQUESTS.clear();
+      failureMessage = null;
+      play = request -> {};
+      System.setProperty("workflow-minion.url", url());
+   }
+
    /** Every run handed from now on is played this way, reporting its steps and outcome as the minion does. */
-   public void plays(Consumer<ArazzoRunRequest> play) {
-      this.play = play;
+   public void plays(Consumer<WorkflowRunRequest> play) {
+      RecordingMinionClient.play = play;
    }
 
    /** The runs handed so far. */
-   public List<ArazzoRunRequest> requests() {
-      return requests;
+   public List<WorkflowRunRequest> requests() {
+      return new ArrayList<>(REQUESTS);
    }
 
    /** Every run handed from now on is not received, for this reason. */
    public void failWith(ArazzoMinionException failure) {
-      this.failure = failure;
+      failureMessage = failure.getMessage();
    }
 }

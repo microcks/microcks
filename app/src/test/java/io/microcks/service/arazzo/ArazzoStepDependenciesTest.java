@@ -15,6 +15,10 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+import io.microcks.service.workflow.WorkflowRunService;
+import io.microcks.service.workflow.WorkflowRunnerService;
+
 import io.microcks.artifact.MockRepositoryImportException;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.workflow.WorkflowResult;
@@ -68,16 +72,16 @@ class ArazzoStepDependenciesTest {
          "reprice");
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
-
-   @Inject
-   private ArazzoImportService arazzoImportService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ArazzoWorkflowService arazzoWorkflowService;
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
+
+   @Inject
+   private WorkflowRunService workflowRunService;
 
    @Inject
    private WorkflowMockUrlService workflowMockUrlService;
@@ -95,6 +99,7 @@ class ArazzoStepDependenciesTest {
 
    @BeforeEach
    void handTheRunsToTheRecordingMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
@@ -127,9 +132,9 @@ class ArazzoStepDependenciesTest {
    void aDependsOnThatCannotBeSatisfiedIsRefusedWholeWithItsReason(String example, String reason) throws Exception {
       String content = exampleOf(REFUSED, example);
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(content, null);
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
-            () -> arazzoImportService.importArazzoDocument(content, example + ".arazzo.yaml", Map.of()));
+            () -> arazzoDocumentService.importDocument(content, example + ".arazzo.yaml", Map.of()));
 
       assertEquals(reason, analysis.refusal());
       assertEquals(reason, refusal.getMessage());
@@ -164,21 +169,21 @@ class ArazzoStepDependenciesTest {
       WorkflowDocument document = pastryTastingIsImportedAndLinked();
       minion.plays(request -> {
          for (int index = 0; index < STEPS.size(); index++) {
-            arazzoRunService.recordStep(request.runId(), passed(index, STEPS.get(index)), null, null);
+            workflowRunService.recordStep(request.runId(), passed(index, STEPS.get(index)), null, null);
          }
-         arazzoRunService.recordOutcome(request.runId(), WorkflowRunStatus.SUCCESS, Map.of("price", 2.6), 25, null);
+         workflowRunService.recordOutcome(request.runId(), WorkflowRunStatus.SUCCESS, Map.of("price", 2.6), 25, null);
       });
       Map<String, Object> inputs = Map.of("newPrice", 2.6);
 
       switch (origin) {
-         case "UI" -> arazzoRunService.launchRun(document.getId(), WORKFLOW, inputs, null);
-         case "CI API" -> arazzoRunService.launchRun("Pastry tasting:1.0.0", WORKFLOW, inputs, null);
+         case "UI" -> workflowRunnerService.launchRun(document.getId(), WORKFLOW, inputs, null);
+         case "CI API" -> workflowRunnerService.launchRun("Pastry tasting:1.0.0", WORKFLOW, inputs, null);
          default -> assertEquals(200,
                workflowMockUrlService.play("Pastry tasting", "1.0.0", WORKFLOW, "{\"newPrice\": 2.6}").status());
       }
 
       WorkflowResult run = workflowResultRepository.listAll().get(0);
-      assertEquals(arazzoDocumentService.contentOf(document), minion.requests().get(0).arazzoDocument());
+      assertEquals(arazzoDocumentService.contentOf(document), minion.requests().get(0).workflowDocument());
       assertEquals(WorkflowRunStatus.SUCCESS, run.getStatus());
       assertEquals(STEPS, run.getSteps().stream().map(WorkflowStepResult::stepId).toList());
    }
@@ -190,7 +195,7 @@ class ArazzoStepDependenciesTest {
     */
    @Test
    void aDependsOnBetweenSynchronousStepsIsWarnedBeforeImport() throws Exception {
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(fixture("pastry-tasting.arazzo.yaml"),
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(fixture("pastry-tasting.arazzo.yaml"),
             null);
 
       assertNull(analysis.refusal());
@@ -211,7 +216,7 @@ class ArazzoStepDependenciesTest {
             ArazzoStepDependenciesTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
       WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("pastry-tasting.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry-tasting.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry-tasting.arazzo-metadata.yaml"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 

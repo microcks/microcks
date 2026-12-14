@@ -38,8 +38,8 @@ called together, and reuses the APIs it already mocks to run, mock and verify th
 
 - **Artifacts.** An Arazzo document (`arazzo: 1.0.x | 1.1.x`) is imported once, without creating a Service. Two
   Microcks kinds complete it, matched by `metadata.name` / `version` = the document's `info.title` / `info.version`:
-  `ArazzoMetadata` links each source description to a Microcks API, `ArazzoExamples` records expected runs per
-  workflow. JSON Schemas: `api/ArazzoMetadata-v1alpha1-schema.json`, `api/ArazzoExamples-v1alpha1-schema.json`.
+  `WorkflowMetadata` links each source description to a Microcks API, `WorkflowExamples` records expected runs per
+  workflow. JSON Schemas: `api/WorkflowMetadata-v1alpha1-schema.json`, `api/WorkflowExamples-v1alpha1-schema.json`.
   Documents outside the supported subset are refused at import with their reason.
 - **Storage.** Modelled on the way Microcks stores an API, in collections of its own. `workflowDocument` is the deduced
   model, like a service: title, version, `format`, `sourceArtifact`, the `workflows` with their steps and the

@@ -20,7 +20,7 @@ import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.service.workflow.view.WorkflowRunSummary;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowRunTarget;
 import io.microcks.repository.workflow.WorkflowRunFilter;
-import io.microcks.service.workflow.WorkflowRunHistoryService;
+import io.microcks.service.workflow.WorkflowRunService;
 
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
@@ -46,15 +46,15 @@ import java.util.List;
 @RunOnVirtualThread
 public class WorkflowRunHistoryController {
 
-   private final WorkflowRunHistoryService workflowRunHistoryService;
+   private final WorkflowRunService workflowRunService;
 
    /**
     * Build a new WorkflowRunHistoryController with its dependencies.
-    * @param workflowRunHistoryService to read the runs history
+    * @param workflowRunService to read the runs history
     */
    @Inject
-   public WorkflowRunHistoryController(WorkflowRunHistoryService workflowRunHistoryService) {
-      this.workflowRunHistoryService = workflowRunHistoryService;
+   public WorkflowRunHistoryController(WorkflowRunService workflowRunService) {
+      this.workflowRunService = workflowRunService;
    }
 
    @GET
@@ -63,7 +63,7 @@ public class WorkflowRunHistoryController {
          @QueryParam("workflow") String workflowId, @QueryParam("target") String target,
          @QueryParam("result") String result, @QueryParam("page") @DefaultValue("0") int page,
          @QueryParam("size") @DefaultValue("20") int size) {
-      return workflowRunHistoryService.getRuns(documentId, filter(workflowId, target, result), page, size);
+      return workflowRunService.getRuns(documentId, filter(workflowId, target, result), page, size);
    }
 
    @GET
@@ -71,7 +71,7 @@ public class WorkflowRunHistoryController {
    public WorkflowRunCounts countRuns(@PathParam("documentId") String documentId,
          @QueryParam("workflow") String workflowId, @QueryParam("target") String target,
          @QueryParam("result") String result) {
-      return workflowRunHistoryService.countRuns(documentId, filter(workflowId, target, result));
+      return workflowRunService.countRuns(documentId, filter(workflowId, target, result));
    }
 
    /** Spring answered 400 to an unknown enum value in a query parameter; JAX-RS would answer 404, so parse it here. */

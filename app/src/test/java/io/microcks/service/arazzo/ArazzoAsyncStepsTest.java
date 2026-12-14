@@ -15,6 +15,9 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+import io.microcks.service.workflow.WorkflowRunnerService;
+
 import io.microcks.artifact.MockRepositoryImportException;
 import io.microcks.domain.ServiceRef;
 import io.microcks.domain.workflow.WorkflowDocument;
@@ -28,6 +31,7 @@ import io.microcks.service.workflow.view.WorkflowDetail;
 import io.microcks.service.workflow.view.WorkflowDocumentSummary;
 import io.microcks.service.workflow.view.WorkflowImportAnalysis;
 import io.microcks.service.workflow.view.WorkflowStatus;
+import io.microcks.test.workflow.WorkflowRunRequest;
 
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -74,16 +78,13 @@ class ArazzoAsyncStepsTest {
    private static HttpServer contractServer;
 
    @Inject
-   private ArazzoImportService arazzoImportService;
-
-   @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ArazzoWorkflowService arazzoWorkflowService;
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
    private ServiceService serviceService;
@@ -101,6 +102,7 @@ class ArazzoAsyncStepsTest {
 
    @BeforeEach
    void handTheRunsToTheRecordingMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
@@ -124,8 +126,8 @@ class ArazzoAsyncStepsTest {
       apisAreImported("order-api", "order-events");
       String content = document("order-events");
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
-      WorkflowDocumentSummary imported = arazzoImportService.importArazzoDocument(content, "order-events.arazzo.yaml",
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(content, null);
+      WorkflowDocumentSummary imported = arazzoDocumentService.importDocument(content, "order-events.arazzo.yaml",
             linksOf(analysis));
 
       assertEquals("ARAZZO 1.1.0, refused: null",
@@ -190,9 +192,9 @@ class ArazzoAsyncStepsTest {
          throws Exception {
       String content = document(example);
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(content, null);
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
-            () -> arazzoImportService.importArazzoDocument(content, example + ".arazzo.yaml", Map.of()));
+            () -> arazzoDocumentService.importDocument(content, example + ".arazzo.yaml", Map.of()));
 
       assertEquals(reason, analysis.refusal());
       assertEquals(reason, refusal.getMessage());
@@ -205,7 +207,7 @@ class ArazzoAsyncStepsTest {
    void aRunOfAWorkflowWithAsyncStepsIsRefusedWithoutCreatingARun() throws Exception {
       WorkflowDocument document = importedAndLinked("order-events");
 
-      WorkflowRunRefusedException refusal = assertThrows(WorkflowRunRefusedException.class, () -> arazzoRunService
+      WorkflowRunRefusedException refusal = assertThrows(WorkflowRunRefusedException.class, () -> workflowRunnerService
             .launchRun(document.getId(), "placeThenConfirm", Map.of("customer", "laurent"), null));
 
       assertEquals("Async steps cannot be run yet: requestShipping, confirmOrder", refusal.getMessage());
@@ -235,17 +237,17 @@ class ArazzoAsyncStepsTest {
    void aWorkflowOfTheSameDocumentWithHttpStepsOnlyStillRuns() throws Exception {
       WorkflowDocument document = importedAndLinked("order-events");
 
-      arazzoRunService.launchRun(document.getId(), "placeOnly", Map.of(), null).orElseThrow();
+      workflowRunnerService.launchRun(document.getId(), "placeOnly", Map.of(), null).orElseThrow();
 
       assertEquals(1, workflowResultRepository.count());
-      assertEquals(List.of("placeOnly"), minion.requests().stream().map(ArazzoRunRequest::workflowId).toList());
+      assertEquals(List.of("placeOnly"), minion.requests().stream().map(WorkflowRunRequest::workflowId).toList());
    }
 
    private WorkflowDocument importedAndLinked(String example) throws Exception {
       apisAreImported("order-api", "order-events", "legacy-order-events");
       String content = document(example);
-      arazzoImportService.importArazzoDocument(content, example + ".arazzo.yaml",
-            linksOf(arazzoImportService.analyseArazzoDocument(content, null)));
+      arazzoDocumentService.importDocument(content, example + ".arazzo.yaml",
+            linksOf(arazzoDocumentService.analyseDocument(content, null)));
       return workflowDocumentRepository.listAll().get(0);
    }
 

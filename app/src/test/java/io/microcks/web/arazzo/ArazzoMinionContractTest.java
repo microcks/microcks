@@ -26,8 +26,8 @@ import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepStatus;
 import io.microcks.service.arazzo.ArazzoMinionException;
-import io.microcks.service.arazzo.ArazzoRunRequest;
 import io.microcks.service.arazzo.HttpArazzoMinionClient;
+import io.microcks.test.workflow.WorkflowRunRequest;
 import io.microcks.web.arazzo.dto.ArazzoRunOutcomeDTO;
 import io.microcks.web.arazzo.dto.ArazzoStepReportDTO;
 
@@ -73,12 +73,12 @@ public class ArazzoMinionContractTest {
    @Test
    void aRunIsPostedToTheMinionAsItReadsIt() throws Exception {
       new HttpArazzoMinionClient(minion.url())
-            .launch(new ArazzoRunRequest("6719f0c2a1b2c3d4e5f60718", "readThenReprice", "arazzo: 1.0.1",
+            .launch(new WorkflowRunRequest("6719f0c2a1b2c3d4e5f60718", "readThenReprice", "arazzo: 1.0.1",
                   Map.of("pastry", "Eclair Cafe", "newPrice", 2.6),
-                  Map.of("pastryApi", new ArazzoRunRequest.Source("/rest/API+Pastry+-+2.0/2.0.0",
-                        Map.of("GetPastries", new ArazzoRunRequest.Operation("GET", "/pastry"), "GetPastryByName",
-                              new ArazzoRunRequest.Operation("GET", "/pastry/{name}"), "PatchPastry",
-                              new ArazzoRunRequest.Operation("PATCH", "/pastry/{name}", List.of("application/json"))),
+                  Map.of("pastryApi", new WorkflowRunRequest.Source("/rest/API+Pastry+-+2.0/2.0.0",
+                        Map.of("GetPastries", new WorkflowRunRequest.Operation("GET", "/pastry"), "GetPastryByName",
+                              new WorkflowRunRequest.Operation("GET", "/pastry/{name}"), "PatchPastry",
+                              new WorkflowRunRequest.Operation("PATCH", "/pastry/{name}", List.of("application/json"))),
                         "openapi: 3.0.2", "http://microcks:8080/api/resources/")),
                   10000, true));
 
@@ -91,7 +91,7 @@ public class ArazzoMinionContractTest {
       minion.answer(500);
 
       ArazzoMinionException notReceived = assertThrows(ArazzoMinionException.class,
-            () -> new HttpArazzoMinionClient(minion.url()).launch(new ArazzoRunRequest("6719f0c2a1b2c3d4e5f60718",
+            () -> new HttpArazzoMinionClient(minion.url()).launch(new WorkflowRunRequest("6719f0c2a1b2c3d4e5f60718",
                   "readThenReprice", "arazzo: 1.0.1", Map.of(), Map.of(), 10000)));
 
       assertEquals("The Arazzo minion at " + minion.url() + " did not receive the run", notReceived.getMessage());
@@ -188,13 +188,14 @@ public class ArazzoMinionContractTest {
 
    @Test
    void aRunAgainstAnImplementationIsPostedWithItsBaseUrlAndSecret() throws Exception {
-      new HttpArazzoMinionClient(minion.url()).launch(new ArazzoRunRequest("6719f0c2a1b2c3d4e5f60719",
+      new HttpArazzoMinionClient(minion.url()).launch(new WorkflowRunRequest("6719f0c2a1b2c3d4e5f60719",
             "readThenReprice", "arazzo: 1.0.1", Map.of("pastry", "Eclair Cafe", "newPrice", 2.6),
-            Map.of("pastryApi", new ArazzoRunRequest.Source("http://localhost:8080",
-                  Map.of("GetPastryByName", new ArazzoRunRequest.Operation("GET", "/pastry/{name}"), "PatchPastry",
-                        new ArazzoRunRequest.Operation("PATCH", "/pastry/{name}",
+            Map.of("pastryApi", new WorkflowRunRequest.Source("http://localhost:8080",
+                  Map.of("GetPastryByName", new WorkflowRunRequest.Operation("GET", "/pastry/{name}"), "PatchPastry",
+                        new WorkflowRunRequest.Operation("PATCH", "/pastry/{name}",
                               List.of("application/json", "application/xml"))))),
-            10000, new ArazzoRunRequest.Secret("pastry-staging-token", null, null, "s3cr3t-t0k3n", "X-Pastry-Token")));
+            10000,
+            new WorkflowRunRequest.Secret("pastry-staging-token", null, null, "s3cr3t-t0k3n", "X-Pastry-Token")));
 
       assertEquals(List.of(contract().get("implementationRunRequest")),
             minion.runRequests().stream().map(ArazzoMinionContractTest::read).toList());

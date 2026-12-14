@@ -24,11 +24,12 @@ import io.quarkus.test.junit.QuarkusMock;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
-import io.microcks.service.arazzo.ArazzoDocumentService;
-import io.microcks.service.arazzo.ArazzoRunService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.arazzo.RecordingMinionClient;
 import io.microcks.service.ServiceService;
+import io.microcks.service.workflow.WorkflowRunService;
+import io.microcks.service.workflow.WorkflowRunnerService;
 import io.microcks.web.arazzo.ArazzoRunReportController;
 import io.microcks.web.workflow.dto.WorkflowRunLaunchDTO;
 import io.microcks.web.arazzo.dto.ArazzoRunOutcomeDTO;
@@ -60,6 +61,7 @@ class WorkflowRunControllerTest {
    /** The minion stays at the boundary: runs are recorded, not executed. */
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
@@ -67,18 +69,21 @@ class WorkflowRunControllerTest {
    private static final ObjectMapper JSON = new ObjectMapper();
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowRunService workflowRunService;
+
+   @Inject
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
 
    @Test
    void aLaunchedRunIsCreatedAtItsUrlThenRecordedAsTheMinionReportsIt() throws Exception {
-      WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
-      ArazzoRunReportController reports = new ArazzoRunReportController(arazzoRunService);
+      WorkflowRunController controller = new WorkflowRunController(workflowRunnerService, workflowRunService);
+      ArazzoRunReportController reports = new ArazzoRunReportController(workflowRunService);
       WorkflowDocument document = pastryScenariosAreImported("pastry-scenarios.arazzo.yaml");
 
       Response launched = controller.launchRun(document.getId(), "readThenReprice",
@@ -98,7 +103,7 @@ class WorkflowRunControllerTest {
 
    @Test
    void aWorkflowThatCannotRunIsABadRequestWithItsReason() throws Exception {
-      WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
+      WorkflowRunController controller = new WorkflowRunController(workflowRunnerService, workflowRunService);
       WorkflowDocument document = pastryScenariosAreImported("pastry-delete.arazzo.yaml");
 
       Response refused = controller.launchRun(document.getId(), "readThenReprice",
@@ -112,7 +117,7 @@ class WorkflowRunControllerTest {
    /** S8: a run missing an input is a bad request naming the input. */
    @Test
    void aRunMissingAnInputIsABadRequestNamingIt() throws Exception {
-      WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
+      WorkflowRunController controller = new WorkflowRunController(workflowRunnerService, workflowRunService);
       WorkflowDocument document = pastryScenariosAreImported("pastry-scenarios.arazzo.yaml");
 
       Response refused = controller.launchRun(document.getId(), "readThenReprice",
@@ -124,8 +129,8 @@ class WorkflowRunControllerTest {
 
    @Test
    void anUnknownDocumentOrRunIsNotFoundAndAnUnknownWorkflowIsABadRequest() throws Exception {
-      WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
-      ArazzoRunReportController reports = new ArazzoRunReportController(arazzoRunService);
+      WorkflowRunController controller = new WorkflowRunController(workflowRunnerService, workflowRunService);
+      ArazzoRunReportController reports = new ArazzoRunReportController(workflowRunService);
       WorkflowDocument document = pastryScenariosAreImported("pastry-scenarios.arazzo.yaml");
 
       assertEquals(404,
@@ -141,7 +146,7 @@ class WorkflowRunControllerTest {
 
    @Test
    void aRunIsLaunchedAgainstTheImplementationsGivenForItsSources() throws Exception {
-      WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
+      WorkflowRunController controller = new WorkflowRunController(workflowRunnerService, workflowRunService);
       WorkflowDocument document = pastryScenariosAreImported("pastry-scenarios.arazzo.yaml");
 
       Response launched = controller.launchRun(document.getId(), "readThenReprice",
@@ -156,7 +161,7 @@ class WorkflowRunControllerTest {
 
    @Test
    void aRunWithAnUnknownSecretIsABadRequestWithItsReason() throws Exception {
-      WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
+      WorkflowRunController controller = new WorkflowRunController(workflowRunnerService, workflowRunService);
       WorkflowDocument document = pastryScenariosAreImported("pastry-scenarios.arazzo.yaml");
 
       Response refused = controller.launchRun(document.getId(), "readThenReprice",
@@ -177,7 +182,7 @@ class WorkflowRunControllerTest {
             WorkflowRunControllerTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
       WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture(fixture));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 

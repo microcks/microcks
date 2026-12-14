@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://microcks.io/schemas/ArazzoExamples-v1alpha1-schema.json",
-  "title": "The ArazzoExamples JSON schema",
-  "description": "ArazzoExamples is a specification for defining examples of the workflows of an Arazzo document. By convention, such a file is named <name>.arazzo-examples.yaml: Microcks detects it by its kind, not by its extension.",
+  "$id": "https://microcks.io/schemas/WorkflowExamples-v1alpha1-schema.json",
+  "title": "The WorkflowExamples JSON schema",
+  "description": "WorkflowExamples is a specification for defining examples of the workflows of a workflow document. By convention, such a file is named <name>.workflow-examples.yaml: Microcks detects it by its kind, not by its extension.",
   "required": [
     "apiVersion",
     "kind",
@@ -13,22 +13,22 @@
     "apiVersion": {
       "$id": "#/properties/apiVersion",
       "type": "string",
-      "title": "The apiVersion of ArazzoExamples",
-      "description": "The version of ArazzoExamples description.",
+      "title": "The apiVersion of WorkflowExamples",
+      "description": "The version of WorkflowExamples description.",
       "const": "mocks.microcks.io/v1alpha1"
     },
     "kind": {
       "$id": "#/properties/kind",
       "type": "string",
-      "title": "The ArazzoExamples kind schema",
-      "description": "Kind marker for ArazzoExamples",
-      "const": "ArazzoExamples"
+      "title": "The WorkflowExamples kind schema",
+      "description": "Kind marker for WorkflowExamples",
+      "const": "WorkflowExamples"
     },
     "metadata": {
       "$id": "#/properties/metadata",
       "type": "object",
-      "title": "The metadata of ArazzoExamples",
-      "description": "Holds reference information about the Arazzo document these examples relate to. The document must be imported before its examples.",
+      "title": "The metadata of WorkflowExamples",
+      "description": "Holds reference information about the workflow document these examples relate to. The document must be imported before its examples.",
       "required": [
         "name",
         "version"
@@ -37,22 +37,22 @@
         "name": {
           "$id": "#/properties/metadata/properties/name",
           "type": "string",
-          "title": "The name of the Arazzo document these examples relate to.",
-          "description": "The info.title of the Arazzo document."
+          "title": "The name of the workflow document these examples relate to.",
+          "description": "The info.title of the workflow document."
         },
         "version": {
           "$id": "#/properties/metadata/properties/version",
           "type": "string",
-          "title": "The version of the Arazzo document these examples relate to.",
-          "description": "The info.version of the Arazzo document."
+          "title": "The version of the workflow document these examples relate to.",
+          "description": "The info.version of the workflow document."
         }
       }
     },
     "workflows": {
       "$id": "#/properties/workflows",
       "type": "object",
-      "title": "The workflows of the Arazzo document",
-      "description": "The examples are organized using the workflowId of the Arazzo document.",
+      "title": "The workflows of the workflow document",
+      "description": "The examples are organized using the workflowId of the workflow document.",
       "patternProperties": {
         "^.": {
           "$ref": "#/definitions/workflowItem"

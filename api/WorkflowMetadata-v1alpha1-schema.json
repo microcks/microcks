@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://microcks.io/schemas/ArazzoMetadata-v1alpha1-schema.json",
-  "title": "The ArazzoMetadata JSON schema",
-  "description": "ArazzoMetadata is a specification for linking the source descriptions of an Arazzo document to the APIs known by Microcks. By convention, such a file is named <name>.arazzo-metadata.yaml: Microcks detects it by its kind, not by its extension.",
+  "$id": "https://microcks.io/schemas/WorkflowMetadata-v1alpha1-schema.json",
+  "title": "The WorkflowMetadata JSON schema",
+  "description": "WorkflowMetadata is a specification for linking the source descriptions of a workflow document to the APIs known by Microcks. By convention, such a file is named <name>.workflow-metadata.yaml: Microcks detects it by its kind, not by its extension.",
   "required": [
     "apiVersion",
     "kind",
@@ -13,22 +13,22 @@
     "apiVersion": {
       "$id": "#/properties/apiVersion",
       "type": "string",
-      "title": "The apiVersion of ArazzoMetadata",
-      "description": "The version of ArazzoMetadata description.",
+      "title": "The apiVersion of WorkflowMetadata",
+      "description": "The version of WorkflowMetadata description.",
       "const": "mocks.microcks.io/v1alpha1"
     },
     "kind": {
       "$id": "#/properties/kind",
       "type": "string",
-      "title": "The ArazzoMetadata kind schema",
-      "description": "Kind marker for ArazzoMetadata",
-      "const": "ArazzoMetadata"
+      "title": "The WorkflowMetadata kind schema",
+      "description": "Kind marker for WorkflowMetadata",
+      "const": "WorkflowMetadata"
     },
     "metadata": {
       "$id": "#/properties/metadata",
       "type": "object",
-      "title": "The metadata of ArazzoMetadata",
-      "description": "Holds reference information about the Arazzo document these metadata relate to.",
+      "title": "The metadata of WorkflowMetadata",
+      "description": "Holds reference information about the workflow document these metadata relate to.",
       "required": [
         "name",
         "version"
@@ -37,22 +37,22 @@
         "name": {
           "$id": "#/properties/metadata/properties/name",
           "type": "string",
-          "title": "The name of the Arazzo document these metadata relate to.",
-          "description": "The info.title of the Arazzo document."
+          "title": "The name of the workflow document these metadata relate to.",
+          "description": "The info.title of the workflow document."
         },
         "version": {
           "$id": "#/properties/metadata/properties/version",
           "type": "string",
-          "title": "The version of the Arazzo document these metadata relate to.",
-          "description": "The info.version of the Arazzo document."
+          "title": "The version of the workflow document these metadata relate to.",
+          "description": "The info.version of the workflow document."
         }
       }
     },
     "sources": {
       "$id": "#/properties/sources",
       "type": "object",
-      "title": "The source descriptions of the Arazzo document",
-      "description": "The API each source description of the Arazzo document is linked to, by source description name.",
+      "title": "The source descriptions of the workflow document",
+      "description": "The API each source description of the workflow document is linked to, by source description name.",
       "patternProperties": {
         "^.": {
           "$ref": "#/definitions/sourceItem"

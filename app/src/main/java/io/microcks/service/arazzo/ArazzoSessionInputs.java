@@ -30,7 +30,7 @@ import java.util.Set;
  * must all be given.
  * @author SebastienDegodez
  */
-final class ArazzoSessionInputs {
+public final class ArazzoSessionInputs {
 
    private ArazzoSessionInputs() {
    }
@@ -41,7 +41,7 @@ final class ArazzoSessionInputs {
     * @return Why the inputs are refused: the first unknown input, else the first invalid one, else the missing ones;
     *         empty when they are accepted
     */
-   static Optional<String> refusal(ArazzoWorkflow workflow, Map<String, Object> inputs) {
+   public static Optional<String> refusal(ArazzoWorkflow workflow, Map<String, Object> inputs) {
       List<String> needed = ArazzoDataFlow.neededInputs(workflow);
       Set<String> known = new LinkedHashSet<>(workflow.inputNames());
       known.addAll(needed);

@@ -43,7 +43,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * End-to-end replay of the recorded examples of a workflow: the ArazzoMetadata and ArazzoExamples uploaded, every
+ * End-to-end replay of the recorded examples of a workflow: the WorkflowMetadata and WorkflowExamples uploaded, every
  * example played in one call as a CI does, through the Arazzo minion against mocks answering 404 for an unknown pastry,
  * then each run judged on its example. The requests and responses are checked against the published Microcks API.
  * @author SebastienDegodez

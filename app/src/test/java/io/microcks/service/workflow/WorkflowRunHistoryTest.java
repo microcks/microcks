@@ -35,8 +35,7 @@ import io.microcks.repository.TestResultRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.repository.workflow.WorkflowRunFilter;
 import io.microcks.util.ObjectMapperFactory;
-import io.microcks.service.arazzo.ArazzoRunService;
-import io.microcks.service.arazzo.ArazzoDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.service.arazzo.RecordingMinionClient;
 
 import com.fasterxml.jackson.databind.MappingIterator;
@@ -69,6 +68,7 @@ class WorkflowRunHistoryTest {
    /** The minion stays at the boundary: runs are recorded, not executed. */
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
@@ -76,13 +76,13 @@ class WorkflowRunHistoryTest {
    private static final String PASTRY_SCENARIOS = "API Pastry scenarios";
 
    @Inject
-   private WorkflowRunHistoryService workflowRunHistoryService;
+   private WorkflowRunService workflowRunService;
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -100,7 +100,7 @@ class WorkflowRunHistoryTest {
    void runsAreListedNewestFirstWithTheirOutcome() throws Exception {
       runsOfPastryScenariosAre(PASTRY_SCENARIOS);
 
-      List<WorkflowRunSummary> runs = workflowRunHistoryService.getRuns(PASTRY_SCENARIOS, WorkflowRunFilter.ALL, 0, 20);
+      List<WorkflowRunSummary> runs = workflowRunService.getRuns(PASTRY_SCENARIOS, WorkflowRunFilter.ALL, 0, 20);
 
       assertEquals(List.of("#3 listThenReadFirst MOCKS FAILURE at readFirst 15 ms",
             "#2 readThenReprice IMPLEMENTATIONS FAILURE at reprice 58 ms",
@@ -118,7 +118,7 @@ class WorkflowRunHistoryTest {
    void runsCanBeFilteredByResult() throws Exception {
       runsOfPastryScenariosAre(PASTRY_SCENARIOS);
 
-      List<WorkflowRunSummary> runs = workflowRunHistoryService.getRuns(PASTRY_SCENARIOS,
+      List<WorkflowRunSummary> runs = workflowRunService.getRuns(PASTRY_SCENARIOS,
             new WorkflowRunFilter(null, null, WorkflowRunStatus.FAILURE), 0, 20);
 
       assertEquals(List.of(3L, 2L), numbers(runs));
@@ -128,7 +128,7 @@ class WorkflowRunHistoryTest {
    void filtersCombine() throws Exception {
       runsOfPastryScenariosAre(PASTRY_SCENARIOS);
 
-      List<WorkflowRunSummary> runs = workflowRunHistoryService.getRuns(PASTRY_SCENARIOS,
+      List<WorkflowRunSummary> runs = workflowRunService.getRuns(PASTRY_SCENARIOS,
             new WorkflowRunFilter("readThenReprice", WorkflowRunTarget.IMPLEMENTATIONS, null), 0, 20);
 
       assertEquals(List.of(2L), numbers(runs));
@@ -147,7 +147,7 @@ class WorkflowRunHistoryTest {
          WorkflowRunStatus result, String expectedNumbers) throws Exception {
       runsOfPastryScenariosAre(PASTRY_SCENARIOS);
 
-      List<WorkflowRunSummary> runs = workflowRunHistoryService.getRuns(PASTRY_SCENARIOS,
+      List<WorkflowRunSummary> runs = workflowRunService.getRuns(PASTRY_SCENARIOS,
             new WorkflowRunFilter(workflowId, target, result), 0, 20);
 
       assertEquals(expectedNumbers, String.join(",", numbers(runs).stream().map(String::valueOf).toList()));
@@ -165,7 +165,7 @@ class WorkflowRunHistoryTest {
          WorkflowRunTarget target, WorkflowRunStatus result, long total, long passed, long failed) throws Exception {
       runsOfPastryScenariosAre(PASTRY_SCENARIOS);
 
-      WorkflowRunCounts counts = workflowRunHistoryService.countRuns(PASTRY_SCENARIOS,
+      WorkflowRunCounts counts = workflowRunService.countRuns(PASTRY_SCENARIOS,
             new WorkflowRunFilter(workflowId, target, result));
 
       assertEquals(new WorkflowRunCounts(total, passed, failed), counts);
@@ -182,11 +182,11 @@ class WorkflowRunHistoryTest {
       mixed.setStatus(WorkflowRunStatus.SUCCESS);
       workflowResultRepository.save(mixed);
 
-      assertEquals(List.of(4L), numbers(workflowRunHistoryService.getRuns(PASTRY_SCENARIOS,
+      assertEquals(List.of(4L), numbers(workflowRunService.getRuns(PASTRY_SCENARIOS,
             new WorkflowRunFilter(null, WorkflowRunTarget.MIXED, null), 0, 20)));
-      assertEquals(new WorkflowRunCounts(1, 1, 0), workflowRunHistoryService.countRuns(PASTRY_SCENARIOS,
-            new WorkflowRunFilter(null, WorkflowRunTarget.MIXED, null)));
-      assertEquals(List.of(2L), numbers(workflowRunHistoryService.getRuns(PASTRY_SCENARIOS,
+      assertEquals(new WorkflowRunCounts(1, 1, 0),
+            workflowRunService.countRuns(PASTRY_SCENARIOS, new WorkflowRunFilter(null, WorkflowRunTarget.MIXED, null)));
+      assertEquals(List.of(2L), numbers(workflowRunService.getRuns(PASTRY_SCENARIOS,
             new WorkflowRunFilter(null, WorkflowRunTarget.IMPLEMENTATIONS, null), 0, 20)));
    }
 
@@ -194,10 +194,8 @@ class WorkflowRunHistoryTest {
    void theHistoryIsReadPageByPage() throws Exception {
       runsOfPastryScenariosAre(PASTRY_SCENARIOS);
 
-      assertEquals(List.of(3L, 2L),
-            numbers(workflowRunHistoryService.getRuns(PASTRY_SCENARIOS, WorkflowRunFilter.ALL, 0, 2)));
-      assertEquals(List.of(1L),
-            numbers(workflowRunHistoryService.getRuns(PASTRY_SCENARIOS, WorkflowRunFilter.ALL, 1, 2)));
+      assertEquals(List.of(3L, 2L), numbers(workflowRunService.getRuns(PASTRY_SCENARIOS, WorkflowRunFilter.ALL, 0, 2)));
+      assertEquals(List.of(1L), numbers(workflowRunService.getRuns(PASTRY_SCENARIOS, WorkflowRunFilter.ALL, 1, 2)));
    }
 
    @Test
@@ -209,15 +207,15 @@ class WorkflowRunHistoryTest {
       apiTest.setTestNumber(7L);
       testResultRepository.save(apiTest);
 
-      WorkflowResult first = arazzoRunService
+      WorkflowResult first = workflowRunnerService
             .launchRun(document.getId(), "readThenReprice", Map.of("pastry", "Eclair Cafe", "newPrice", 2.6), null)
             .orElseThrow();
-      WorkflowResult second = arazzoRunService.launchRun(document.getId(), "listThenReadFirst", Map.of(), null)
+      WorkflowResult second = workflowRunnerService.launchRun(document.getId(), "listThenReadFirst", Map.of(), null)
             .orElseThrow();
 
       assertEquals(List.of(1L, 2L), List.of(first.getNumber(), second.getNumber()));
       assertEquals(List.of(2L, 1L),
-            numbers(workflowRunHistoryService.getRuns(document.getId(), WorkflowRunFilter.ALL, 0, 20)));
+            numbers(workflowRunService.getRuns(document.getId(), WorkflowRunFilter.ALL, 0, 20)));
    }
 
    @Test
@@ -280,7 +278,7 @@ class WorkflowRunHistoryTest {
             WorkflowRunHistoryTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
       WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 

@@ -31,9 +31,8 @@ import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
-import io.microcks.service.arazzo.ArazzoDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.service.arazzo.ArazzoMinionClient;
-import io.microcks.service.arazzo.ArazzoRunService;
 import io.microcks.service.arazzo.RecordingMinionClient;
 
 import io.quarkus.test.junit.QuarkusMock;
@@ -76,10 +75,13 @@ class WorkflowMockCoherenceTest {
          "$statusCode == 200", List.of(new WorkflowExpressionValue("$statusCode", 400)), false));
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowRunService workflowRunService;
+
+   @Inject
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -95,6 +97,7 @@ class WorkflowMockCoherenceTest {
    /** The minion stays at the boundary: runs are recorded, not executed. */
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
@@ -103,34 +106,34 @@ class WorkflowMockCoherenceTest {
       WorkflowResult run = launch("listThenReadFirst", Map.of());
 
       listReturnsBabaRhum(run);
-      arazzoRunService.recordStep(run.getId(), readFirstFailsWith(BABA_RHUM_FROM_LIST), null, null);
-      arazzoRunService.recordOutcome(run.getId(), WorkflowRunStatus.FAILURE, Map.of(), 13, null);
+      workflowRunService.recordStep(run.getId(), readFirstFailsWith(BABA_RHUM_FROM_LIST), null, null);
+      workflowRunService.recordOutcome(run.getId(), WorkflowRunStatus.FAILURE, Map.of(), 13, null);
 
       String serviceId = serviceRepository.findByNameAndVersion("API Pastry - 2.0", "2.0.0").getId();
       assertEquals(
             new WorkflowMissingExample(1, "readFirst", serviceId, "GetPastryByName", "GET /pastry/{name}",
                   List.of(BABA_RHUM_FROM_LIST)),
-            arazzoRunService.getRun(run.getId()).orElseThrow().getMissingExample());
+            workflowRunService.getRun(run.getId()).orElseThrow().getMissingExample());
    }
 
    @Test
    void noHintForARunThatPassed() throws Exception {
       WorkflowResult run = launch("readThenReprice", Map.of("pastry", "Eclair Cafe", "newPrice", 2.6));
 
-      arazzoRunService
+      workflowRunService
             .recordStep(run.getId(),
                   step(0, "readPastry", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200, List.of(),
                         List.of(new WorkflowParameterValue("name", "path", "Eclair Cafe", "$inputs.pastry"))),
                   null, null);
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             step(1, "reprice", new WorkflowStepOperation("pastryApi", "PatchPastry", "PATCH", "/pastry/{name}"),
                   WorkflowStepStatus.PASSED, 200, List.of(),
                   List.of(new WorkflowParameterValue("name", "path", "Eclair Cafe", "$steps.readPastry.outputs.name"))),
             null, null);
-      arazzoRunService.recordOutcome(run.getId(), WorkflowRunStatus.SUCCESS, Map.of("before", 2.5, "after", 2.6), 13,
+      workflowRunService.recordOutcome(run.getId(), WorkflowRunStatus.SUCCESS, Map.of("before", 2.5, "after", 2.6), 13,
             null);
 
-      assertNull(arazzoRunService.getRun(run.getId()).orElseThrow().getMissingExample());
+      assertNull(workflowRunService.getRun(run.getId()).orElseThrow().getMissingExample());
    }
 
    @Test
@@ -140,10 +143,10 @@ class WorkflowMockCoherenceTest {
       workflowResultRepository.save(run);
 
       listReturnsBabaRhum(run);
-      arazzoRunService.recordStep(run.getId(), readFirstFailsWith(BABA_RHUM_FROM_LIST), null, null);
-      arazzoRunService.recordOutcome(run.getId(), WorkflowRunStatus.FAILURE, Map.of(), 13, null);
+      workflowRunService.recordStep(run.getId(), readFirstFailsWith(BABA_RHUM_FROM_LIST), null, null);
+      workflowRunService.recordOutcome(run.getId(), WorkflowRunStatus.FAILURE, Map.of(), 13, null);
 
-      assertNull(arazzoRunService.getRun(run.getId()).orElseThrow().getMissingExample());
+      assertNull(workflowRunService.getRun(run.getId()).orElseThrow().getMissingExample());
    }
 
    /**
@@ -183,10 +186,10 @@ class WorkflowMockCoherenceTest {
       WorkflowResult run = runAgainstTheMocksOfPastryExamples(serviceId);
       WorkflowStepOperation operation = pastryExamplesOperation(operationId);
 
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             step(0, "read", operation, WorkflowStepStatus.FAILED, 400, STATUS_WAS_400, parameters(sent)), null, null);
 
-      WorkflowMissingExample hint = arazzoRunService.getRun(run.getId()).orElseThrow().getMissingExample();
+      WorkflowMissingExample hint = workflowRunService.getRun(run.getId()).orElseThrow().getMissingExample();
       assertEquals(missing, hint == null ? "none"
             : hint.parameters().stream().map(p -> p.name() + "=" + p.value()).collect(Collectors.joining(",")));
    }
@@ -196,11 +199,11 @@ class WorkflowMockCoherenceTest {
       String serviceId = pastryExamplesAreImported();
       WorkflowResult run = runAgainstTheMocksOfPastryExamples(serviceId);
 
-      arazzoRunService.recordStep(run.getId(), step(2, "reviews", pastryExamplesOperation("GetPastryReviews"),
+      workflowRunService.recordStep(run.getId(), step(2, "reviews", pastryExamplesOperation("GetPastryReviews"),
             WorkflowStepStatus.FAILED, 400, STATUS_WAS_400, parameters("name:path:Baba Rhum;lang:query:fr")), null,
             null);
 
-      WorkflowMissingExample hint = arazzoRunService.getRun(run.getId()).orElseThrow().getMissingExample();
+      WorkflowMissingExample hint = workflowRunService.getRun(run.getId()).orElseThrow().getMissingExample();
       assertEquals(new WorkflowMissingExample(2, "reviews", serviceId, "GetPastryReviews", "GET /pastry/{name}/reviews",
             List.of(new WorkflowParameterValue("name", "path", "Baba Rhum", null),
                   new WorkflowParameterValue("lang", "query", "fr", null))),
@@ -212,14 +215,14 @@ class WorkflowMockCoherenceTest {
       String serviceId = pastryExamplesAreImported();
       WorkflowResult run = runAgainstTheMocksOfPastryExamples(serviceId);
 
-      arazzoRunService.recordStep(run.getId(), step(0, "price", pastryExamplesOperation("GetPastryPrice"),
+      workflowRunService.recordStep(run.getId(), step(0, "price", pastryExamplesOperation("GetPastryPrice"),
             WorkflowStepStatus.PASSED, 200, List.of(), parameters("name:path:Baba Rhum")), null, null);
 
-      assertNull(arazzoRunService.getRun(run.getId()).orElseThrow().getMissingExample());
+      assertNull(workflowRunService.getRun(run.getId()).orElseThrow().getMissingExample());
    }
 
    private void listReturnsBabaRhum(WorkflowResult run) {
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             new WorkflowStepResult(0, "list", GET_PASTRIES, WorkflowStepStatus.PASSED, 200, 5, List.of(),
                   Map.of("first", "Baba Rhum"), null, null, MOCKS + "/pastry?size=S",
                   List.of(new WorkflowParameterValue("size", "query", "S", null)),
@@ -276,9 +279,9 @@ class WorkflowMockCoherenceTest {
    private WorkflowResult launch(String workflowId, Map<String, Object> inputs) throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
       document = arazzoDocumentService.getDocument(document.getId()).orElseThrow();
-      return arazzoRunService.launchRun(document.getId(), workflowId, inputs, 10000L).orElseThrow();
+      return workflowRunnerService.launchRun(document.getId(), workflowId, inputs, 10000L).orElseThrow();
    }
 
    private void apiIsImported(String fileName) throws Exception {

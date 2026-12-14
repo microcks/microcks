@@ -15,14 +15,15 @@
  */
 package io.microcks.service;
 
-import io.microcks.service.arazzo.ArazzoDocumentService;
-import io.microcks.service.arazzo.ArazzoImportService;
 import io.microcks.domain.ImportJob;
 import io.microcks.domain.Secret;
 import io.microcks.domain.Service;
 import io.microcks.domain.ServiceRef;
+import io.microcks.domain.workflow.WorkflowDocument;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowDocumentRef;
 import io.microcks.repository.ImportJobRepository;
 import io.microcks.repository.SecretRepository;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.artifact.MockRepositoryImportException;
 import io.microcks.util.HTTPDownloader;
 import io.microcks.util.ReferenceResolver;
@@ -36,11 +37,10 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Bean defining service operations around ImportJob domain objects.
@@ -55,28 +55,22 @@ public class JobService {
    private final ImportJobRepository jobRepository;
    private final SecretRepository secretRepository;
    private final ServiceService serviceService;
-   private final ArazzoDocumentService arazzoDocumentService;
-   private final ArazzoImportService arazzoImportService;
+   private final WorkflowDocumentService workflowDocumentService;
 
    /**
     * Create a new JobService with required dependencies.
-    * @param jobRepository         The job repository to use.
-    * @param secretRepository      The secret repository to use.
-    * @param serviceService        The service service to use.
-    * @param arazzoDocumentService The service that tells Arazzo documents, ArazzoMetadata and ArazzoExamples apart from
-    *                              APIs.
-    * @param arazzoImportService   The service that imports Arazzo documents, ArazzoMetadata and ArazzoExamples from a
-    *                              repository.
+    * @param jobRepository           The job repository to use.
+    * @param secretRepository        The secret repository to use.
+    * @param serviceService          The service service to use.
+    * @param workflowDocumentService The service that imports workflow artifacts from repositories.
     */
    @Inject
    public JobService(ImportJobRepository jobRepository, SecretRepository secretRepository,
-         ServiceService serviceService, ArazzoDocumentService arazzoDocumentService,
-         ArazzoImportService arazzoImportService) {
+         ServiceService serviceService, WorkflowDocumentService workflowDocumentService) {
       this.jobRepository = jobRepository;
       this.secretRepository = secretRepository;
       this.serviceService = serviceService;
-      this.arazzoDocumentService = arazzoDocumentService;
-      this.arazzoImportService = arazzoImportService;
+      this.workflowDocumentService = workflowDocumentService;
    }
 
    /**
@@ -93,7 +87,7 @@ public class JobService {
          jobSecret = secretRepository.findById(job.getSecretRef().getSecretId());
       }
 
-      // Reinitialize service and Arazzo document references and import errors before new import.
+      // Reinitialize service and workflow document references and import errors before new import.
       job.setServiceRefs(null);
       job.setWorkflowDocumentRef(null);
       job.setLastImportError(null);
@@ -108,10 +102,7 @@ public class JobService {
       log.info("Import of job '{}' done", job.getName());
    }
 
-   /**
-    * Import the artifact at the repository url of a job: an Arazzo document, an ArazzoMetadata or an ArazzoExamples has
-    * its own import, any other artifact is imported as services.
-    */
+   /** Import the artifact at the repository url of a job. */
    private void importRepository(ImportJob job, Secret jobSecret) throws MockRepositoryImportException {
       String repositoryUrl = job.getRepositoryUrl();
       File localFile;
@@ -137,28 +128,23 @@ public class JobService {
       ReferenceResolver referenceResolver = new ReferenceResolver(repositoryUrl, jobSecret,
             job.isRepositoryDisableSSLValidation(), referenceURLBuilder);
 
-      String content = contentOf(localFile);
-      if (arazzoDocumentService.isArazzoDocument(content)) {
-         job.setWorkflowDocumentRef(arazzoImportService.importArazzoDocument(content, artifactName, referenceResolver));
-      } else if (arazzoDocumentService.isArazzoMetadata(content)) {
-         job.setWorkflowDocumentRef(arazzoImportService.importArazzoMetadata(content));
-      } else if (arazzoDocumentService.isArazzoExamples(content)) {
-         job.setWorkflowDocumentRef(arazzoImportService.importArazzoExamples(content, artifactName));
-      } else {
-         List<Service> services = serviceService.importServiceDefinition(localFile, referenceResolver,
-               new ArtifactInfo(artifactName, job.isMainArtifact()));
-         for (Service service : services) {
-            job.addServiceRef(new ServiceRef(service.getId(), service.getName(), service.getVersion()));
-         }
+      Optional<WorkflowDocument> workflowDocument = workflowDocumentService.importWorkflowDefinition(localFile,
+            referenceResolver, new ArtifactInfo(artifactName, job.isMainArtifact()));
+      if (workflowDocument.isPresent()) {
+         job.setWorkflowDocumentRef(buildRef(workflowDocument.get()));
+         return;
+      }
+      List<Service> services = serviceService.importServiceDefinition(localFile, referenceResolver,
+            new ArtifactInfo(artifactName, job.isMainArtifact()));
+      for (Service service : services) {
+         job.addServiceRef(new ServiceRef(service.getId(), service.getName(), service.getVersion()));
       }
    }
 
-   /** A file that cannot be read has no content: the importer of services tells why. */
-   private static String contentOf(File localFile) {
-      try {
-         return Files.readString(localFile.toPath(), StandardCharsets.UTF_8);
-      } catch (IOException ioe) {
-         return "";
-      }
+   private WorkflowDocumentRef buildRef(WorkflowDocument document) {
+      List<String> unlinkedSources = workflowDocumentService.getSourceLinks(document.getTitle(), document.getVersion())
+            .stream().filter(link -> !link.linked()).map(link -> link.sourceName()).toList();
+      return new WorkflowDocumentRef(document.getId(), document.getTitle(), document.getVersion(), unlinkedSources);
    }
+
 }

@@ -15,6 +15,7 @@
  */
 package io.microcks.minion.arazzo.runner;
 
+import io.microcks.artifact.arazzo.ArazzoArtifactReader;
 import io.microcks.artifact.arazzo.ArazzoAction;
 import io.microcks.artifact.arazzo.ArazzoCriterion;
 import io.microcks.artifact.arazzo.ArazzoExpressionEvaluator;
@@ -29,8 +30,6 @@ import io.microcks.artifact.arazzo.ArazzoWorkflowReader;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.MissingNode;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
 import java.io.IOException;
 import java.net.URI;
@@ -58,7 +57,6 @@ import java.util.StringJoiner;
 public class WorkflowRunner {
 
    private static final ObjectMapper JSON = new ObjectMapper();
-   private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
 
    private final HttpTransport transport;
    private final Clock clock;
@@ -369,11 +367,6 @@ public class WorkflowRunner {
    }
 
    private static JsonNode parse(String document) {
-      try {
-         return YAML.readTree(document);
-      } catch (JsonProcessingException jpe) {
-         // A document that cannot be read has no workflow.
-         return MissingNode.getInstance();
-      }
+      return ArazzoArtifactReader.parseOrMissing(document);
    }
 }

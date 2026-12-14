@@ -44,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * Integration tests of the import of Arazzo documents and ArazzoMetadata overlays through the artifact download
+ * Integration tests of the import of Arazzo documents and WorkflowMetadata overlays through the artifact download
  * endpoint, the one behind the import by URL. The artifacts are served by a local HTTP server, so that these tests do
  * not depend on the internet.
  * @author SebastienDegodez

@@ -22,7 +22,6 @@ import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepStatus;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.service.arazzo.ArazzoRunService;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -48,7 +47,8 @@ public class WorkflowMockUrlService {
    private static final ObjectMapper JSON = new ObjectMapper();
 
    private final WorkflowDocumentRepository workflowDocumentRepository;
-   private final ArazzoRunService arazzoRunService;
+   private final WorkflowRunnerService workflowRunnerService;
+   private final WorkflowRunService workflowRunService;
 
    /** How long a call waits for the run to end before answering 504, in milliseconds. */
    @ConfigProperty(name = "workflow.mock-url.timeout", defaultValue = "30000")
@@ -57,13 +57,15 @@ public class WorkflowMockUrlService {
    /**
     * Build a new WorkflowMockUrlService with its required dependencies.
     * @param workflowDocumentRepository The repository of the imported workflow document
-    * @param arazzoRunService           The service running the workflows and recording their runs
+    * @param workflowRunnerService      The service launching the runs of workflows
+    * @param workflowRunService         The service reading the runs as the runner reports them
     */
    @Inject
    public WorkflowMockUrlService(WorkflowDocumentRepository workflowDocumentRepository,
-         ArazzoRunService arazzoRunService) {
+         WorkflowRunnerService workflowRunnerService, WorkflowRunService workflowRunService) {
       this.workflowDocumentRepository = workflowDocumentRepository;
-      this.arazzoRunService = arazzoRunService;
+      this.workflowRunnerService = workflowRunnerService;
+      this.workflowRunService = workflowRunService;
    }
 
    /**
@@ -87,7 +89,7 @@ public class WorkflowMockUrlService {
          return refusal(400, "The inputs must be a JSON object");
       }
       try {
-         WorkflowResult run = arazzoRunService.launchMockUrlRun(document.getId(), workflowId, givenInputs)
+         WorkflowResult run = workflowRunnerService.launchMockUrlRun(document.getId(), workflowId, givenInputs)
                .orElseThrow();
          return answerOf(awaitEnd(run));
       } catch (WorkflowRunRefusedException arre) {
@@ -111,7 +113,7 @@ public class WorkflowMockUrlService {
 
    /** The run once it ended, or as it is when the call stops waiting for it: read again every poll interval. */
    private WorkflowResult awaitEnd(WorkflowResult launched) {
-      WorkflowResult run = arazzoRunService.getRun(launched.getId()).orElse(launched);
+      WorkflowResult run = workflowRunService.getRun(launched.getId()).orElse(launched);
       for (long poll = 0; poll < timeout / POLL_INTERVAL && run.getStatus() == WorkflowRunStatus.IN_PROGRESS; poll++) {
          try {
             Thread.sleep(POLL_INTERVAL);
@@ -119,7 +121,7 @@ public class WorkflowMockUrlService {
             Thread.currentThread().interrupt();
             return run;
          }
-         run = arazzoRunService.getRun(launched.getId()).orElse(run);
+         run = workflowRunService.getRun(launched.getId()).orElse(run);
       }
       return run;
    }

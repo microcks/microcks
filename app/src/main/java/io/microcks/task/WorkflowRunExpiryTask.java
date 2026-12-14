@@ -15,7 +15,7 @@
  */
 package io.microcks.task;
 
-import io.microcks.service.workflow.WorkflowRunExpiryService;
+import io.microcks.service.workflow.WorkflowRunService;
 
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -30,20 +30,20 @@ import java.util.Date;
 @ApplicationScoped
 public class WorkflowRunExpiryTask {
 
-   private final WorkflowRunExpiryService workflowRunExpiryService;
+   private final WorkflowRunService workflowRunService;
 
    /**
     * Build a new WorkflowRunExpiryTask.
-    * @param workflowRunExpiryService The service ending the runs
+    * @param workflowRunService The service ending the runs
     */
    @Inject
-   public WorkflowRunExpiryTask(WorkflowRunExpiryService workflowRunExpiryService) {
-      this.workflowRunExpiryService = workflowRunExpiryService;
+   public WorkflowRunExpiryTask(WorkflowRunService workflowRunService) {
+      this.workflowRunService = workflowRunService;
    }
 
    /** Look for the runs that got no report for longer than the timeout, every 30 seconds. */
    @Scheduled(every = "30s", delayed = "30s", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
    public void failStalledRuns() {
-      workflowRunExpiryService.failStalledRuns(new Date());
+      workflowRunService.failStalledRuns(new Date());
    }
 }

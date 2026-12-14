@@ -13,17 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.microcks.service.arazzo;
+package io.microcks.service.workflow;
 
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.service.workflow.view.WorkflowExampleLaunch;
 import io.microcks.domain.workflow.WorkflowExample;
 import io.microcks.service.workflow.view.WorkflowStatus;
-import io.microcks.domain.Request;
-import io.microcks.domain.Resource;
-import io.microcks.domain.ResourceType;
-import io.microcks.domain.Response;
 import io.microcks.domain.Secret;
 import io.microcks.domain.SecretRef;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowExampleCheck;
@@ -32,23 +28,18 @@ import io.microcks.domain.workflow.WorkflowModel.WorkflowRunOrigin;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowRunTarget;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowSourceTarget;
-import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
-import io.microcks.repository.RequestRepository;
-import io.microcks.repository.ResourceRepository;
-import io.microcks.repository.ResponseRepository;
 import io.microcks.repository.SecretRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
-import io.microcks.service.arazzo.ArazzoDocumentService.ResolvedSource;
+import io.microcks.service.workflow.WorkflowDocumentService.ResolvedSource;
 import io.microcks.artifact.arazzo.ArazzoWorkflow;
-import io.microcks.artifact.arazzo.ArazzoWorkflowReader;
+import io.microcks.service.arazzo.ArazzoSessionInputs;
+import io.microcks.test.workflow.WorkflowRunException;
+import io.microcks.test.workflow.WorkflowRunRequest;
+import io.microcks.test.workflow.WorkflowRunner;
+import io.microcks.test.workflow.WorkflowRunnerContext;
+import io.microcks.test.workflow.WorkflowRunnerFactory;
 
 import io.microcks.util.ObjectMapperFactory;
-import io.microcks.service.workflow.WorkflowRunImplementations;
-import io.microcks.service.workflow.WorkflowRunEndedException;
-import io.microcks.service.workflow.WorkflowRunRefusedException;
-import io.microcks.service.workflow.WorkflowRequestMediaTypes;
-import io.microcks.service.workflow.WorkflowMockCoherenceService;
-import io.microcks.service.workflow.WorkflowExampleJudge;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -59,7 +50,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -73,14 +63,15 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
- * Service bean running the workflows of Arazzo documents: it records each run, hands it to the Arazzo minion, and
- * records what the minion reports back.
+ * Service bean launching the runs of workflows: it checks a run can be played, resolves where each source is called,
+ * records the run and hands it to the runner of the format of its document. What the runner reports back is recorded by
+ * {@link WorkflowRunService}.
  * @author SebastienDegodez
  */
 @ApplicationScoped
-public class ArazzoRunService {
+public class WorkflowRunnerService {
 
-   private static final Logger log = LoggerFactory.getLogger(ArazzoRunService.class);
+   private static final Logger log = LoggerFactory.getLogger(WorkflowRunnerService.class);
 
    /** How long a step waits for its response when the run does not tell. */
    static final long DEFAULT_TIMEOUT = 10000L;
@@ -88,45 +79,30 @@ public class ArazzoRunService {
    /** An absolute http or https URL: a scheme, then a host. */
    private static final Pattern ABSOLUTE_HTTP_URL = Pattern.compile("(?i)https?://[^/?#\\s]+\\S*");
 
-   private final ArazzoDocumentService arazzoDocumentService;
+   private final WorkflowDocumentService workflowDocumentService;
    private final WorkflowResultRepository workflowResultRepository;
-   private final RequestRepository requestRepository;
-   private final ResponseRepository responseRepository;
-   private final ArazzoMinionClient arazzoMinionClient;
    private final SecretRepository secretRepository;
-   private final WorkflowMockCoherenceService workflowMockCoherenceService;
-   private final ResourceRepository resourceRepository;
 
    /** The URL the relative references of the stored contracts resolve against, as for OpenAPI contract tests. */
    @ConfigProperty(name = "validation.resourceUrl", defaultValue = "http://localhost:8080/api/resources/")
    String validationResourceUrl;
 
+   @ConfigProperty(name = "workflow-minion.url", defaultValue = "http://localhost:8082")
+   String workflowMinionUrl;
+
    /**
-    * Build a new ArazzoRunService with its required dependencies.
-    * @param arazzoDocumentService    The service finding the Arazzo documents and linking their source descriptions to
-    *                                 Microcks APIs
+    * Build a new WorkflowRunnerService with its required dependencies.
+    * @param workflowDocumentService  The service finding the Workflow documents and linking their source descriptions
+    *                                 to Microcks APIs
     * @param workflowResultRepository The repository of the runs
-    * @param requestRepository        The repository the requests of the steps are stored in
-    * @param responseRepository       The repository the responses of the steps are stored in
-    * @param arazzoMinionClient       The client of the Arazzo minion that executes the runs
     * @param secretRepository         The repository of the secrets whose authorization the calls of a run carry
-    * @param arazzoMockCoherence      The service telling which example the mocks lack when a step fails
-    * @param resourceRepository       The repository of the OpenAPI contracts the responses are validated against
     */
    @Inject
-   public ArazzoRunService(ArazzoDocumentService arazzoDocumentService,
-         WorkflowResultRepository workflowResultRepository, RequestRepository requestRepository,
-         ResponseRepository responseRepository, ArazzoMinionClient arazzoMinionClient,
-         SecretRepository secretRepository, WorkflowMockCoherenceService arazzoMockCoherence,
-         ResourceRepository resourceRepository) {
-      this.arazzoDocumentService = arazzoDocumentService;
+   public WorkflowRunnerService(WorkflowDocumentService workflowDocumentService,
+         WorkflowResultRepository workflowResultRepository, SecretRepository secretRepository) {
+      this.workflowDocumentService = workflowDocumentService;
       this.workflowResultRepository = workflowResultRepository;
-      this.requestRepository = requestRepository;
-      this.responseRepository = responseRepository;
-      this.arazzoMinionClient = arazzoMinionClient;
       this.secretRepository = secretRepository;
-      this.workflowMockCoherenceService = arazzoMockCoherence;
-      this.resourceRepository = resourceRepository;
    }
 
    /**
@@ -236,7 +212,7 @@ public class ArazzoRunService {
       if (found.isEmpty()) {
          return Optional.empty();
       }
-      WorkflowExample example = arazzoDocumentService.getExamples(found.get(), workflowId).stream()
+      WorkflowExample example = workflowDocumentService.getExamples(found.get(), workflowId).stream()
             .filter(candidate -> candidate.getName().equals(exampleName)).findFirst().orElseThrow(
                   () -> new WorkflowRunRefusedException("Workflow " + workflowId + " has no example " + exampleName));
       return Optional.of(launch(found.get(), workflowId, example.getInputs(), timeout, implementations, validateSchema,
@@ -262,7 +238,7 @@ public class ArazzoRunService {
          return Optional.empty();
       }
       List<WorkflowExampleLaunch> launches = new ArrayList<>();
-      for (WorkflowExample example : arazzoDocumentService.getExamples(found.get(), workflowId)) {
+      for (WorkflowExample example : workflowDocumentService.getExamples(found.get(), workflowId)) {
          try {
             WorkflowResult run = launch(found.get(), workflowId, example.getInputs(), timeout, implementations,
                   validateSchema, WorkflowExampleJudge.expecting(example));
@@ -277,7 +253,7 @@ public class ArazzoRunService {
    /** The Arazzo document, empty if it does not exist; refused when it has no such workflow. */
    private Optional<WorkflowDocument> documentWith(String documentId, String workflowId)
          throws WorkflowRunRefusedException {
-      Optional<WorkflowDocument> found = arazzoDocumentService.getDocument(documentId);
+      Optional<WorkflowDocument> found = workflowDocumentService.getDocument(documentId);
       if (found.isPresent() && !found.get().workflowIds().contains(workflowId)) {
          throw new WorkflowRunRefusedException("Unknown workflow: " + workflowId);
       }
@@ -293,13 +269,11 @@ public class ArazzoRunService {
    private WorkflowResult launch(WorkflowDocument document, String workflowId, Map<String, Object> inputs, Long timeout,
          WorkflowRunImplementations implementations, boolean validateSchema, WorkflowExampleCheck example,
          WorkflowRunOrigin origin) throws WorkflowRunRefusedException {
-      List<String> asyncStepIds = workflowOf(document, workflowId).map(ArazzoDocumentService::asyncStepIds)
-            .orElse(List.of());
-      if (!asyncStepIds.isEmpty()) {
-         throw new WorkflowRunRefusedException(ArazzoDocumentService.asyncStepsReason(asyncStepIds));
-      }
-      Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
-      WorkflowStatus status = ArazzoDocumentService.status(workflowId, document.calls(workflowId), sources);
+      String workflowContent = workflowDocumentService.contentOf(document);
+      WorkflowRunner runner = runnerOf(document);
+      checkRunnable(runner, workflowContent, workflowId);
+      Map<String, ResolvedSource> sources = workflowDocumentService.resolveSources(document);
+      WorkflowStatus status = WorkflowDocumentService.status(workflowId, document.calls(workflowId), sources);
       if (!status.runnable()) {
          throw new WorkflowRunRefusedException(
                "Workflow " + workflowId + " cannot run: " + String.join(", ", status.reasons()));
@@ -342,25 +316,56 @@ public class ArazzoRunService {
       run.setOrigin(origin);
       WorkflowResult launched = workflowResultRepository.saveNumbered(run);
       try {
-         arazzoMinionClient.launch(new ArazzoRunRequest(launched.getId(), workflowId,
-               arazzoDocumentService.contentOf(document), givenInputs, targets(reached, baseUrls, validateSchema),
-               launched.getTimeout(), authorizationOf(secret), validateSchema));
-      } catch (ArazzoMinionException ame) {
+         runner.setWorkflowMinionUrl(configuredWorkflowMinionUrl());
+         runner.launch(new WorkflowRunnerContext(launched.getId(), workflowId, workflowContent, givenInputs,
+               targets(reached, baseUrls, validateSchema), launched.getTimeout(), authorizationOf(secret),
+               validateSchema));
+      } catch (WorkflowRunException wre) {
          log.warn("Run {} of workflow {} was not handed to the Arazzo minion: {} ({})", launched.getId(), workflowId,
-               ame.getMessage(), ame.getCause() == null ? "no cause" : ame.getCause().toString());
+               wre.getMessage(), wre.getCause() == null ? "no cause" : wre.getCause().toString());
          launched.setStatus(WorkflowRunStatus.FAILURE);
-         launched.setMessage(ame.getMessage());
-         judgeExample(launched);
+         launched.setMessage(wre.getMessage());
+         WorkflowRunService.judgeExample(launched);
          workflowResultRepository.save(launched);
       }
       return launched;
+   }
+
+   /** For tests that need to point launches to a dedicated workflow minion endpoint. */
+   public void setWorkflowMinionUrl(String workflowMinionUrl) {
+      this.workflowMinionUrl = workflowMinionUrl;
+   }
+
+   /** The workflow minion URL, with a test-time override through the workflow-minion.url system property. */
+   private String configuredWorkflowMinionUrl() {
+      String overridden = System.getProperty("workflow-minion.url");
+      return overridden == null || overridden.isBlank() ? workflowMinionUrl : overridden;
+   }
+
+   /** The runner handling the format of this document. */
+   private static WorkflowRunner runnerOf(WorkflowDocument document) throws WorkflowRunRefusedException {
+      try {
+         return WorkflowRunnerFactory.getWorkflowRunner(document.getFormat());
+      } catch (WorkflowRunException wre) {
+         throw new WorkflowRunRefusedException(wre.getMessage());
+      }
+   }
+
+   /** A run refused by its format-specific runner never reaches the minion. */
+   private static void checkRunnable(WorkflowRunner runner, String workflowContent, String workflowId)
+         throws WorkflowRunRefusedException {
+      try {
+         runner.checkRunnable(workflowContent, workflowId);
+      } catch (WorkflowRunException wre) {
+         throw new WorkflowRunRefusedException(wre.getMessage());
+      }
    }
 
    /**
     * The inputs a run of the workflow needs that are not given, or given as null; in the order the kernel gives them.
     */
    private Optional<ArazzoWorkflow> workflowOf(WorkflowDocument document, String workflowId) {
-      return arazzoDocumentService.workflowOf(document, workflowId);
+      return workflowDocumentService.workflowOf(document, workflowId);
    }
 
    /** The base URL of the Microcks mocks of the API a source is linked to, as Microcks encodes it. */
@@ -495,27 +500,27 @@ public class ArazzoRunService {
    }
 
    /** The authorization a secret defines, as the minion applies it to every call; null for no secret. */
-   private static ArazzoRunRequest.Secret authorizationOf(Secret secret) {
+   private static WorkflowRunRequest.Secret authorizationOf(Secret secret) {
       return secret == null ? null
-            : new ArazzoRunRequest.Secret(secret.getName(), secret.getUsername(), secret.getPassword(),
+            : new WorkflowRunRequest.Secret(secret.getName(), secret.getUsername(), secret.getPassword(),
                   secret.getToken(), secret.getTokenHeader());
    }
 
-   private Map<String, ArazzoRunRequest.Source> targets(List<ResolvedSource> linked, Map<String, String> baseUrls,
+   private Map<String, WorkflowRunRequest.Source> targets(List<ResolvedSource> linked, Map<String, String> baseUrls,
          boolean validateSchema) {
-      Map<String, ArazzoRunRequest.Source> targets = new LinkedHashMap<>();
+      Map<String, WorkflowRunRequest.Source> targets = new LinkedHashMap<>();
       for (ResolvedSource source : linked) {
-         String contract = openApiContractOf(source);
+         String contract = workflowDocumentService.openApiContractOf(source);
          JsonNode parsed = contract == null ? null : parseContract(contract);
-         Map<String, ArazzoRunRequest.Operation> operations = new LinkedHashMap<>();
+         Map<String, WorkflowRunRequest.Operation> operations = new LinkedHashMap<>();
          for (WorkflowStepOperation operation : source.operations().values()) {
-            operations.put(operation.operationId(), new ArazzoRunRequest.Operation(operation.method(), operation.path(),
-                  WorkflowRequestMediaTypes.of(parsed, operation.method(), operation.path())));
+            operations.put(operation.operationId(), new WorkflowRunRequest.Operation(operation.method(),
+                  operation.path(), WorkflowRequestMediaTypes.of(parsed, operation.method(), operation.path())));
          }
          // The contract is sent only when the minion validates the responses against it, with the URL its relative
          // references resolve against.
          String validated = validateSchema ? contract : null;
-         targets.put(source.link().sourceName(), new ArazzoRunRequest.Source(baseUrls.get(source.link().sourceName()),
+         targets.put(source.link().sourceName(), new WorkflowRunRequest.Source(baseUrls.get(source.link().sourceName()),
                operations, validated, validated == null ? null : validationResourceUrl));
       }
       return targets;
@@ -527,112 +532,6 @@ public class ArazzoRunService {
          return ObjectMapperFactory.getYamlObjectMapper().readTree(contract);
       } catch (JsonProcessingException jpe) {
          return null;
-      }
-   }
-
-   /**
-    * The main OpenAPI or Swagger contract Microcks stored for the API a source is linked to; null when none. The calls
-    * a session verifies are checked against it too.
-    */
-   String openApiContractOf(ResolvedSource source) {
-      return resourceRepository.findMainByServiceId(source.serviceId()).stream().filter(
-            resource -> resource.getType() == ResourceType.OPEN_API_SPEC || resource.getType() == ResourceType.SWAGGER)
-            .map(Resource::getContent).findFirst().orElse(null);
-   }
-
-   /**
-    * @param runId The id of a run
-    * @return The run, empty if it does not exist
-    */
-   public Optional<WorkflowResult> getRun(String runId) {
-      return workflowResultRepository.findByIdOptional(runId);
-   }
-
-   /**
-    * Record a step of a run, as the minion reports it when the step ends.
-    * @param runId    The id of the run
-    * @param step     The step, at the place the minion gives it in the execution order
-    * @param request  The request the step sent; null when it sent none
-    * @param response The response the step received; null when it received none
-    * @return The run, empty if it does not exist
-    */
-   public Optional<WorkflowResult> recordStep(String runId, WorkflowStepResult step, Request request,
-         Response response) {
-      return workflowResultRepository.findByIdOptional(runId).map(run -> {
-         refuseIfEnded(run);
-         String testCaseId = request == null ? null : runId + "-" + step.index();
-         // The index the minion gives is the execution order: a step reported again keeps its slot.
-         List<WorkflowStepResult> steps = new ArrayList<>(
-               run.getSteps().stream().filter(recorded -> recorded.index() != step.index()).toList());
-         steps.add(new WorkflowStepResult(step.index(), step.stepId(), step.operation(), step.status(),
-               step.statusCode(), step.elapsedTime(), step.criteria(), step.outputs(), testCaseId, step.message(),
-               step.requestUrl(), step.parameters(), step.outputOrigins()));
-         steps.sort(Comparator.comparingInt(WorkflowStepResult::index));
-         run.setSteps(steps);
-         run.setLastReportDate(new Date());
-         workflowMockCoherenceService.missingExample(run, step).ifPresent(run::setMissingExample);
-         replaceIfStillInProgress(run);
-         if (request != null) {
-            storeExchange(testCaseId, request, response);
-         }
-         return run;
-      });
-   }
-
-   /**
-    * The request and response of a step are stored as those of tests, under the run and the index of the step; so are
-    * the call a session received for a step of its verification.
-    */
-   void storeExchange(String testCaseId, Request request, Response response) {
-      request.setTestCaseId(testCaseId);
-      if (response != null) {
-         response.setTestCaseId(testCaseId);
-         request.setResponseId(responseRepository.save(response).getId());
-      }
-      requestRepository.save(request);
-   }
-
-   /**
-    * Record the end of a run, as the minion reports it.
-    * @param runId       The id of the run
-    * @param status      How the run ended
-    * @param outputs     The outputs of the workflow, by name
-    * @param elapsedTime How long the run took, in milliseconds
-    * @param message     Why the run failed when no step tells it; null otherwise
-    * @return The run, empty if it does not exist
-    */
-   public Optional<WorkflowResult> recordOutcome(String runId, WorkflowRunStatus status, Map<String, Object> outputs,
-         long elapsedTime, String message) {
-      return workflowResultRepository.findByIdOptional(runId).map(run -> {
-         refuseIfEnded(run);
-         run.setStatus(status);
-         run.setOutputs(outputs);
-         run.setElapsedTime(elapsedTime);
-         run.setMessage(message);
-         judgeExample(run);
-         replaceIfStillInProgress(run);
-         return run;
-      });
-   }
-
-   /** The run is written only if it is still in progress, as the expiry may have ended it since it was read. */
-   private void replaceIfStillInProgress(WorkflowResult run) {
-      if (!workflowResultRepository.replaceIfInProgress(run)) {
-         throw new WorkflowRunEndedException(run.getId());
-      }
-   }
-
-   /** A run takes reports while it is in progress; once it ended, they change nothing. */
-   private static void refuseIfEnded(WorkflowResult run) {
-      if (run.getStatus() != WorkflowRunStatus.IN_PROGRESS) {
-         throw new WorkflowRunEndedException(run.getId());
-      }
-   }
-
-   /** Once a run ended, the example it plays is judged on it; the run keeps its own result. */
-   private static void judgeExample(WorkflowResult run) {
-      if (run.getExample() != null) {
-         run.setExample(WorkflowExampleJudge.judge(run.getExample(), run));
       }
    }
 }

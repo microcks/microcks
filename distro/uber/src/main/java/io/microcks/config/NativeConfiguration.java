@@ -59,6 +59,8 @@ public class NativeConfiguration {
    @RegisterForReflection(classNames = { "io.microcks.artifact.asyncapi.AsyncAPI3ImporterProvider",
          "io.microcks.artifact.asyncapi.AsyncAPIImporterProvider",
          "io.microcks.artifact.asyncapi.AsyncAPITestRunnerProvider",
+         "io.microcks.artifact.workflow.arazzo.ArazzoWorkflowRepositoryImporterProvider",
+         "io.microcks.artifact.workflow.arazzo.ArazzoWorkflowRunnerProvider",
          "io.microcks.artifact.graphql.GraphQLImporterProvider",
          "io.microcks.artifact.graphql.GraphQLTestRunnerProvider", "io.microcks.artifact.grpc.GrpcTestRunnerProvider",
          "io.microcks.artifact.grpc.ProtobufImporterProvider", "io.microcks.artifact.har.HARImporterProvider",

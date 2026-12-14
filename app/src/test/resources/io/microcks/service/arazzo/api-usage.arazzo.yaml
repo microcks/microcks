@@ -41,7 +41,7 @@ workflows:
 ---
 # example: pastry-checks-metadata - the ArazzoMetadata linking the source description of Pastry checks to API Pastry - 2.0
 apiVersion: mocks.microcks.io/v1alpha1
-kind: ArazzoMetadata
+kind: WorkflowMetadata
 metadata:
   name: Pastry checks
   version: 1.0.0

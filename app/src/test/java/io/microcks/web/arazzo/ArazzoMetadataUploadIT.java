@@ -25,7 +25,7 @@ import io.microcks.service.workflow.view.WorkflowStatus;
 import io.microcks.domain.Service;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowExampleRepository;
-import io.microcks.service.arazzo.ArazzoDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -38,7 +38,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Integration tests of the import of ArazzoMetadata and ArazzoExamples through the artifact upload endpoint, as
+ * Integration tests of the import of WorkflowMetadata and WorkflowExamples through the artifact upload endpoint, as
  * secondary artifacts.
  * @author SebastienDegodez
  */
@@ -48,7 +48,7 @@ class ArazzoMetadataUploadIT extends AbstractBaseIT {
    private static final String FIXTURES = "target/test-classes/io/microcks/service/arazzo/";
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
@@ -69,7 +69,7 @@ class ArazzoMetadataUploadIT extends AbstractBaseIT {
    }
 
    @Test
-   void uploadingAnArazzoMetadataAsASecondaryArtifactLinksTheSourcesOfItsDocument() {
+   void uploadingAnWorkflowMetadataAsASecondaryArtifactLinksTheSourcesOfItsDocument() {
       uploadArtifactFile(FIXTURES + "customer-api.openapi.yaml", true);
       uploadArtifactFile(FIXTURES + "order-fulfilment.arazzo.yaml", true);
 
@@ -113,7 +113,7 @@ class ArazzoMetadataUploadIT extends AbstractBaseIT {
    }
 
    @Test
-   void uploadingAnArazzoMetadataBeforeItsDocumentIsRefused() {
+   void uploadingAnWorkflowMetadataBeforeItsDocumentIsRefused() {
       ResponseEntity<String> refused = upload("order-fulfilment.arazzo-metadata.yaml");
 
       assertEquals(400, refused.getStatusCode().value());

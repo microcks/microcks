@@ -18,8 +18,8 @@ package io.microcks.service.workflow.view;
 /**
  * The link between a source description of a document and the Microcks API it describes.
  * @param sourceName The name of the source description in the workflow document
- * @param apiName    The name of the API the source is mapped to by the ArazzoMetadata
- * @param apiVersion The version of the API the source is mapped to by the ArazzoMetadata
+ * @param apiName    The name of the API the source is mapped to by the WorkflowMetadata
+ * @param apiVersion The version of the API the source is mapped to by the WorkflowMetadata
  * @param linked     Whether an API with that name and version exists in Microcks
  * @author SebastienDegodez
  */

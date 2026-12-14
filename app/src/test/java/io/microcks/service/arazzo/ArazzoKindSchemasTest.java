@@ -32,10 +32,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
- * The published JSON schemas of the ArazzoMetadata and ArazzoExamples kinds describe the artifacts Microcks imports.
+ * The published JSON schemas of the WorkflowMetadata and WorkflowExamples kinds describe the artifacts Microcks
+ * imports.
  *
  * <pre>
- * Feature: Schemas of the ArazzoMetadata and ArazzoExamples kinds
+ * Feature: Schemas of the WorkflowMetadata and WorkflowExamples kinds
  *   Scenario: The fixtures that Microcks imports are valid against the schema of their kind
  *   Scenario: An artifact that names no document, or expects a range of statuses, is invalid against the schema
  * </pre>
@@ -48,11 +49,12 @@ class ArazzoKindSchemasTest {
    private static final Path FIXTURES = Path.of("target", "test-classes", "io", "microcks", "service", "arazzo");
 
    @ParameterizedTest
-   @CsvSource({ "ArazzoMetadata, pastry.arazzo-metadata.yaml,",
-         "ArazzoMetadata, order-fulfilment.arazzo-metadata.yaml,", "ArazzoMetadata, async-steps.arazzo-metadata.yaml,",
-         "ArazzoExamples, recorded-examples.arazzo-examples.yaml,",
-         "ArazzoExamples, examples.arazzo-examples.yaml, recorded",
-         "ArazzoExamples, examples.arazzo-examples.yaml, status-bounds" })
+   @CsvSource({ "WorkflowMetadata, pastry.arazzo-metadata.yaml,",
+         "WorkflowMetadata, order-fulfilment.arazzo-metadata.yaml,",
+         "WorkflowMetadata, async-steps.arazzo-metadata.yaml,",
+         "WorkflowExamples, recorded-examples.arazzo-examples.yaml,",
+         "WorkflowExamples, examples.arazzo-examples.yaml, recorded",
+         "WorkflowExamples, examples.arazzo-examples.yaml, status-bounds" })
    void theFixturesMicrocksImportsAreValidAgainstTheSchemaOfTheirKind(String kind, String fixture, String example)
          throws Exception {
       for (JsonNode artifact : artifacts(fixture, example)) {
@@ -61,10 +63,10 @@ class ArazzoKindSchemasTest {
    }
 
    @ParameterizedTest
-   @CsvSource({ "ArazzoMetadata, invalid.arazzo-metadata.yaml, no-metadata",
-         "ArazzoMetadata, invalid.arazzo-metadata.yaml, no-metadata-name",
-         "ArazzoExamples, examples.arazzo-examples.yaml, status-range",
-         "ArazzoExamples, examples.arazzo-examples.yaml, status-below-range" })
+   @CsvSource({ "WorkflowMetadata, invalid.arazzo-metadata.yaml, no-metadata",
+         "WorkflowMetadata, invalid.arazzo-metadata.yaml, no-metadata-name",
+         "WorkflowExamples, examples.arazzo-examples.yaml, status-range",
+         "WorkflowExamples, examples.arazzo-examples.yaml, status-below-range" })
    void anArtifactThatNamesNoDocumentOrExpectsARangeOfStatusesIsInvalid(String kind, String fixture, String example)
          throws Exception {
       JsonNode artifact = artifacts(fixture, example).get(0);

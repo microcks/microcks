@@ -32,7 +32,8 @@ import io.microcks.repository.ServiceStateRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
 import io.microcks.service.ServiceStateStore;
 import io.microcks.service.StateStore;
-import io.microcks.service.arazzo.ArazzoDocumentService.ResolvedSource;
+import io.microcks.service.workflow.WorkflowDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService.ResolvedSource;
 import io.microcks.service.arazzo.ArazzoSessionVerifier.ExpectedStep;
 import io.microcks.service.arazzo.ArazzoSessionVerifier.ReceivedCall;
 import io.microcks.service.workflow.WorkflowSessionStateKey;
@@ -65,7 +66,7 @@ public class ArazzoSessionAnswerService {
    private static final ObjectMapper JSON = new ObjectMapper();
    private static final ArazzoExpressionEvaluator EXPRESSIONS = new ArazzoExpressionEvaluator();
 
-   private final ArazzoDocumentService arazzoDocumentService;
+   private final WorkflowDocumentService workflowDocumentService;
    private final WorkflowSessionRepository workflowSessionRepository;
    private final RequestRepository requestRepository;
    private final ResponseRepository responseRepository;
@@ -73,17 +74,17 @@ public class ArazzoSessionAnswerService {
 
    /**
     * Build a new ArazzoSessionAnswerService with its required dependencies.
-    * @param arazzoDocumentService     The service finding the Arazzo documents and linking their sources to APIs
+    * @param workflowDocumentService   The service finding the Arazzo documents and linking their sources to APIs
     * @param workflowSessionRepository The repository of the sessions
     * @param requestRepository         The repository of the requests of the examples
     * @param responseRepository        The repository of the responses of the examples
     * @param serviceStateRepository    The repository of the state stores of the APIs
     */
    @Inject
-   public ArazzoSessionAnswerService(ArazzoDocumentService arazzoDocumentService,
+   public ArazzoSessionAnswerService(WorkflowDocumentService workflowDocumentService,
          WorkflowSessionRepository workflowSessionRepository, RequestRepository requestRepository,
          ResponseRepository responseRepository, ServiceStateRepository serviceStateRepository) {
-      this.arazzoDocumentService = arazzoDocumentService;
+      this.workflowDocumentService = workflowDocumentService;
       this.workflowSessionRepository = workflowSessionRepository;
       this.requestRepository = requestRepository;
       this.responseRepository = responseRepository;
@@ -170,14 +171,14 @@ public class ArazzoSessionAnswerService {
     * session names no document, or its document or workflow is gone.
     */
    private Optional<SessionSteps> stepsOf(WorkflowSession session) {
-      return Optional.ofNullable(session.getDocumentId()).flatMap(arazzoDocumentService::getDocument)
+      return Optional.ofNullable(session.getDocumentId()).flatMap(workflowDocumentService::getDocument)
             .flatMap(document -> document.workflow(session.getWorkflowId()).map(workflow -> {
-               Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
+               Map<String, ResolvedSource> sources = workflowDocumentService.resolveSources(document);
                List<ExpectedStep> steps = new ArrayList<>();
                for (WorkflowStep step : workflow.steps()) {
                   ResolvedSource source = sources.get(step.operation().sourceName());
                   steps.add(new ExpectedStep(steps.size(), arazzoStepOf(step),
-                        ArazzoDocumentService.operationOf(step.operation(), sources), source.link().apiName(),
+                        WorkflowDocumentService.operationOf(step.operation(), sources), source.link().apiName(),
                         source.link().apiVersion(), null));
                }
                return new SessionSteps(session.getId(), session.getInputs() == null ? Map.of() : session.getInputs(),

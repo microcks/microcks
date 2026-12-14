@@ -35,6 +35,16 @@
 
   <dependencies>
     <dependency>
+      <groupId>io.microcks</groupId>
+      <artifactId>microcks-artifact-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.microcks</groupId>
+      <artifactId>microcks-test-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
     </dependency>

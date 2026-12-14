@@ -17,8 +17,8 @@ package io.microcks.web.arazzo;
 
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
-import io.microcks.service.arazzo.ArazzoRunService;
 import io.microcks.service.workflow.WorkflowRunEndedException;
+import io.microcks.service.workflow.WorkflowRunService;
 import io.microcks.web.arazzo.dto.ArazzoRunOutcomeDTO;
 import io.microcks.web.arazzo.dto.ArazzoStepReportDTO;
 
@@ -46,15 +46,15 @@ import java.util.Optional;
 @RunOnVirtualThread
 public class ArazzoRunReportController {
 
-   private final ArazzoRunService arazzoRunService;
+   private final WorkflowRunService workflowRunService;
 
    /**
     * Build a new ArazzoRunReportController with its dependencies.
-    * @param arazzoRunService to record the runs
+    * @param workflowRunService to record the runs
     */
    @Inject
-   public ArazzoRunReportController(ArazzoRunService arazzoRunService) {
-      this.arazzoRunService = arazzoRunService;
+   public ArazzoRunReportController(WorkflowRunService workflowRunService) {
+      this.workflowRunService = workflowRunService;
    }
 
    @POST
@@ -62,7 +62,7 @@ public class ArazzoRunReportController {
    public Response reportStep(@PathParam("runId") String runId, ArazzoStepReportDTO report) {
       try {
          return noContentOrNotFound(
-               arazzoRunService.recordStep(runId, report.toStepResult(), report.toRequest(), report.toResponse()));
+               workflowRunService.recordStep(runId, report.toStepResult(), report.toRequest(), report.toResponse()));
       } catch (WorkflowRunEndedException ended) {
          return Response.status(Response.Status.CONFLICT).build();
       }
@@ -79,7 +79,7 @@ public class ArazzoRunReportController {
                .build();
       }
       try {
-         return noContentOrNotFound(arazzoRunService.recordOutcome(runId, status, outcome.outputs(),
+         return noContentOrNotFound(workflowRunService.recordOutcome(runId, status, outcome.outputs(),
                outcome.elapsedTime(), outcome.message()));
       } catch (WorkflowRunEndedException ended) {
          return Response.status(Response.Status.CONFLICT).build();

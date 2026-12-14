@@ -15,6 +15,8 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+
 import io.microcks.domain.Header;
 import io.microcks.domain.Request;
 import io.microcks.domain.Response;
@@ -33,7 +35,7 @@ import io.microcks.repository.workflow.WorkflowRunFilter;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
-import io.microcks.service.workflow.WorkflowRunHistoryService;
+import io.microcks.service.workflow.WorkflowRunService;
 import io.microcks.service.workflow.WorkflowRunRefusedException;
 import io.microcks.service.workflow.view.WorkflowRunSummary;
 
@@ -80,10 +82,10 @@ class ArazzoSessionVerificationTest {
    private ArazzoSessionService arazzoSessionService;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
-   private WorkflowRunHistoryService workflowRunHistoryService;
+   private WorkflowRunService workflowRunService;
 
    @Inject
    private ServiceService serviceService;
@@ -119,7 +121,7 @@ class ArazzoSessionVerificationTest {
             + createOrder.status() + " " + createOrder.statusCode());
       assertEquals(List.of(new WorkflowSessionCall(0, "Order API", "1.0.0", "POST", "/orders", "createOrder")),
             verification.getSession().calls());
-      List<WorkflowRunSummary> history = workflowRunHistoryService.getRuns(saga.getId(),
+      List<WorkflowRunSummary> history = workflowRunService.getRuns(saga.getId(),
             new WorkflowRunFilter(null, null, null), 0, 20);
       assertEquals(List.of(verification.getId() + " " + WorkflowRunOrigin.SESSION),
             history.stream().map(run -> run.id() + " " + run.origin()).toList());
@@ -502,7 +504,7 @@ class ArazzoSessionVerificationTest {
          serviceService.importServiceDefinition(contract.toFile(), null, new ArtifactInfo(api + ".yaml", true));
       }
       WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(example("order-saga.arazzo.yaml", saga));
-      arazzoDocumentService.importArazzoMetadata(example("order-saga.arazzo.yaml", saga + "-metadata"));
+      arazzoDocumentService.importWorkflowMetadata(example("order-saga.arazzo.yaml", saga + "-metadata"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 

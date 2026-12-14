@@ -13,19 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.microcks.service.arazzo;
+package io.microcks.artifact.workflow;
 
-/**
- * Why the Arazzo minion did not receive a run.
- * @author SebastienDegodez
- */
-public class ArazzoMinionException extends Exception {
-
-   /**
-    * @param message Why, shown to the API developer
-    * @param cause   What failed
-    */
-   public ArazzoMinionException(String message, Throwable cause) {
-      super(message, cause);
-   }
+/** The workflow document targeted by a workflow overlay artifact (metadata/examples). */
+public record WorkflowArtifactIdentity(String name, String version) {
 }

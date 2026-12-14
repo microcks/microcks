@@ -19,7 +19,7 @@ import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
-import io.microcks.service.arazzo.ArazzoDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.service.workflow.view.WorkflowDocumentSummary;
 import io.microcks.service.workflow.view.WorkflowSourceLink;
 import io.microcks.service.workflow.view.WorkflowStatus;
@@ -51,7 +51,7 @@ class WorkflowDocumentSummaryTest {
    private static final String FIXTURES = "/io/microcks/service/arazzo/";
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -65,7 +65,7 @@ class WorkflowDocumentSummaryTest {
       Date beforeImport = new Date();
       arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"), "pastry.arazzo.yaml");
       Date afterImport = new Date();
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       List<WorkflowDocumentSummary> documents = arazzoDocumentService.getDocumentSummaries(null);
 
@@ -88,7 +88,7 @@ class WorkflowDocumentSummaryTest {
    void aDocumentWithAnUnlinkedSourceSaysSo() throws Exception {
       apiIsImported("customer-api.openapi.yaml");
       arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"), "place-order.arazzo.yaml");
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
 
       List<WorkflowDocumentSummary> documents = arazzoDocumentService.getDocumentSummaries(null);
 
@@ -126,8 +126,8 @@ class WorkflowDocumentSummaryTest {
       apiIsImported("customer-api.openapi.yaml");
       arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
       arazzoDocumentService.importArazzoDocument(fixture("pastry.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
       List<WorkflowDocumentSummary> documents = arazzoDocumentService.getDocumentSummaries(apiName);
 

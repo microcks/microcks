@@ -13,17 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.microcks.service.arazzo;
+package io.microcks.artifact.arazzo;
 
 /**
- * Hands the runs of Arazzo workflows to the Arazzo minion, which executes them and reports them back.
+ * Typed exception for reporting problems while reading a workflow artifact content.
  * @author SebastienDegodez
  */
-public interface ArazzoMinionClient {
+public class ArazzoArtifactReadException extends Exception {
 
-   /**
-    * @param request The run to execute
-    * @throws ArazzoMinionException if the minion does not receive it
-    */
-   void launch(ArazzoRunRequest request) throws ArazzoMinionException;
+   public ArazzoArtifactReadException(String message, Throwable cause) {
+      super(message, cause);
+   }
 }

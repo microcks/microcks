@@ -32,7 +32,7 @@ import io.microcks.repository.workflow.WorkflowResourceRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.repository.workflow.WorkflowSessionRecordedCallRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
-import io.microcks.service.arazzo.ArazzoDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.web.AbstractBaseIT;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -77,7 +77,7 @@ class ArazzoDocumentDeleteIT extends AbstractBaseIT {
    private static final String FIXTURES = "/io/microcks/service/arazzo/";
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
@@ -114,7 +114,7 @@ class ArazzoDocumentDeleteIT extends AbstractBaseIT {
       pastry = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"),
             "pastry.arazzo.yaml");
       fulfilment = arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
-      arazzoDocumentService.importArazzoExamples(examples());
+      arazzoDocumentService.importWorkflowExamples(examples());
       keepARunASessionAndACall(pastry);
       keepARunASessionAndACall(fulfilment);
    }
@@ -247,7 +247,7 @@ class ArazzoDocumentDeleteIT extends AbstractBaseIT {
    }
 
    private static String examples() throws IOException {
-      return fixture("examples.arazzo-examples.yaml").split("\n---\n")[0].replace("# ArazzoExamples", "#");
+      return fixture("examples.arazzo-examples.yaml").split("\n---\n")[0].replace("# WorkflowExamples", "#");
    }
 
    private static String fixture(String fileName) throws IOException {

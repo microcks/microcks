@@ -27,13 +27,12 @@ import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.repository.workflow.WorkflowRunFilter;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
-import io.microcks.service.arazzo.ArazzoDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.service.arazzo.ArazzoMinionClient;
 import io.microcks.service.arazzo.ArazzoMinionException;
-import io.microcks.service.arazzo.ArazzoRunRequest;
-import io.microcks.service.arazzo.ArazzoRunService;
 import io.microcks.service.arazzo.RecordingMinionClient;
 import io.microcks.service.workflow.view.WorkflowRunSummary;
+import io.microcks.test.workflow.WorkflowRunRequest;
 
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -87,13 +86,13 @@ class WorkflowMockUrlTest {
    private WorkflowMockUrlService workflowMockUrlService;
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
-   private WorkflowRunHistoryService workflowRunHistoryService;
+   private WorkflowRunService workflowRunService;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -105,11 +104,12 @@ class WorkflowMockUrlTest {
 
    @BeforeEach
    void pastryScenariosAreImportedAndLinked() throws Exception {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
       File contract = new File(WorkflowMockUrlTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
    }
 
    /**
@@ -119,20 +119,20 @@ class WorkflowMockUrlTest {
    @Test
    void theWorkflowIsPlayedOnTheMocksAndAnswersExactlyItsOutputs() {
       minion.plays(request -> {
-         arazzoRunService.recordStep(request.runId(), step(0, "readPastry", GET_PASTRY_BY_NAME,
+         workflowRunService.recordStep(request.runId(), step(0, "readPastry", GET_PASTRY_BY_NAME,
                WorkflowStepStatus.PASSED, 200, List.of(), values("name", "Eclair Cafe", "price", 2.5)), null, null);
-         arazzoRunService.recordStep(request.runId(),
+         workflowRunService.recordStep(request.runId(),
                step(1, "reprice", PATCH_PASTRY, WorkflowStepStatus.PASSED, 200, List.of(), Map.of("price", 2.6)), null,
                null);
-         arazzoRunService.recordOutcome(request.runId(), WorkflowRunStatus.SUCCESS, values("before", 2.5, "after", 2.6),
-               21, null);
+         workflowRunService.recordOutcome(request.runId(), WorkflowRunStatus.SUCCESS,
+               values("before", 2.5, "after", 2.6), 21, null);
       });
 
       WorkflowMockUrlAnswer answer = workflowMockUrlService.play(TITLE, VERSION, "readThenReprice", INPUTS);
 
       String runId = workflowResultRepository.listAll().get(0).getId();
       assertEquals(new WorkflowMockUrlAnswer(200, values("before", 2.5, "after", 2.6), runId, null, null), answer);
-      ArazzoRunRequest played = minion.requests().get(0);
+      WorkflowRunRequest played = minion.requests().get(0);
       assertEquals("readThenReprice {pastry=Eclair Cafe, newPrice=2.6} on /rest/API+Pastry+-+2.0/2.0.0",
             played.workflowId() + " " + played.inputs() + " on " + played.sources().get("pastryApi").baseUrl());
    }
@@ -141,7 +141,7 @@ class WorkflowMockUrlTest {
    @ParameterizedTest
    @CsvSource(value = { "''", "'  '", "{}" }, nullValues = "null")
    void aWorkflowWithoutInputsIsPlayedWithoutBody(String inputs) {
-      minion.plays(request -> arazzoRunService.recordOutcome(request.runId(), WorkflowRunStatus.SUCCESS,
+      minion.plays(request -> workflowRunService.recordOutcome(request.runId(), WorkflowRunStatus.SUCCESS,
             Map.of("first", "Baba Rhum"), 5, null));
 
       WorkflowMockUrlAnswer answer = workflowMockUrlService.play(TITLE, VERSION, "listThenReadFirst", inputs);
@@ -167,14 +167,14 @@ class WorkflowMockUrlTest {
       WorkflowCriterionResult held = new WorkflowCriterionResult("$inputs.newPrice > 0",
             List.of(new WorkflowExpressionValue("$inputs.newPrice", 2.6)), true);
       minion.plays(request -> {
-         arazzoRunService.recordStep(request.runId(), step(0, "readPastry", GET_PASTRY_BY_NAME,
+         workflowRunService.recordStep(request.runId(), step(0, "readPastry", GET_PASTRY_BY_NAME,
                WorkflowStepStatus.PASSED, 200, List.of(), values("name", "Eclair Cafe", "price", 2.5)), null, null);
-         arazzoRunService.recordStep(request.runId(),
+         workflowRunService.recordStep(request.runId(),
                new WorkflowStepResult(1, "reprice", PATCH_PASTRY, WorkflowStepStatus.FAILED, statusCode, 5,
                      message == null ? List.of(held, unmet) : List.of(), Map.of(), null, message, null, List.of(),
                      Map.of()),
                null, null);
-         arazzoRunService.recordOutcome(request.runId(), WorkflowRunStatus.FAILURE, Map.of(), 21, null);
+         workflowRunService.recordOutcome(request.runId(), WorkflowRunStatus.FAILURE, Map.of(), 21, null);
       });
 
       WorkflowMockUrlAnswer answer = workflowMockUrlService.play(TITLE, VERSION, "readThenReprice", INPUTS);
@@ -193,13 +193,13 @@ class WorkflowMockUrlTest {
    void theFailingStepIsTheLastStepThatFailed(String firstStepId, Integer firstStatusCode, WorkflowStepStatus then,
          Integer thenStatusCode, String failedStep, int status) {
       minion.plays(request -> {
-         arazzoRunService.recordStep(
+         workflowRunService.recordStep(
                request.runId(), new WorkflowStepResult(0, firstStepId, PATCH_PASTRY, WorkflowStepStatus.FAILED,
                      firstStatusCode, 5, List.of(), Map.of(), null, "Not available", null, List.of(), Map.of()),
                null, null);
-         arazzoRunService.recordStep(request.runId(), new WorkflowStepResult(1, "reprice", PATCH_PASTRY, then,
+         workflowRunService.recordStep(request.runId(), new WorkflowStepResult(1, "reprice", PATCH_PASTRY, then,
                thenStatusCode, 5, List.of(), Map.of(), null, "Not available", null, List.of(), Map.of()), null, null);
-         arazzoRunService.recordOutcome(request.runId(), WorkflowRunStatus.FAILURE, Map.of(), 21, null);
+         workflowRunService.recordOutcome(request.runId(), WorkflowRunStatus.FAILURE, Map.of(), 21, null);
       });
 
       WorkflowMockUrlAnswer answer = workflowMockUrlService.play(TITLE, VERSION, "readThenReprice", INPUTS);
@@ -260,17 +260,17 @@ class WorkflowMockUrlTest {
    /** AC-05: the run is stored with its origin, the Mock URL, and listed so in the runs history. */
    @Test
    void theRunIsStoredWithTheMockUrlAsItsOriginAndListedSoInTheHistory() throws Exception {
-      minion.plays(request -> arazzoRunService.recordOutcome(request.runId(), WorkflowRunStatus.SUCCESS,
+      minion.plays(request -> workflowRunService.recordOutcome(request.runId(), WorkflowRunStatus.SUCCESS,
             Map.of("first", "Baba Rhum"), 5, null));
-      arazzoRunService.launchRun("API Pastry scenarios:1.0.0", "listThenReadFirst", Map.of(), null);
+      workflowRunnerService.launchRun("API Pastry scenarios:1.0.0", "listThenReadFirst", Map.of(), null);
 
       workflowMockUrlService.play(TITLE, VERSION, "listThenReadFirst", null);
 
-      List<WorkflowRunSummary> runs = workflowRunHistoryService.getRuns(
+      List<WorkflowRunSummary> runs = workflowRunService.getRuns(
             workflowResultRepository.listAll().get(0).getDocumentId(), new WorkflowRunFilter(null, null, null), 0, 10);
       assertEquals(List.of("#2 MOCKS MOCK_URL", "#1 MOCKS null"),
             runs.stream().map(run -> "#" + run.number() + " " + run.target() + " " + run.origin()).toList());
-      assertEquals(WorkflowRunOrigin.MOCK_URL, arazzoRunService.getRun(runs.get(0).id()).orElseThrow().getOrigin());
+      assertEquals(WorkflowRunOrigin.MOCK_URL, workflowRunService.getRun(runs.get(0).id()).orElseThrow().getOrigin());
    }
 
    private static WorkflowStepResult step(int index, String stepId, WorkflowStepOperation operation,

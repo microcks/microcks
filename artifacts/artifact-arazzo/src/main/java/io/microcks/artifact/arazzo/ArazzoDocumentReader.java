@@ -100,23 +100,6 @@ public final class ArazzoDocumentReader {
       return descriptions;
    }
 
-   /**
-    * @param document The Arazzo document, parsed from YAML or JSON
-    * @return For each workflow id, the operations its steps call, in the order of the steps
-    */
-   public static Map<String, List<ArazzoOperationCall>> workflowCalls(JsonNode document) {
-      List<String> sourceNames = sourceDescriptionNames(document);
-      Map<String, List<ArazzoOperationCall>> workflowCalls = new LinkedHashMap<>();
-      for (JsonNode workflow : document.path("workflows")) {
-         List<ArazzoOperationCall> calls = new ArrayList<>();
-         for (JsonNode step : workflow.path("steps")) {
-            calls.add(call(step, sourceNames));
-         }
-         workflowCalls.put(workflow.path("workflowId").asText(), calls);
-      }
-      return workflowCalls;
-   }
-
    /** The operation a step calls, or the channel it sends or receives on, also read by {@link ArazzoWorkflowReader}. */
    static ArazzoOperationCall call(JsonNode step, List<String> sourceNames) {
       if (step.has("channelPath")) {

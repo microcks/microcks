@@ -15,6 +15,10 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+import io.microcks.service.workflow.WorkflowRunService;
+import io.microcks.service.workflow.WorkflowRunnerService;
+
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.MessageService;
 import io.microcks.service.ServiceService;
@@ -33,7 +37,6 @@ import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepStatus;
-import io.microcks.service.workflow.WorkflowRunHistoryService;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -64,16 +67,16 @@ class ArazzoStepActionsTest {
          "getOrderStatus", "GET", "/order/{id}/status");
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ArazzoWorkflowService arazzoWorkflowService;
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
-   private WorkflowRunHistoryService workflowRunHistoryService;
+   private WorkflowRunService workflowRunService;
 
    @Inject
    private ServiceService serviceService;
@@ -86,6 +89,7 @@ class ArazzoStepActionsTest {
    /** The minion stays at the boundary: runs are recorded, not executed. */
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
@@ -125,16 +129,16 @@ class ArazzoStepActionsTest {
    @Test
    void eachAttemptOfARetriedStepKeepsItsOwnSlotAndExchange() throws Exception {
       WorkflowDocument document = orderTrackingIsImportedAndLinked();
-      WorkflowResult run = arazzoRunService.launchRun(document.getId(), "waitUntilReady", Map.of("orderId", "42"), null)
-            .orElseThrow();
+      WorkflowResult run = workflowRunnerService
+            .launchRun(document.getId(), "waitUntilReady", Map.of("orderId", "42"), null).orElseThrow();
 
       for (String status : List.of("preparing", "preparing", "ready")) {
          int index = run.getSteps().size();
-         run = arazzoRunService.recordStep(run.getId(), pollStatus(index, status), request(index), response(status))
+         run = workflowRunService.recordStep(run.getId(), pollStatus(index, status), request(index), response(status))
                .orElseThrow();
       }
 
-      assertEquals(arazzoDocumentService.contentOf(document), minion.requests().get(0).arazzoDocument());
+      assertEquals(arazzoDocumentService.contentOf(document), minion.requests().get(0).workflowDocument());
       assertEquals(List.of("0 pollStatus FAILED", "1 pollStatus FAILED", "2 pollStatus PASSED"),
             run.getSteps().stream().map(step -> step.index() + " " + step.stepId() + " " + step.status()).toList());
       List<String> exchanges = new ArrayList<>();
@@ -164,19 +168,19 @@ class ArazzoStepActionsTest {
       assertEquals(
             List.of("#3 waitUntilReady FAILURE at pollStatus", "#2 giveUpQuickly FAILURE at pollStatus",
                   "#1 waitUntilReady SUCCESS at null"),
-            workflowRunHistoryService.getRuns(document.getId(), WorkflowRunFilter.ALL, 0, 20).stream().map(
+            workflowRunService.getRuns(document.getId(), WorkflowRunFilter.ALL, 0, 20).stream().map(
                   run -> "#" + run.number() + " " + run.workflowId() + " " + run.status() + " at " + run.failedStepId())
                   .toList());
    }
 
    private void runEnds(WorkflowDocument document, String workflowId, List<String> statuses, WorkflowRunStatus outcome)
          throws Exception {
-      WorkflowResult run = arazzoRunService.launchRun(document.getId(), workflowId, Map.of("orderId", "42"), null)
+      WorkflowResult run = workflowRunnerService.launchRun(document.getId(), workflowId, Map.of("orderId", "42"), null)
             .orElseThrow();
       for (int index = 0; index < statuses.size(); index++) {
-         arazzoRunService.recordStep(run.getId(), stepOf(index, statuses.get(index), outcome), null, null);
+         workflowRunService.recordStep(run.getId(), stepOf(index, statuses.get(index), outcome), null, null);
       }
-      arazzoRunService.recordOutcome(run.getId(), outcome, Map.of(), 3000, null);
+      workflowRunService.recordOutcome(run.getId(), outcome, Map.of(), 3000, null);
    }
 
    /** An attempt of pollStatus answering a status, or readOrder: passed after a passed run, else not run. */
@@ -228,7 +232,7 @@ class ArazzoStepActionsTest {
       File contract = new File(ArazzoStepActionsTest.class.getResource(FIXTURES + "order-status.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("order-status.openapi.yaml", true));
       WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("order-tracking.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("order-tracking.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-tracking.arazzo-metadata.yaml"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 

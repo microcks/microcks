@@ -85,7 +85,7 @@ workflows:
 ---
 # example: order-saga-metadata - links the sources of Order saga 1.0.0 to Order, Stock and Payment API 1.0.0
 apiVersion: mocks.microcks.io/v1alpha1
-kind: ArazzoMetadata
+kind: WorkflowMetadata
 metadata:
   name: Order saga
   version: 1.0.0
@@ -191,7 +191,7 @@ workflows:
 ---
 # example: order-saga-parallel-metadata - links the sources of Order saga 1.1.0 to Order, Stock and Payment API 1.0.0
 apiVersion: mocks.microcks.io/v1alpha1
-kind: ArazzoMetadata
+kind: WorkflowMetadata
 metadata:
   name: Order saga
   version: 1.1.0

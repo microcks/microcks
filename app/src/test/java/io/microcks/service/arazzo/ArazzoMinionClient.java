@@ -15,20 +15,19 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.test.workflow.WorkflowRunRequest;
+
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Produces;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
- * Produces the client handing runs to the Arazzo minion. Produced as its interface so that tests can put the minion at
- * their boundary (QuarkusMock), as Spring's {@code @Primary} test beans did in 1.x.
+ * Legacy test seam for configuring workflow minion launches in Quarkus tests.
  * @author SebastienDegodez
  */
-public class ArazzoMinionClientProducer {
+@ApplicationScoped
+public class ArazzoMinionClient {
 
-   @Produces
-   @ApplicationScoped
-   ArazzoMinionClient arazzoMinionClient(@ConfigProperty(name = "workflow-minion.url") String arazzoMinionUrl) {
-      return new HttpArazzoMinionClient(arazzoMinionUrl);
+   /** Hands a run to the workflow minion. */
+   public void launch(WorkflowRunRequest request) throws ArazzoMinionException {
+      // Intentionally empty.
    }
 }

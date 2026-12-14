@@ -43,7 +43,7 @@ import java.util.Map;
  * @param outputs       The outputs of the workflow, by name, with their runtime expressions
  * @param dataPassings  The step outputs that later steps use, in the order of the steps that use them
  * @param status        Whether the workflow can run, else why
- * @param examples      The recorded examples of the workflow, in the order of its ArazzoExamples
+ * @param examples      The recorded examples of the workflow, in the order of its WorkflowExamples
  * @author SebastienDegodez
  */
 public record WorkflowDetail(String documentId, String title, String version, WorkflowFormat format,
@@ -52,12 +52,12 @@ public record WorkflowDetail(String documentId, String title, String version, Wo
       Map<String, String> outputs, List<DataPassing> dataPassings, WorkflowStatus status, List<Example> examples) {
 
    /**
-    * A recorded example of the workflow, as its ArazzoExamples give it.
+    * A recorded example of the workflow, as its WorkflowExamples give it.
     * @param workflowId The id of the workflow the example plays
     * @param name       The name of the example in that workflow
     * @param inputs     The inputs to run the workflow with, by name
     * @param outputs    The outputs the workflow is expected to produce, by name; only those listed are checked
-    * @param steps      What each listed step is expected to show, in the order of the ArazzoExamples
+    * @param steps      What each listed step is expected to show, in the order of the WorkflowExamples
     * @param stopsAt    The step the workflow is expected to stop at; null when it is expected to run to its end
     * @author SebastienDegodez
     */

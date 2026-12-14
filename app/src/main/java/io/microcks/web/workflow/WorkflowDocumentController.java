@@ -17,9 +17,7 @@ package io.microcks.web.workflow;
 
 import io.microcks.service.workflow.view.WorkflowDocumentSummary;
 import io.microcks.service.workflow.view.WorkflowImportAnalysis;
-import io.microcks.service.workflow.WorkflowDocumentDeletionService;
-import io.microcks.service.arazzo.ArazzoDocumentService;
-import io.microcks.service.arazzo.ArazzoImportService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.artifact.MockRepositoryImportException;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
@@ -48,22 +46,15 @@ import java.util.Map;
 @RunOnVirtualThread
 public class WorkflowDocumentController {
 
-   private final ArazzoDocumentService arazzoDocumentService;
-   private final ArazzoImportService arazzoImportService;
-   private final WorkflowDocumentDeletionService workflowDocumentDeletionService;
+   private final WorkflowDocumentService workflowDocumentService;
 
    /**
     * Build a new WorkflowDocumentController with its dependencies.
-    * @param arazzoDocumentService           to summarise the imported workflow document, and read them as uploaded
-    * @param arazzoImportService             to analyse and import the workflow document dropped in the import dialog
-    * @param workflowDocumentDeletionService to delete an imported document with everything kept for it
+    * @param workflowDocumentService to summarise, read as uploaded and delete the imported workflow documents
     */
    @Inject
-   public WorkflowDocumentController(ArazzoDocumentService arazzoDocumentService,
-         ArazzoImportService arazzoImportService, WorkflowDocumentDeletionService workflowDocumentDeletionService) {
-      this.arazzoDocumentService = arazzoDocumentService;
-      this.arazzoImportService = arazzoImportService;
-      this.workflowDocumentDeletionService = workflowDocumentDeletionService;
+   public WorkflowDocumentController(WorkflowDocumentService workflowDocumentService) {
+      this.workflowDocumentService = workflowDocumentService;
    }
 
    /**
@@ -74,7 +65,7 @@ public class WorkflowDocumentController {
    @GET
    @Path("/documents")
    public List<WorkflowDocumentSummary> listDocuments(@QueryParam("api") String api) {
-      return arazzoDocumentService.getDocumentSummaries(api);
+      return workflowDocumentService.getDocumentSummaries(api);
    }
 
    /**
@@ -86,7 +77,7 @@ public class WorkflowDocumentController {
    @Path("/documents/{documentId}/source")
    @Produces({ "application/yaml", MediaType.TEXT_PLAIN })
    public Response getDocumentSource(@PathParam("documentId") String documentId) {
-      return arazzoDocumentService.getDocument(documentId).map(arazzoDocumentService::contentOf)
+      return workflowDocumentService.getDocument(documentId).map(workflowDocumentService::contentOf)
             .map(content -> Response.ok(content, "application/yaml").build())
             .orElseGet(() -> Response.status(Response.Status.NOT_FOUND).build());
    }
@@ -101,7 +92,7 @@ public class WorkflowDocumentController {
    @Path("/documents/analysis")
    @Consumes(MediaType.APPLICATION_JSON)
    public WorkflowImportAnalysis analyseDocument(WorkflowImportRequest request) {
-      return arazzoImportService.analyseArazzoDocument(request.content(), request.links());
+      return workflowDocumentService.analyseDocument(request.content(), request.links());
    }
 
    /**
@@ -115,7 +106,7 @@ public class WorkflowDocumentController {
    public Response importDocument(WorkflowImportRequest request) {
       try {
          return Response.status(Response.Status.CREATED)
-               .entity(arazzoImportService.importArazzoDocument(request.content(), request.fileName(),
+               .entity(workflowDocumentService.importDocument(request.content(), request.fileName(),
                      request.links() == null ? Map.of() : request.links()))
                .build();
       } catch (MockRepositoryImportException mrie) {
@@ -127,7 +118,7 @@ public class WorkflowDocumentController {
     * Analyse the links of the source descriptions of an imported workflow document, to link them again. Nothing is
     * stored.
     * @param documentId The identifier of the imported document
-    * @param request    The links chosen for its source descriptions; none for the links of its ArazzoMetadata
+    * @param request    The links chosen for its source descriptions; none for the links of its WorkflowMetadata
     * @return The API each source is linked to, and whether each workflow is ready to run; 404 for an unknown document
     * @throws MockRepositoryImportException if the stored document cannot be read anymore
     */
@@ -136,12 +127,13 @@ public class WorkflowDocumentController {
    @Consumes(MediaType.APPLICATION_JSON)
    public Response analyseImportedDocument(@PathParam("id") String documentId, WorkflowLinksRequest request)
          throws MockRepositoryImportException {
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId, request.links());
+      WorkflowImportAnalysis analysis = workflowDocumentService.analyseImportedDocument(documentId, request.links());
       return analysis == null ? Response.status(Response.Status.NOT_FOUND).build() : Response.ok(analysis).build();
    }
 
    /**
-    * Link the source descriptions of an imported workflow document again, replacing the sources of its ArazzoMetadata.
+    * Link the source descriptions of an imported workflow document again, replacing the sources of its
+    * WorkflowMetadata.
     * @param documentId The identifier of the imported document
     * @param request    The links chosen for its source descriptions
     * @return The summary of the document, why the links are refused, or 404 for an unknown document
@@ -151,7 +143,7 @@ public class WorkflowDocumentController {
    @Consumes(MediaType.APPLICATION_JSON)
    public Response relinkSources(@PathParam("id") String documentId, WorkflowLinksRequest request) {
       try {
-         WorkflowDocumentSummary summary = arazzoImportService.relinkSources(documentId,
+         WorkflowDocumentSummary summary = workflowDocumentService.relinkSources(documentId,
                request.links() == null ? Map.of() : request.links());
          return summary == null ? Response.status(Response.Status.NOT_FOUND).build() : Response.ok(summary).build();
       } catch (MockRepositoryImportException mrie) {
@@ -167,7 +159,7 @@ public class WorkflowDocumentController {
    @DELETE
    @Path("/documents/{id}")
    public Response deleteDocument(@PathParam("id") String documentId) {
-      return workflowDocumentDeletionService.deleteDocument(documentId) ? Response.noContent().build()
+      return workflowDocumentService.deleteDocument(documentId) ? Response.noContent().build()
             : Response.status(Response.Status.NOT_FOUND).build();
    }
 }

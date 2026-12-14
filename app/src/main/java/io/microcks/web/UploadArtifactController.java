@@ -15,17 +15,17 @@
  */
 package io.microcks.web;
 
-import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.Secret;
 import io.microcks.domain.Service;
+import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.repository.SecretRepository;
-import io.microcks.service.arazzo.ArazzoDocumentService;
-import io.microcks.service.arazzo.ArazzoImportService;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.util.HTTPDownloader;
 import io.microcks.artifact.MockRepositoryImportException;
 import io.microcks.util.ReferenceResolver;
+import io.microcks.util.RelativeReferenceURLBuilder;
 import io.microcks.util.RelativeReferenceURLBuilderFactory;
 import io.microcks.util.SafeLogger;
 import io.microcks.util.SimpleReferenceURLBuilder;
@@ -47,8 +47,6 @@ import jakarta.ws.rs.core.Response;
 
 import java.io.File;
 import java.io.IOException;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.Paths;
@@ -69,26 +67,23 @@ public class UploadArtifactController {
 
    private final ServiceService serviceService;
    private final SecretRepository secretRepository;
-   private final ArazzoDocumentService arazzoDocumentService;
-   private final ArazzoImportService arazzoImportService;
+   private final WorkflowDocumentService workflowDocumentService;
 
    @ConfigProperty(name = "default-artifacts-repository.url")
    Optional<String> defaultArtifactsRepositoryUrl;
 
    /**
     * Build a new UploadArtifactController with its dependencies.
-    * @param serviceService        to perform business logic on Services
-    * @param secretRepository      to retrieve requested Secrets
-    * @param arazzoDocumentService to import Arazzo overlays
-    * @param arazzoImportService   to import Arazzo documents, with the API each source expects
+    * @param serviceService          to perform business logic on Services
+    * @param secretRepository        to retrieve requested Secrets
+    * @param workflowDocumentService to import workflow artifacts
     */
    @Inject
    public UploadArtifactController(ServiceService serviceService, SecretRepository secretRepository,
-         ArazzoDocumentService arazzoDocumentService, ArazzoImportService arazzoImportService) {
+         WorkflowDocumentService workflowDocumentService) {
       this.serviceService = serviceService;
       this.secretRepository = secretRepository;
-      this.arazzoDocumentService = arazzoDocumentService;
-      this.arazzoImportService = arazzoImportService;
+      this.workflowDocumentService = workflowDocumentService;
    }
 
    @POST
@@ -112,19 +107,22 @@ public class UploadArtifactController {
             HTTPDownloader.FileAndHeaders fileAndHeaders = HTTPDownloader.handleHTTPDownloadToFileAndHeaders(url,
                   secret, true);
             localFile = fileAndHeaders.getLocalFile();
+            RelativeReferenceURLBuilder referenceURLBuilder = RelativeReferenceURLBuilderFactory
+                  .getRelativeReferenceURLBuilder(fileAndHeaders.getResponseHeaders());
+            String artifactName = referenceURLBuilder.getFileName(url, fileAndHeaders.getResponseHeaders());
+            ReferenceResolver referenceResolver = new ReferenceResolver(url, secret, true, referenceURLBuilder);
 
-            Optional<String> arazzoArtifact = importArazzoArtifact(localFile, fileNameOf(url));
-            if (arazzoArtifact.isPresent()) {
-               return Response.status(Response.Status.CREATED).entity("{\"name\": \"" + arazzoArtifact.get() + "\"}")
-                     .build();
+            Optional<WorkflowDocument> workflowArtifact = workflowDocumentService.importWorkflowDefinition(localFile,
+                  referenceResolver, new ArtifactInfo(artifactName, mainArtifact));
+            if (workflowArtifact.isPresent()) {
+               WorkflowDocument document = workflowArtifact.get();
+               return Response.status(Response.Status.CREATED)
+                     .entity("{\"name\": \"" + document.getTitle() + ":" + document.getVersion() + "\"}").build();
             }
 
             // Now try importing services.
-            services = serviceService.importServiceDefinition(localFile,
-                  new ReferenceResolver(url, secret, true,
-                        RelativeReferenceURLBuilderFactory
-                              .getRelativeReferenceURLBuilder(fileAndHeaders.getResponseHeaders())),
-                  new ArtifactInfo(url, mainArtifact));
+            services = serviceService.importServiceDefinition(localFile, referenceResolver,
+                  new ArtifactInfo(artifactName, mainArtifact));
          } catch (IOException ioe) {
             log.error("Exception while retrieving remote item {}", url, ioe);
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
@@ -169,9 +167,13 @@ public class UploadArtifactController {
 
             Files.copy(file.uploadedFile(), Paths.get(localFile), StandardCopyOption.REPLACE_EXISTING);
 
-            Optional<String> arazzoArtifact = importArazzoArtifact(new File(localFile), file.fileName());
-            if (arazzoArtifact.isPresent()) {
-               return Response.status(Response.Status.CREATED).entity(arazzoArtifact.get()).build();
+            Optional<WorkflowDocument> workflowArtifact = workflowDocumentService.importWorkflowDefinition(
+                  new File(localFile), getDefaultReferenceResolver(file.fileName()),
+                  new ArtifactInfo(file.fileName(), mainArtifact));
+            if (workflowArtifact.isPresent()) {
+               WorkflowDocument document = workflowArtifact.get();
+               return Response.status(Response.Status.CREATED).entity(document.getTitle() + ":" + document.getVersion())
+                     .build();
             }
 
             // Now try importing services.
@@ -202,43 +204,6 @@ public class UploadArtifactController {
          }
       }
       return Response.status(Response.Status.NO_CONTENT).build();
-   }
-
-   /**
-    * Arazzo documents, ArazzoMetadata and ArazzoExamples describe workflows across APIs rather than an API: they have
-    * their own import, whether they are uploaded or downloaded.
-    * @param localFile The artifact, saved to a local file
-    * @param fileName  The name of the file the artifact comes from; null when it is not known
-    * @return The name and version of the imported Arazzo document, ArazzoMetadata or ArazzoExamples, as
-    *         {@code <name>:<version>}; empty when the artifact is none of them, to import it as an API
-    * @throws IOException                   if the local file cannot be read
-    * @throws MockRepositoryImportException if the Arazzo document, ArazzoMetadata or ArazzoExamples is refused
-    */
-   private Optional<String> importArazzoArtifact(File localFile, String fileName)
-         throws IOException, MockRepositoryImportException {
-      String content = new String(Files.readAllBytes(localFile.toPath()), StandardCharsets.UTF_8);
-      if (arazzoDocumentService.isArazzoDocument(content)) {
-         WorkflowDocument document = arazzoImportService.importUploadedArazzoDocument(content, fileName);
-         return Optional.of(document.getTitle() + ":" + document.getVersion());
-      }
-      if (arazzoDocumentService.isArazzoMetadata(content)) {
-         WorkflowDocument document = arazzoDocumentService.importArazzoMetadata(content);
-         return Optional.of(document.getTitle() + ":" + document.getVersion());
-      }
-      if (arazzoDocumentService.isArazzoExamples(content)) {
-         WorkflowDocument document = arazzoDocumentService.importArazzoExamples(content, fileName);
-         return Optional.of(document.getTitle() + ":" + document.getVersion());
-      }
-      return Optional.empty();
-   }
-
-   /**
-    * @param url The URL an artifact is downloaded from
-    * @return The name of the downloaded file: the last segment of the path of the URL, decoded, without the query
-    */
-   static String fileNameOf(String url) {
-      String path = URI.create(url).getPath();
-      return path.substring(path.lastIndexOf('/') + 1);
    }
 
    private ReferenceResolver getDefaultReferenceResolver(String fileName) {

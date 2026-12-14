@@ -22,12 +22,13 @@ import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.service.workflow.view.WorkflowExampleLaunch;
 import io.microcks.domain.workflow.WorkflowResult;
-import io.microcks.service.arazzo.ArazzoDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.service.arazzo.ArazzoMinionClient;
-import io.microcks.service.arazzo.ArazzoRunService;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.arazzo.RecordingMinionClient;
 import io.microcks.service.ServiceService;
+import io.microcks.service.workflow.WorkflowRunService;
+import io.microcks.service.workflow.WorkflowRunnerService;
 import io.microcks.web.workflow.dto.WorkflowRunLaunchDTO;
 
 import org.junit.jupiter.api.Test;
@@ -55,10 +56,13 @@ class WorkflowExampleRunControllerTest {
    private static final String EXAMPLES = "examples.arazzo-examples.yaml";
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowRunService workflowRunService;
+
+   @Inject
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -68,12 +72,13 @@ class WorkflowExampleRunControllerTest {
    /** The minion stays at the boundary: runs are recorded, not executed. */
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
    @Test
    void aRunNamingAnExamplePlaysItWithItsInputs() throws Exception {
-      WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
+      WorkflowRunController controller = new WorkflowRunController(workflowRunnerService, workflowRunService);
       WorkflowDocument document = pastryScenariosWithExamples("recorded");
 
       Response launched = controller.launchRun(document.getId(), "readThenReprice",
@@ -87,7 +92,7 @@ class WorkflowExampleRunControllerTest {
 
    @Test
    void aRunNamingAnUnknownExampleIsABadRequestWithItsReason() throws Exception {
-      WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
+      WorkflowRunController controller = new WorkflowRunController(workflowRunnerService, workflowRunService);
       WorkflowDocument document = pastryScenariosWithExamples("recorded");
 
       Response refused = controller.launchRun(document.getId(), "readThenReprice",
@@ -99,7 +104,7 @@ class WorkflowExampleRunControllerTest {
 
    @Test
    void runningAllExamplesAnswersHowEachRunWasLaunched() throws Exception {
-      WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
+      WorkflowRunController controller = new WorkflowRunController(workflowRunnerService, workflowRunService);
       WorkflowDocument document = pastryScenariosWithExamples("missing-input");
 
       Response launched = controller.launchExampleRuns(document.getId(), "readThenReprice", new WorkflowRunLaunchDTO(
@@ -118,7 +123,7 @@ class WorkflowExampleRunControllerTest {
 
    @Test
    void runningAllExamplesOfAnUnknownDocumentIsNotFoundAndOfAnUnknownWorkflowIsABadRequest() throws Exception {
-      WorkflowRunController controller = new WorkflowRunController(arazzoRunService);
+      WorkflowRunController controller = new WorkflowRunController(workflowRunnerService, workflowRunService);
       WorkflowDocument document = pastryScenariosWithExamples("recorded");
 
       assertEquals(404, controller.launchExampleRuns("unknown", "readThenReprice", new WorkflowRunLaunchDTO(null, null))
@@ -134,8 +139,8 @@ class WorkflowExampleRunControllerTest {
             WorkflowExampleRunControllerTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
-      arazzoDocumentService.importArazzoExamples(exampleOf(examples));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowExamples(exampleOf(examples));
       return document;
    }
 

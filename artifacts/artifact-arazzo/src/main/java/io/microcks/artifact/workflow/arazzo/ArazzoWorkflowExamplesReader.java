@@ -13,18 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.microcks.service.arazzo;
+package io.microcks.artifact.workflow.arazzo;
 
-import io.microcks.domain.workflow.WorkflowModel.WorkflowStepExpectation;
-import io.microcks.domain.workflow.WorkflowExample;
-import io.microcks.artifact.MockRepositoryImportException;
-import io.microcks.util.ObjectMapperFactory;
 import io.microcks.artifact.arazzo.ArazzoDataFlow;
 import io.microcks.artifact.arazzo.ArazzoStep;
 import io.microcks.artifact.arazzo.ArazzoWorkflow;
 import io.microcks.artifact.arazzo.ArazzoWorkflowReader;
+import io.microcks.artifact.workflow.WorkflowImportException;
+import io.microcks.domain.workflow.WorkflowExample;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepExpectation;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -35,32 +36,32 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Reads the workflows section of an ArazzoExamples, checking each example against the workflow it plays: an example may
- * only give the inputs the workflow declares, and expect the outputs and steps the workflow has.
- * @author SebastienDegodez
+ * Reads the workflows section of a WorkflowExamples.
  */
-final class ArazzoExamplesReader {
+public final class ArazzoWorkflowExamplesReader {
 
-   private static final String INVALID_EXAMPLES = "Invalid ArazzoExamples: ";
+   private static final String INVALID_EXAMPLES = "Invalid WorkflowExamples: ";
    private static final int LOWEST_STATUS = 100;
    private static final int HIGHEST_STATUS = 599;
+   private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
 
-   private ArazzoExamplesReader() {
+   private ArazzoWorkflowExamplesReader() {
    }
 
    /**
-    * @param examples The workflows section of an ArazzoExamples: examples by name, by workflow id
-    * @param parsed   The imported Arazzo document the ArazzoExamples names, parsed
-    * @return The examples, in the order of the ArazzoExamples, tied to no document yet
-    * @throws MockRepositoryImportException if an example does not fit its workflow
+    * Read each WorkflowExamples entry and validate it against the declared workflow in the imported workflow document.
+    * @param examples The workflows section of a WorkflowExamples: examples by name, by workflow id
+    * @param parsed   The imported workflow document, parsed
+    * @return The examples, in the order of the WorkflowExamples, tied to no document yet
+    * @throws WorkflowImportException if an example does not fit its workflow
     */
-   static List<WorkflowExample> read(JsonNode examples, JsonNode parsed) throws MockRepositoryImportException {
+   public static List<WorkflowExample> read(JsonNode examples, JsonNode parsed) throws WorkflowImportException {
       List<WorkflowExample> read = new ArrayList<>();
       for (Map.Entry<String, JsonNode> workflowExamples : examples.properties()) {
          Optional<ArazzoWorkflow> workflow = ArazzoWorkflowReader.workflow(parsed, workflowExamples.getKey());
          for (Map.Entry<String, JsonNode> example : workflowExamples.getValue().properties()) {
             if (workflow.isEmpty()) {
-               throw new MockRepositoryImportException(INVALID_EXAMPLES + "example " + example.getKey()
+               throw new WorkflowImportException(INVALID_EXAMPLES + "example " + example.getKey()
                      + " names the unknown workflow " + workflowExamples.getKey());
             }
             read.add(example(workflow.get(), example.getKey(), example.getValue()));
@@ -70,7 +71,7 @@ final class ArazzoExamplesReader {
    }
 
    private static WorkflowExample example(ArazzoWorkflow workflow, String name, JsonNode example)
-         throws MockRepositoryImportException {
+         throws WorkflowImportException {
       String refusal = INVALID_EXAMPLES + "example " + name + " of " + workflow.workflowId() + " ";
       Set<String> inputNames = new LinkedHashSet<>(ArazzoDataFlow.inputUses(workflow).keySet());
       inputNames.addAll(ArazzoDataFlow.neededInputs(workflow));
@@ -83,7 +84,7 @@ final class ArazzoExamplesReader {
       for (Map.Entry<String, JsonNode> expectation : example.path("steps").properties()) {
          ArazzoStep step = steps.get(expectation.getKey());
          if (step == null) {
-            throw new MockRepositoryImportException(refusal + "expects the unknown step " + expectation.getKey());
+            throw new WorkflowImportException(refusal + "expects the unknown step " + expectation.getKey());
          }
          expectations.add(new WorkflowStepExpectation(step.stepId(),
                status(expectation.getValue().path("status"), refusal, step.stepId()),
@@ -92,7 +93,7 @@ final class ArazzoExamplesReader {
       }
       String stopsAt = example.path("stopsAt").isMissingNode() ? null : example.path("stopsAt").asText();
       if (stopsAt != null && !steps.containsKey(stopsAt)) {
-         throw new MockRepositoryImportException(refusal + "stops at the unknown step " + stopsAt);
+         throw new WorkflowImportException(refusal + "stops at the unknown step " + stopsAt);
       }
       WorkflowExample recorded = new WorkflowExample();
       recorded.setWorkflowId(workflow.workflowId());
@@ -104,27 +105,24 @@ final class ArazzoExamplesReader {
       return recorded;
    }
 
-   /** The values of a map of the example, each name being one of the known names. */
    private static Map<String, Object> values(JsonNode values, Set<String> knownNames, String unknownPrefix,
-         String unknownSuffix) throws MockRepositoryImportException {
+         String unknownSuffix) throws WorkflowImportException {
       Map<String, Object> read = new LinkedHashMap<>();
       for (Map.Entry<String, JsonNode> value : values.properties()) {
          if (!knownNames.contains(value.getKey())) {
-            throw new MockRepositoryImportException(unknownPrefix + value.getKey() + unknownSuffix);
+            throw new WorkflowImportException(unknownPrefix + value.getKey() + unknownSuffix);
          }
-         read.put(value.getKey(),
-               ObjectMapperFactory.getYamlObjectMapper().convertValue(value.getValue(), Object.class));
+         read.put(value.getKey(), YAML.convertValue(value.getValue(), Object.class));
       }
       return read;
    }
 
-   /** As OpenAPI contract tests compare it, an expected status is an exact HTTP status code: no range, no default. */
-   private static Integer status(JsonNode status, String refusal, String stepId) throws MockRepositoryImportException {
+   private static Integer status(JsonNode status, String refusal, String stepId) throws WorkflowImportException {
       if (status.isMissingNode()) {
          return null;
       }
       if (!status.isInt() || status.asInt() < LOWEST_STATUS || status.asInt() > HIGHEST_STATUS) {
-         throw new MockRepositoryImportException(refusal + "expects status " + status.asText() + " at step " + stepId
+         throw new WorkflowImportException(refusal + "expects status " + status.asText() + " at step " + stepId
                + ", not an exact HTTP status code");
       }
       return status.asInt();

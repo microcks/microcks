@@ -18,7 +18,6 @@ package io.microcks.service.workflow;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.repository.workflow.WorkflowResultRepository;
-import io.microcks.service.arazzo.ArazzoRunService;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -46,15 +45,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * @author SebastienDegodez
  */
 @QuarkusTest
-class WorkflowRunExpiryServiceTest {
+class WorkflowRunExpiryTest {
 
    private static final long MINUTE = 60_000L;
 
    @Inject
-   private WorkflowRunExpiryService service;
-
-   @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunService workflowRunService;
 
    @Inject
    private WorkflowResultRepository repository;
@@ -63,7 +59,7 @@ class WorkflowRunExpiryServiceTest {
    void aRunThatGotNoReportForLongerThanTheTimeoutFailsWithTheReason() {
       WorkflowResult stalled = aRun(WorkflowRunStatus.IN_PROGRESS, 11 * MINUTE);
 
-      assertEquals(1, service.failStalledRuns(new Date()));
+      assertEquals(1, workflowRunService.failStalledRuns(new Date()));
 
       WorkflowResult failed = reload(stalled);
       assertEquals(WorkflowRunStatus.FAILURE, failed.getStatus());
@@ -74,7 +70,7 @@ class WorkflowRunExpiryServiceTest {
    void aRunThatReportedWithinTheTimeoutStaysInProgress() {
       WorkflowResult running = aRun(WorkflowRunStatus.IN_PROGRESS, 9 * MINUTE);
 
-      assertEquals(0, service.failStalledRuns(new Date()));
+      assertEquals(0, workflowRunService.failStalledRuns(new Date()));
 
       assertEquals(WorkflowRunStatus.IN_PROGRESS, reload(running).getStatus());
    }
@@ -83,7 +79,7 @@ class WorkflowRunExpiryServiceTest {
    void aRunThatEndedIsLeftAsItIs() {
       WorkflowResult ended = aRun(WorkflowRunStatus.SUCCESS, 60 * MINUTE);
 
-      assertEquals(0, service.failStalledRuns(new Date()));
+      assertEquals(0, workflowRunService.failStalledRuns(new Date()));
 
       WorkflowResult kept = reload(ended);
       assertEquals(WorkflowRunStatus.SUCCESS, kept.getStatus());
@@ -93,10 +89,10 @@ class WorkflowRunExpiryServiceTest {
    @Test
    void aReportArrivingOnceTheRunWasEndedIsRefused() {
       WorkflowResult stalled = aRun(WorkflowRunStatus.IN_PROGRESS, 11 * MINUTE);
-      service.failStalledRuns(new Date());
+      workflowRunService.failStalledRuns(new Date());
 
       assertThrows(WorkflowRunEndedException.class,
-            () -> arazzoRunService.recordOutcome(stalled.getId(), WorkflowRunStatus.SUCCESS, null, 1, null));
+            () -> workflowRunService.recordOutcome(stalled.getId(), WorkflowRunStatus.SUCCESS, null, 1, null));
       assertEquals(WorkflowRunStatus.FAILURE, reload(stalled).getStatus());
    }
 
@@ -104,7 +100,7 @@ class WorkflowRunExpiryServiceTest {
    void aReportReadBeforeTheExpiryDoesNotReplaceTheFailure() {
       WorkflowResult stalled = aRun(WorkflowRunStatus.IN_PROGRESS, 11 * MINUTE);
       WorkflowResult readBeforeTheExpiry = reload(stalled);
-      service.failStalledRuns(new Date());
+      workflowRunService.failStalledRuns(new Date());
       readBeforeTheExpiry.setStatus(WorkflowRunStatus.SUCCESS);
       readBeforeTheExpiry.setMessage(null);
 
@@ -112,7 +108,7 @@ class WorkflowRunExpiryServiceTest {
 
       WorkflowResult kept = reload(stalled);
       assertEquals(WorkflowRunStatus.FAILURE, kept.getStatus());
-      assertEquals(WorkflowRunExpiryService.MESSAGE, kept.getMessage());
+      assertEquals(WorkflowRunService.NOT_REPORTED_MESSAGE, kept.getMessage());
    }
 
    private WorkflowResult aRun(WorkflowRunStatus status, long silentFor) {

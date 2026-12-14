@@ -15,6 +15,8 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.JobService;
 import io.microcks.service.ServiceService;
@@ -95,10 +97,7 @@ class ArazzoImportersTest {
    private JobService jobService;
 
    @Inject
-   private ArazzoImportService arazzoImportService;
-
-   @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -338,8 +337,8 @@ class ArazzoImportersTest {
    void aJobImportNeverOverwritesAnExistingOverlay() throws Exception {
       apiIsImported("contracts/customers.yaml");
       apiIsImported("journeys/order-api.openapi.yaml");
-      arazzoImportService.importArazzoDocument(exampleOf(ARAZZO, DOCUMENT), "place-order.arazzo.yaml", Map.of());
-      arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
+      arazzoDocumentService.importDocument(exampleOf(ARAZZO, DOCUMENT), "place-order.arazzo.yaml", Map.of());
+      arazzoDocumentService.importWorkflowMetadata(exampleOf(ARAZZO, "crossed-links"));
       ImportJob job = job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true);
 
       jobService.doImportJob(job);
@@ -388,9 +387,10 @@ class ArazzoImportersTest {
    void theContractsReadInTheRepositoryAreDeletedOnceMatched() throws Exception {
       ReferenceResolver repositoryOfTheDocument = new ReferenceResolver(repositoryUrl(DOCUMENT), null, true,
             new SimpleReferenceURLBuilder());
-
-      arazzoImportService.importArazzoDocument(exampleOf(ARAZZO, DOCUMENT), "place-order.arazzo.yaml",
-            repositoryOfTheDocument);
+      Path localFile = importedContracts.resolve("place-order.arazzo.yaml");
+      Files.writeString(localFile, exampleOf(ARAZZO, DOCUMENT));
+      arazzoDocumentService.importWorkflowDefinition(localFile.toFile(), repositoryOfTheDocument,
+            new ArtifactInfo(localFile.getFileName().toString(), true));
 
       assertEquals(Map.of(), repositoryOfTheDocument.getResolvedReferences());
    }
@@ -430,7 +430,7 @@ class ArazzoImportersTest {
       jobService.doImportJob(job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true));
       apiIsImported("journeys/order-api.openapi.yaml");
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseImportedDocument(documentId(), null);
 
       assertEquals(List.of("customerApi ../contracts/customers.yaml -> Customer API 1.0.0 [matched Customer API 1.0.0]",
             "orderApi ./order-api.openapi.yaml -> Order API 1.0.0 [matched Order API 1.0.0]"), sources(analysis));
@@ -443,9 +443,9 @@ class ArazzoImportersTest {
       apiIsImported("contracts/customers.yaml");
       apiIsImported("journeys/order-api.openapi.yaml");
       jobService.doImportJob(job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true));
-      arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
+      arazzoDocumentService.importWorkflowMetadata(exampleOf(ARAZZO, "crossed-links"));
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseImportedDocument(documentId(), null);
 
       assertEquals("orderApi ./order-api.openapi.yaml -> Customer API 1.0.0 [matched Order API 1.0.0]",
             sources(analysis).get(1));
@@ -463,7 +463,7 @@ class ArazzoImportersTest {
       links.put("customerApi", null);
       links.put("orderApi", api("Order API", "1.0.0"));
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), links);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseImportedDocument(documentId(), links);
 
       assertEquals(List.of("customerApi ../contracts/customers.yaml -> not linked [matched Customer API 1.0.0]",
             "orderApi ./order-api.openapi.yaml -> Order API 1.0.0 [matched Order API 1.0.0]"), sources(analysis));
@@ -472,9 +472,9 @@ class ArazzoImportersTest {
    @Test
    void theSourcesOfAnUploadedDocumentDeclaredRelativeAreLeftToPick() throws Exception {
       apiIsImported("contracts/customers.yaml");
-      arazzoImportService.importArazzoDocument(exampleOf(ARAZZO, DOCUMENT), "place-order.arazzo.yaml", Map.of());
+      arazzoDocumentService.importDocument(exampleOf(ARAZZO, DOCUMENT), "place-order.arazzo.yaml", Map.of());
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseImportedDocument(documentId(), null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseImportedDocument(documentId(), null);
 
       assertEquals(List.of("customerApi ../contracts/customers.yaml -> not linked [unreadable]",
             "orderApi ./order-api.openapi.yaml -> not linked [unreadable]"), sources(analysis));
@@ -485,13 +485,13 @@ class ArazzoImportersTest {
       apiIsImported("contracts/customers.yaml");
       apiIsImported("journeys/order-api.openapi.yaml");
       jobService.doImportJob(job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true));
-      arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
+      arazzoDocumentService.importWorkflowMetadata(exampleOf(ARAZZO, "crossed-links"));
       String documentId = documentId();
       Map<String, ServiceRef> links = new HashMap<>();
       links.put("customerApi", null);
       links.put("orderApi", api("Order API", "1.0.0"));
 
-      WorkflowDocumentSummary summary = arazzoImportService.relinkSources(documentId(), links);
+      WorkflowDocumentSummary summary = arazzoDocumentService.relinkSources(documentId(), links);
 
       assertEquals(List.of("Order fulfilment 1.0.0: {orderApi=Order API 1.0.0}"), overlays());
       assertEquals(documentId, documentId());
@@ -504,9 +504,9 @@ class ArazzoImportersTest {
    @Test
    void savingTheLinksOfADocumentLinkedToNoApiLinksIt() throws Exception {
       apiIsImported("journeys/order-api.openapi.yaml");
-      arazzoImportService.importArazzoDocument(exampleOf(ARAZZO, DOCUMENT), "place-order.arazzo.yaml", Map.of());
+      arazzoDocumentService.importDocument(exampleOf(ARAZZO, DOCUMENT), "place-order.arazzo.yaml", Map.of());
 
-      arazzoImportService.relinkSources(documentId(), Map.of("orderApi", api("Order API", "1.0.0")));
+      arazzoDocumentService.relinkSources(documentId(), Map.of("orderApi", api("Order API", "1.0.0")));
 
       assertEquals(List.of("Order fulfilment 1.0.0: {orderApi=Order API 1.0.0}"), overlays());
    }
@@ -514,13 +514,13 @@ class ArazzoImportersTest {
    @Test
    void aLinkToAnUnknownSourceIsRefusedAndKeepsTheLinks() throws Exception {
       jobService.doImportJob(job("Order fulfilment journeys", repositoryUrl(DOCUMENT), true));
-      arazzoDocumentService.importArazzoMetadata(exampleOf(ARAZZO, "crossed-links"));
+      arazzoDocumentService.importWorkflowMetadata(exampleOf(ARAZZO, "crossed-links"));
       String documentId = documentId();
       Map<String, ServiceRef> links = Map.of("orderApi", api("Order API", "1.0.0"), "paymentApi",
             api("Payment API", "1.0.0"));
 
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
-            () -> arazzoImportService.relinkSources(documentId, links));
+            () -> arazzoDocumentService.relinkSources(documentId, links));
 
       assertEquals("Unknown source description: paymentApi", refusal.getMessage());
       assertEquals(List.of("Order fulfilment 1.0.0: {customerApi=Customer API 1.0.0, orderApi=Customer API 1.0.0}"),
@@ -529,8 +529,8 @@ class ArazzoImportersTest {
 
    @Test
    void anUnknownDocumentHasNothingToLink() throws Exception {
-      assertNull(arazzoImportService.analyseImportedDocument("unknown", null));
-      assertNull(arazzoImportService.relinkSources("unknown", Map.of()));
+      assertNull(arazzoDocumentService.analyseImportedDocument("unknown", null));
+      assertNull(arazzoDocumentService.relinkSources("unknown", Map.of()));
    }
 
    private ImportJob job(String name, String url, boolean mainArtifact) {

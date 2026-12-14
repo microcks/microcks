@@ -35,11 +35,13 @@ import io.microcks.domain.workflow.WorkflowModel.WorkflowStepStatus;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.repository.workflow.WorkflowSessionRecordedCallRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
-import io.microcks.service.arazzo.ArazzoDocumentService.ResolvedSource;
+import io.microcks.service.workflow.WorkflowDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService.ResolvedSource;
 import io.microcks.service.arazzo.ArazzoSessionVerifier.ExpectedStep;
 import io.microcks.service.arazzo.ArazzoSessionVerifier.LinkedApi;
 import io.microcks.service.arazzo.ArazzoSessionVerifier.StepVerdict;
 import io.microcks.service.workflow.WorkflowRunRefusedException;
+import io.microcks.service.workflow.WorkflowRunService;
 import io.microcks.service.workflow.view.WorkflowStatus;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -65,8 +67,8 @@ import java.util.Optional;
 @ApplicationScoped
 public class ArazzoSessionService {
 
-   private final ArazzoDocumentService arazzoDocumentService;
-   private final ArazzoRunService arazzoRunService;
+   private final WorkflowDocumentService workflowDocumentService;
+   private final WorkflowRunService workflowRunService;
    private final WorkflowSessionRepository workflowSessionRepository;
    private final WorkflowSessionRecordedCallRepository workflowSessionRecordedCallRepository;
    private final WorkflowResultRepository workflowResultRepository;
@@ -91,9 +93,9 @@ public class ArazzoSessionService {
 
    /**
     * Build a new ArazzoSessionService with its required dependencies.
-    * @param arazzoDocumentService                 The service finding the Arazzo documents and linking their sources to
+    * @param workflowDocumentService               The service finding the Arazzo documents and linking their sources to
     *                                              APIs
-    * @param arazzoRunService                      The service numbering the runs and storing their exchanges
+    * @param workflowRunService                    The service storing the exchanges of the runs
     * @param workflowSessionRepository             The repository of the sessions
     * @param workflowSessionRecordedCallRepository The repository of the calls the sessions received
     * @param workflowResultRepository              The repository the verifications are kept in, with the runs
@@ -101,13 +103,13 @@ public class ArazzoSessionService {
     * @param arazzoSessionFailures                 The service resolving the steps a session sets to fail
     */
    @Inject
-   public ArazzoSessionService(ArazzoDocumentService arazzoDocumentService, ArazzoRunService arazzoRunService,
+   public ArazzoSessionService(WorkflowDocumentService workflowDocumentService, WorkflowRunService workflowRunService,
          WorkflowSessionRepository workflowSessionRepository,
          WorkflowSessionRecordedCallRepository workflowSessionRecordedCallRepository,
          WorkflowResultRepository workflowResultRepository, ArazzoSessionAnswerService arazzoSessionAnswerService,
          ArazzoSessionFailures arazzoSessionFailures) {
-      this.arazzoDocumentService = arazzoDocumentService;
-      this.arazzoRunService = arazzoRunService;
+      this.workflowDocumentService = workflowDocumentService;
+      this.workflowRunService = workflowRunService;
       this.workflowSessionRepository = workflowSessionRepository;
       this.workflowSessionRecordedCallRepository = workflowSessionRecordedCallRepository;
       this.workflowResultRepository = workflowResultRepository;
@@ -157,7 +159,7 @@ public class ArazzoSessionService {
     */
    public Optional<WorkflowSession> openSession(String documentId, String workflowId, Map<String, Object> inputs,
          Map<String, String> failures) throws WorkflowRunRefusedException {
-      Optional<WorkflowDocument> found = arazzoDocumentService.getDocument(documentId);
+      Optional<WorkflowDocument> found = workflowDocumentService.getDocument(documentId);
       if (found.isEmpty()) {
          return Optional.empty();
       }
@@ -165,8 +167,8 @@ public class ArazzoSessionService {
       if (!document.workflowIds().contains(workflowId)) {
          throw new WorkflowRunRefusedException("Unknown workflow: " + workflowId);
       }
-      Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
-      WorkflowStatus status = ArazzoDocumentService.status(workflowId, document.calls(workflowId), sources);
+      Map<String, ResolvedSource> sources = workflowDocumentService.resolveSources(document);
+      WorkflowStatus status = WorkflowDocumentService.status(workflowId, document.calls(workflowId), sources);
       if (!status.runnable()) {
          throw new WorkflowRunRefusedException(
                "Workflow " + workflowId + " cannot be verified: " + String.join(", ", status.reasons()));
@@ -250,7 +252,7 @@ public class ArazzoSessionService {
     * @return The sessions, the latest opened first; none when the document does not exist
     */
    public List<WorkflowSession> listSessions(String documentId, String workflowId) {
-      return arazzoDocumentService.getDocument(documentId)
+      return workflowDocumentService.getDocument(documentId)
             .map(document -> workflowSessionRepository.findLiveByWorkflow(document.getId(), workflowId, new Date()))
             .orElse(List.of());
    }
@@ -261,12 +263,12 @@ public class ArazzoSessionService {
     * @return The verification, kept with the runs of the workflow; empty if the session does not exist
     */
    public Optional<WorkflowResult> verify(String sessionId) {
-      return workflowSessionRepository.findByIdOptional(sessionId).flatMap(session -> arazzoDocumentService
+      return workflowSessionRepository.findByIdOptional(sessionId).flatMap(session -> workflowDocumentService
             .getDocument(session.getDocumentId()).map(document -> verify(session, document)));
    }
 
    private WorkflowResult verify(WorkflowSession session, WorkflowDocument document) {
-      Map<String, ResolvedSource> sources = arazzoDocumentService.resolveSources(document);
+      Map<String, ResolvedSource> sources = workflowDocumentService.resolveSources(document);
       List<WorkflowSessionRecordedCall> calls = workflowSessionRecordedCallRepository
             .findBySessionIdOrderByIndexAsc(session.getId());
       Map<String, Object> inputs = session.getInputs() == null ? Map.of() : session.getInputs();
@@ -322,8 +324,8 @@ public class ArazzoSessionService {
       Map<String, JsonNode> contracts = new HashMap<>();
       List<ExpectedStep> steps = new ArrayList<>();
       for (ArazzoStep step : workflow.steps()) {
-         WorkflowStepOperation operation = ArazzoDocumentService
-               .operationOf(ArazzoDocumentService.declaredOf(step.call()), sources);
+         WorkflowStepOperation operation = WorkflowDocumentService
+               .operationOf(WorkflowDocumentService.declaredOf(step.call()), sources);
          ResolvedSource source = sources.get(step.call().sourceName());
          steps.add(new ExpectedStep(steps.size(), step, operation, source.link().apiName(), source.link().apiVersion(),
                contracts.computeIfAbsent(source.link().sourceName(), sourceName -> contractOf(source))));
@@ -345,7 +347,7 @@ public class ArazzoSessionService {
 
    /** The main OpenAPI contract of the API a source is linked to, read; null when it has none or it cannot be read. */
    private JsonNode contractOf(ResolvedSource source) {
-      String contract = arazzoRunService.openApiContractOf(source);
+      String contract = workflowDocumentService.openApiContractOf(source);
       try {
          return contract == null ? null : OpenAPISchemaValidator.getJsonNodeForSchema(contract);
       } catch (IOException unreadable) {
@@ -354,7 +356,7 @@ public class ArazzoSessionService {
    }
 
    private ArazzoWorkflow workflowOf(WorkflowDocument document, String workflowId) {
-      return arazzoDocumentService.workflowOf(document, workflowId).orElseThrow();
+      return workflowDocumentService.workflowOf(document, workflowId).orElseThrow();
    }
 
    /**
@@ -374,7 +376,7 @@ public class ArazzoSessionService {
                List.of(), Map.of(), null, message, null, List.of(), Map.of());
       }
       String testCaseId = resultId + "-" + expected.index();
-      arazzoRunService.storeExchange(testCaseId, requestOf(call, expected), responseOf(call, expected));
+      workflowRunService.storeExchange(testCaseId, requestOf(call, expected), responseOf(call, expected));
       return new WorkflowStepResult(expected.index(), expected.step().stepId(), stepOperation, status,
             call.getResponseStatus(), 0, List.of(), verdict.outputs(), testCaseId, message, call.getRequestUrl(),
             verdict.parameters(), outputOrigins(expected.step(), verdict.outputs()));

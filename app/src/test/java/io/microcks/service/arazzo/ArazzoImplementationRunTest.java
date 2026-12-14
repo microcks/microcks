@@ -15,6 +15,10 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+import io.microcks.service.workflow.WorkflowRunService;
+import io.microcks.service.workflow.WorkflowRunnerService;
+
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import jakarta.inject.Inject;
@@ -31,6 +35,7 @@ import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.workflow.WorkflowRunImplementations;
 import io.microcks.service.workflow.WorkflowRunRefusedException;
+import io.microcks.test.workflow.WorkflowRunRequest;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -67,10 +72,13 @@ class ArazzoImplementationRunTest {
          Map.of("name", "Laurent"));
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowRunService workflowRunService;
+
+   @Inject
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -89,6 +97,7 @@ class ArazzoImplementationRunTest {
    /** The minion stays at the boundary: runs are recorded, not executed. */
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
@@ -101,13 +110,13 @@ class ArazzoImplementationRunTest {
 
       assertEquals(
             Map.of("customerApi",
-                  new ArazzoRunRequest.Source(CUSTOMERS,
-                        Map.of("SearchCustomers", new ArazzoRunRequest.Operation("GET", "/customers"), "GetCustomer",
-                              new ArazzoRunRequest.Operation("GET", "/customers/{id}"))),
+                  new WorkflowRunRequest.Source(CUSTOMERS,
+                        Map.of("SearchCustomers", new WorkflowRunRequest.Operation("GET", "/customers"), "GetCustomer",
+                              new WorkflowRunRequest.Operation("GET", "/customers/{id}"))),
                   "orderApi",
-                  new ArazzoRunRequest.Source(ORDERS,
+                  new WorkflowRunRequest.Source(ORDERS,
                         Map.of("CreateOrder",
-                              new ArazzoRunRequest.Operation("POST", "/orders", List.of("application/json"))))),
+                              new WorkflowRunRequest.Operation("POST", "/orders", List.of("application/json"))))),
             minion.requests().get(0).sources());
       assertNull(minion.requests().get(0).secret());
       assertEquals(WorkflowRunTarget.IMPLEMENTATIONS, run.getTarget());
@@ -146,7 +155,7 @@ class ArazzoImplementationRunTest {
       WorkflowResult run = launch(document, "readThenReprice",
             new WorkflowRunImplementations(Map.of("pastryApi", PASTRY_IMPLEMENTATION), "pastry-staging-token"));
 
-      assertEquals(new ArazzoRunRequest.Secret("pastry-staging-token", null, null, "s3cr3t-t0k3n", "X-Pastry-Token"),
+      assertEquals(new WorkflowRunRequest.Secret("pastry-staging-token", null, null, "s3cr3t-t0k3n", "X-Pastry-Token"),
             minion.requests().get(0).secret());
       WorkflowResult stored = workflowResultRepository.findByIdOptional(run.getId()).orElseThrow();
       assertEquals(secret.getId() + " pastry-staging-token",
@@ -166,7 +175,7 @@ class ArazzoImplementationRunTest {
       launch(document, "readThenReprice",
             new WorkflowRunImplementations(Map.of("pastryApi", PASTRY_IMPLEMENTATION), "pastry-staging-basic"));
 
-      assertEquals(new ArazzoRunRequest.Secret("pastry-staging-basic", "baker", "croissant", null, null),
+      assertEquals(new WorkflowRunRequest.Secret("pastry-staging-basic", "baker", "croissant", null, null),
             minion.requests().get(0).secret());
    }
 
@@ -177,7 +186,7 @@ class ArazzoImplementationRunTest {
       WorkflowResult run = launch(document, "readThenReprice",
             new WorkflowRunImplementations(Map.of("pastryApi", PASTRY_IMPLEMENTATION), null));
 
-      WorkflowResult opened = arazzoRunService.getRun(run.getId()).orElseThrow();
+      WorkflowResult opened = workflowRunService.getRun(run.getId()).orElseThrow();
       String serviceId = serviceRepository.findByNameAndVersion("API Pastry - 2.0", "2.0.0").getId();
       assertEquals(WorkflowRunTarget.IMPLEMENTATIONS, opened.getTarget());
       assertEquals(
@@ -217,7 +226,7 @@ class ArazzoImplementationRunTest {
       Map<String, String> baseUrls = baseUrls(sourceName, baseUrl, "orderApi", ORDERS);
 
       WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
-            () -> arazzoRunService.launchRun(document.getId(), "placeOrder", INPUTS.get("placeOrder"), 10000L,
+            () -> workflowRunnerService.launchRun(document.getId(), "placeOrder", INPUTS.get("placeOrder"), 10000L,
                   new WorkflowRunImplementations(baseUrls, secretName)));
 
       assertEquals(reason, refused.getMessage());
@@ -264,8 +273,8 @@ class ArazzoImplementationRunTest {
 
    private WorkflowResult launch(WorkflowDocument document, String workflowId,
          WorkflowRunImplementations implementations) throws WorkflowRunRefusedException {
-      return arazzoRunService.launchRun(document.getId(), workflowId, INPUTS.get(workflowId), 10000L, implementations)
-            .orElseThrow();
+      return workflowRunnerService
+            .launchRun(document.getId(), workflowId, INPUTS.get(workflowId), 10000L, implementations).orElseThrow();
    }
 
    private static Map<String, String> baseUrls(String sourceName, String baseUrl, String otherName,
@@ -289,14 +298,14 @@ class ArazzoImplementationRunTest {
       apiIsImported("customer-api.openapi.yaml");
       apiIsImported("order-api.openapi.yaml");
       WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 
    private WorkflowDocument pastryScenariosAreImportedAndLinked() throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
       WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 

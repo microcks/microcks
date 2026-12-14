@@ -24,7 +24,8 @@ import io.microcks.domain.workflow.WorkflowModel.WorkflowInjectedFailure;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.repository.ResponseRepository;
 import io.microcks.repository.workflow.WorkflowSessionRepository;
-import io.microcks.service.arazzo.ArazzoDocumentService.ResolvedSource;
+import io.microcks.service.workflow.WorkflowDocumentService;
+import io.microcks.service.workflow.WorkflowDocumentService.ResolvedSource;
 import io.microcks.service.workflow.WorkflowRunRefusedException;
 import io.microcks.util.IdBuilder;
 
@@ -76,8 +77,8 @@ public class ArazzoSessionFailures {
          String exampleName = failure.getValue();
          ArazzoStep step = workflow.steps().stream().filter(candidate -> candidate.stepId().equals(stepId)).findFirst()
                .orElseThrow(() -> refused(stepId, workflow.workflowId() + " has no such step"));
-         WorkflowStepOperation operation = ArazzoDocumentService
-               .operationOf(ArazzoDocumentService.declaredOf(step.call()), sources);
+         WorkflowStepOperation operation = WorkflowDocumentService
+               .operationOf(WorkflowDocumentService.declaredOf(step.call()), sources);
          ResolvedSource source = sources.get(step.call().sourceName());
          String operationName = operation.method() + " " + operation.path();
          if (example(source.api(), operationName, exampleName).isEmpty()) {

@@ -15,6 +15,8 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import io.quarkus.test.junit.QuarkusTest;
@@ -70,10 +72,7 @@ class ArazzoImportDialogTest {
    private static HttpServer contractServer;
 
    @Inject
-   private ArazzoImportService arazzoImportService;
-
-   @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -104,7 +103,7 @@ class ArazzoImportDialogTest {
 
    @Test
    void theDroppedDocumentIsValidatedBeforeImport() throws Exception {
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(document("place-order"), null);
 
       assertEquals("Valid ARAZZO 1.0.1 · title \"Order fulfilment\" 1.0.0 · 2 workflows · 2 source descriptions",
             validation(analysis));
@@ -120,9 +119,9 @@ class ArazzoImportDialogTest {
          throws Exception {
       String content = document(example);
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(content, null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(content, null);
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
-            () -> arazzoImportService.importArazzoDocument(content, example + ".arazzo.yaml", Map.of()));
+            () -> arazzoDocumentService.importDocument(content, example + ".arazzo.yaml", Map.of()));
 
       assertEquals("Refused: " + reason, validation(analysis));
       assertEquals(reason, refusal.getMessage());
@@ -135,7 +134,7 @@ class ArazzoImportDialogTest {
    void aSourceIsMatchedOnTheTitleAndVersionOfTheContractItDeclares() throws Exception {
       apiIsImported("customer-api");
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(document("place-order"), null);
 
       assertEquals("customerApi -> Customer API 1.0.0 [matched Customer API 1.0.0]: 2 of 2 found",
             sources(analysis).get(0));
@@ -146,7 +145,7 @@ class ArazzoImportDialogTest {
       apiIsImported("order-api");
       apiIsImported("customer-api");
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(document("place-order"), null);
 
       assertEquals(List.of("Customer API 1.0.0", "Order API 1.0.0"), apis(analysis));
    }
@@ -158,8 +157,8 @@ class ArazzoImportDialogTest {
       apiIsImported("customer-api");
       apiIsImported("order-api");
 
-      WorkflowImportAnalysis analysis = arazzoImportService
-            .analyseArazzoDocument(oneSourceDeclaring(contractUrl(declaredPath)), null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService
+            .analyseDocument(oneSourceDeclaring(contractUrl(declaredPath)), null);
 
       assertEquals(List.of("customerApi -> Customer API 1.0.0 [matched Customer API 1.0.0]: 2 of 2 found"),
             sources(analysis));
@@ -171,8 +170,8 @@ class ArazzoImportDialogTest {
       apiIsImported("loyalty-api");
       String version = serviceRepository.findByNameLike("Loyalty API").get(0).getVersion();
 
-      WorkflowImportAnalysis analysis = arazzoImportService
-            .analyseArazzoDocument(oneSourceDeclaring(contractUrl("/loyalty.yaml?example=loyalty-api")), null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService
+            .analyseDocument(oneSourceDeclaring(contractUrl("/loyalty.yaml?example=loyalty-api")), null);
 
       assertEquals("1.1", version);
       assertEquals("Loyalty API 1.1", linkOf(analysis.sources().get(0)));
@@ -184,7 +183,7 @@ class ArazzoImportDialogTest {
    void aSourceWhoseApiIsMissingSaysSoAndStaysUnlinked() throws Exception {
       apiIsImported("customer-api");
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(document("place-order"), null);
 
       assertEquals(List.of("customerApi -> Customer API 1.0.0 [matched Customer API 1.0.0]: 2 of 2 found",
             "orderApi -> not linked [no API titled Order API 1.0.0]: 2 steps unresolved"), sources(analysis));
@@ -204,8 +203,8 @@ class ArazzoImportDialogTest {
    void aDeclaredUrlThatCannotBeReadLeavesTheApiToBePicked(String declaredUrl) throws Exception {
       apiIsImported("customer-api");
 
-      WorkflowImportAnalysis analysis = arazzoImportService
-            .analyseArazzoDocument(oneSourceDeclaring(declaredUrl.replace("CONTRACTS", contractUrl(""))), null);
+      WorkflowImportAnalysis analysis = arazzoDocumentService
+            .analyseDocument(oneSourceDeclaring(declaredUrl.replace("CONTRACTS", contractUrl(""))), null);
 
       assertEquals(List.of("customerApi -> not linked [unreadable]: 2 steps unresolved"), sources(analysis));
    }
@@ -218,7 +217,7 @@ class ArazzoImportDialogTest {
       Map<String, ServiceRef> links = Map.of("customerApi", api("Customer API", "1.0.0"), "orderApi",
             api("Customer API", "1.0.0"));
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), links);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(document("place-order"), links);
 
       assertEquals("orderApi -> Customer API 1.0.0 [no API titled Order API 1.0.0]: 0 of 2 found",
             sources(analysis).get(1));
@@ -234,7 +233,7 @@ class ArazzoImportDialogTest {
       links.put("customerApi", null);
       links.put("orderApi", api("Order API", "1.0.0"));
 
-      WorkflowImportAnalysis analysis = arazzoImportService.analyseArazzoDocument(document("place-order"), links);
+      WorkflowImportAnalysis analysis = arazzoDocumentService.analyseDocument(document("place-order"), links);
 
       assertEquals(List.of("customerApi -> not linked [matched Customer API 1.0.0]: 2 steps unresolved",
             "orderApi -> Order API 1.0.0 [matched Order API 1.0.0]: 2 of 2 found"), sources(analysis));
@@ -248,9 +247,9 @@ class ArazzoImportDialogTest {
    void importStoresTheDocumentAndItsLinksReplacingAnExistingOverlay() throws Exception {
       apiIsImported("customer-api");
       arazzoDocumentService.importArazzoDocument(document("place-order"));
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
 
-      WorkflowDocumentSummary summary = arazzoImportService.importArazzoDocument(document("place-order"),
+      WorkflowDocumentSummary summary = arazzoDocumentService.importDocument(document("place-order"),
             "place-order.arazzo.yaml", Map.of("customerApi", api("Customer API", "1.0.0")));
 
       WorkflowDocument imported = workflowDocumentRepository.findByTitleAndVersion("Order fulfilment", "1.0.0");
@@ -265,10 +264,10 @@ class ArazzoImportDialogTest {
    @Test
    void anImportRefusedForOneOfItsLinksStoresNothing() throws Exception {
       arazzoDocumentService.importArazzoDocument(document("place-order"), "first.arazzo.yaml");
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
 
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
-            () -> arazzoImportService.importArazzoDocument(document("place-order"), "place-order.arazzo.yaml",
+            () -> arazzoDocumentService.importDocument(document("place-order"), "place-order.arazzo.yaml",
                   Map.of("paymentApi", api("Payment API", "1.0.0"))));
 
       assertEquals("Unknown source description: paymentApi", refusal.getMessage());

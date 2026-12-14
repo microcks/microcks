@@ -15,6 +15,10 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+import io.microcks.service.workflow.WorkflowRunService;
+import io.microcks.service.workflow.WorkflowRunnerService;
+
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.MessageService;
 import io.microcks.service.ServiceService;
@@ -40,6 +44,7 @@ import io.microcks.domain.workflow.WorkflowModel.WorkflowStepStatus;
 import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.workflow.WorkflowRunRefusedException;
+import io.microcks.test.workflow.WorkflowRunRequest;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -76,10 +81,13 @@ class ArazzoRunTest {
          "GetPastryByName", "GET", "/pastry/{name}");
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowRunService workflowRunService;
+
+   @Inject
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -98,6 +106,7 @@ class ArazzoRunTest {
    /** The minion stays at the boundary: runs are recorded, not executed. */
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
@@ -110,14 +119,14 @@ class ArazzoRunTest {
       String serviceId = serviceRepository.findByNameAndVersion("API Pastry - 2.0", "2.0.0").getId();
       assertEquals(
             List.of(
-                  new ArazzoRunRequest(run.getId(), "readThenReprice", arazzoDocumentService.contentOf(document),
+                  new WorkflowRunRequest(run.getId(), "readThenReprice", arazzoDocumentService.contentOf(document),
                         pastryInputs(),
                         Map.of("pastryApi",
-                              new ArazzoRunRequest.Source(MOCKS,
-                                    Map.of("GetPastries", new ArazzoRunRequest.Operation("GET", "/pastry"),
-                                          "GetPastryByName", new ArazzoRunRequest.Operation("GET", "/pastry/{name}"),
+                              new WorkflowRunRequest.Source(MOCKS,
+                                    Map.of("GetPastries", new WorkflowRunRequest.Operation("GET", "/pastry"),
+                                          "GetPastryByName", new WorkflowRunRequest.Operation("GET", "/pastry/{name}"),
                                           "PatchPastry",
-                                          new ArazzoRunRequest.Operation("PATCH", "/pastry/{name}",
+                                          new WorkflowRunRequest.Operation("PATCH", "/pastry/{name}",
                                                 List.of("application/json", "text/xml"))))),
                         5000L)),
             minion.requests());
@@ -138,16 +147,16 @@ class ArazzoRunTest {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
       WorkflowResult run = launch(document, "readThenReprice", pastryInputs(), 10000L);
 
-      arazzoRunService.recordStep(run.getId(), step(0, "readPastry", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200,
-            outputs("name", "Eclair Cafe", "price", 2.5)), null, null);
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(), step(0, "readPastry", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED,
+            200, outputs("name", "Eclair Cafe", "price", 2.5)), null, null);
+      workflowRunService.recordStep(run.getId(),
             step(1, "reprice", new WorkflowStepOperation("pastryApi", "PatchPastry", "PATCH", "/pastry/{name}"),
                   WorkflowStepStatus.PASSED, 200, Map.of("price", 2.6)),
             null, null);
-      arazzoRunService.recordOutcome(run.getId(), WorkflowRunStatus.SUCCESS, outputs("before", 2.5, "after", 2.6), 13,
+      workflowRunService.recordOutcome(run.getId(), WorkflowRunStatus.SUCCESS, outputs("before", 2.5, "after", 2.6), 13,
             null);
 
-      WorkflowResult passed = arazzoRunService.getRun(run.getId()).orElseThrow();
+      WorkflowResult passed = workflowRunService.getRun(run.getId()).orElseThrow();
       assertEquals(WorkflowRunStatus.SUCCESS, passed.getStatus());
       assertEquals(List.of("0 readPastry PASSED", "1 reprice PASSED"), described(passed));
       assertEquals(Map.of("before", 2.5, "after", 2.6), passed.getOutputs());
@@ -161,15 +170,15 @@ class ArazzoRunTest {
       List<WorkflowCriterionResult> unmet = List.of(new WorkflowCriterionResult("$statusCode == 200",
             List.of(new WorkflowExpressionValue("$statusCode", 400)), false));
 
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             step(0, "list", new WorkflowStepOperation("pastryApi", "GetPastries", "GET", "/pastry"),
                   WorkflowStepStatus.PASSED, 200, Map.of("first", "Baba Rhum")),
             null, null);
-      arazzoRunService.recordStep(run.getId(), new WorkflowStepResult(1, "readFirst", GET_PASTRY_BY_NAME,
+      workflowRunService.recordStep(run.getId(), new WorkflowStepResult(1, "readFirst", GET_PASTRY_BY_NAME,
             WorkflowStepStatus.FAILED, 400, 5, unmet, Map.of(), null, null, null, List.of(), Map.of()), null, null);
-      arazzoRunService.recordOutcome(run.getId(), WorkflowRunStatus.FAILURE, Map.of(), 13, null);
+      workflowRunService.recordOutcome(run.getId(), WorkflowRunStatus.FAILURE, Map.of(), 13, null);
 
-      WorkflowResult failed = arazzoRunService.getRun(run.getId()).orElseThrow();
+      WorkflowResult failed = workflowRunService.getRun(run.getId()).orElseThrow();
       assertEquals(WorkflowRunStatus.FAILURE, failed.getStatus());
       assertEquals(List.of("0 list PASSED", "1 readFirst FAILED"), described(failed));
       assertEquals(unmet, failed.getSteps().get(1).criteria());
@@ -187,12 +196,12 @@ class ArazzoRunTest {
       response.setStatus("400");
       response.setContent("The response /name=Baba Rhum does not exist!");
 
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             new WorkflowStepResult(1, "readFirst", GET_PASTRY_BY_NAME, WorkflowStepStatus.FAILED, 400, 5, List.of(),
                   Map.of(), null, null, MICROCKS + MOCKS + "/pastry/Baba%20Rhum", List.of(), Map.of()),
             request, response);
 
-      WorkflowStepResult readFirst = arazzoRunService.getRun(run.getId()).orElseThrow().getSteps().get(0);
+      WorkflowStepResult readFirst = workflowRunService.getRun(run.getId()).orElseThrow().getSteps().get(0);
       assertEquals("GET " + MICROCKS + MOCKS + "/pastry/Baba%20Rhum 400",
             readFirst.operation().method() + " " + readFirst.requestUrl() + " " + readFirst.statusCode());
       Response received = messageService.getRequestResponseByTestCase(readFirst.testCaseId()).get(0).getResponse();
@@ -208,17 +217,17 @@ class ArazzoRunTest {
             new WorkflowParameterValue("name", "path", "Baba Rhum", "$steps.list.outputs.first"),
             new WorkflowParameterValue("Accept", "header", "application/json", null));
 
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             new WorkflowStepResult(0, "list", new WorkflowStepOperation("pastryApi", "GetPastries", "GET", "/pastry"),
                   WorkflowStepStatus.PASSED, 200, 5, List.of(), Map.of("first", "Baba Rhum"), null, null,
                   MICROCKS + MOCKS + "/pastry", List.of(), Map.of("first", "$response.body#/0/name")),
             null, null);
-      arazzoRunService.recordStep(
+      workflowRunService.recordStep(
             run.getId(), new WorkflowStepResult(1, "readFirst", GET_PASTRY_BY_NAME, WorkflowStepStatus.FAILED, 400, 5,
                   List.of(), Map.of(), null, null, MICROCKS + MOCKS + "/pastry/Baba%20Rhum", sent, Map.of()),
             null, null);
 
-      List<WorkflowStepResult> steps = arazzoRunService.getRun(run.getId()).orElseThrow().getSteps();
+      List<WorkflowStepResult> steps = workflowRunService.getRun(run.getId()).orElseThrow().getSteps();
       assertEquals(Map.of("first", "$response.body#/0/name"), steps.get(0).outputOrigins());
       assertEquals(sent, steps.get(1).parameters());
    }
@@ -228,12 +237,12 @@ class ArazzoRunTest {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
       WorkflowResult run = launch(document, "readThenReprice", pastryInputs(), 10000L);
 
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             step(0, "readPastry", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200, Map.of()), null, null);
-      assertEquals(WorkflowRunStatus.IN_PROGRESS, arazzoRunService.getRun(run.getId()).orElseThrow().getStatus());
+      assertEquals(WorkflowRunStatus.IN_PROGRESS, workflowRunService.getRun(run.getId()).orElseThrow().getStatus());
 
-      arazzoRunService.recordOutcome(run.getId(), WorkflowRunStatus.SUCCESS, Map.of(), 13, null);
-      assertEquals(WorkflowRunStatus.SUCCESS, arazzoRunService.getRun(run.getId()).orElseThrow().getStatus());
+      workflowRunService.recordOutcome(run.getId(), WorkflowRunStatus.SUCCESS, Map.of(), 13, null);
+      assertEquals(WorkflowRunStatus.SUCCESS, workflowRunService.getRun(run.getId()).orElseThrow().getStatus());
    }
 
    @Test
@@ -241,11 +250,11 @@ class ArazzoRunTest {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
       WorkflowResult run = launch(document, "listThenReadFirst", Map.of(), 10000L);
 
-      arazzoRunService.recordOutcome(run.getId(), WorkflowRunStatus.FAILURE, Map.of(), 8,
+      workflowRunService.recordOutcome(run.getId(), WorkflowRunStatus.FAILURE, Map.of(), 8,
             "Unknown output of step list: first");
 
       assertEquals("Unknown output of step list: first",
-            arazzoRunService.getRun(run.getId()).orElseThrow().getMessage());
+            workflowRunService.getRun(run.getId()).orElseThrow().getMessage());
    }
 
    @Test
@@ -253,17 +262,17 @@ class ArazzoRunTest {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
       WorkflowResult run = launch(document, "listThenReadFirst", Map.of(), 10000L);
 
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             step(2, "readFirst", GET_PASTRY_BY_NAME, WorkflowStepStatus.NOT_RUN, null, Map.of()), null, null);
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             step(0, "list", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200, Map.of()), null, null);
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             step(1, "readFirst", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200, Map.of()), null, null);
-      arazzoRunService.recordStep(run.getId(),
+      workflowRunService.recordStep(run.getId(),
             step(1, "readFirst", GET_PASTRY_BY_NAME, WorkflowStepStatus.FAILED, 400, Map.of()), null, null);
 
       assertEquals(List.of("0 list PASSED", "1 readFirst FAILED", "2 readFirst NOT_RUN"),
-            described(arazzoRunService.getRun(run.getId()).orElseThrow()));
+            described(workflowRunService.getRun(run.getId()).orElseThrow()));
    }
 
    @Test
@@ -278,7 +287,7 @@ class ArazzoRunTest {
       response.setStatus("400");
       response.setContent("The response /name=Baba Rhum does not exist!");
 
-      WorkflowResult recorded = arazzoRunService.recordStep(run.getId(),
+      WorkflowResult recorded = workflowRunService.recordStep(run.getId(),
             step(1, "readFirst", GET_PASTRY_BY_NAME, WorkflowStepStatus.FAILED, 400, Map.of()), request, response)
             .orElseThrow();
 
@@ -299,7 +308,7 @@ class ArazzoRunTest {
       Request request = new Request();
       request.setName("list");
 
-      WorkflowResult recorded = arazzoRunService.recordStep(run.getId(),
+      WorkflowResult recorded = workflowRunService.recordStep(run.getId(),
             step(0, "list", GET_PASTRY_BY_NAME, WorkflowStepStatus.FAILED, null, Map.of()), request, null)
             .orElseThrow();
 
@@ -312,7 +321,7 @@ class ArazzoRunTest {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
       WorkflowResult run = launch(document, "listThenReadFirst", Map.of(), 10000L);
 
-      WorkflowResult recorded = arazzoRunService
+      WorkflowResult recorded = workflowRunService
             .recordStep(run.getId(),
                   step(1, "readFirst", GET_PASTRY_BY_NAME, WorkflowStepStatus.NOT_RUN, null, Map.of()), null, null)
             .orElseThrow();
@@ -325,7 +334,7 @@ class ArazzoRunTest {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-delete.arazzo.yaml");
 
       WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
-            () -> arazzoRunService.launchRun(document.getId(), "readThenReprice", Map.of(), 10000L));
+            () -> workflowRunnerService.launchRun(document.getId(), "readThenReprice", Map.of(), 10000L));
 
       assertEquals("Workflow readThenReprice cannot run: Operation DeletePastry not found in API Pastry - 2.0 2.0.0",
             refused.getMessage());
@@ -338,7 +347,7 @@ class ArazzoRunTest {
    void aRunMissingAnInputIsRefusedNamingItAndNoCallIsMadeToTheMocks() throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
 
-      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class, () -> arazzoRunService
+      WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class, () -> workflowRunnerService
             .launchRun(document.getId(), "readThenReprice", Map.of("pastry", "Eclair Cafe"), 10000L));
 
       assertEquals("Missing input: newPrice", refused.getMessage());
@@ -362,7 +371,7 @@ class ArazzoRunTest {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked(fixture);
 
       WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
-            () -> arazzoRunService.launchRun(document.getId(), workflowId, inputs(given), 10000L));
+            () -> workflowRunnerService.launchRun(document.getId(), workflowId, inputs(given), 10000L));
 
       assertEquals(reason, refused.getMessage());
       assertEquals(List.of(), workflowResultRepository.listAll());
@@ -380,7 +389,7 @@ class ArazzoRunTest {
    void anInputOfTheWrongTypeOrUnknownIsRefusedAsInASession(String given, String reason) throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
       WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
-            () -> arazzoRunService.launchRun(document.getId(), "readThenReprice", inputs(given), 10000L));
+            () -> workflowRunnerService.launchRun(document.getId(), "readThenReprice", inputs(given), 10000L));
 
       assertEquals(reason, refused.getMessage());
       assertEquals(List.of(), workflowResultRepository.listAll());
@@ -397,14 +406,14 @@ class ArazzoRunTest {
 
       assertEquals(List.of(WorkflowRunStatus.IN_PROGRESS, WorkflowRunStatus.IN_PROGRESS),
             List.of(withNoInput.getStatus(), withoutInputs.getStatus()));
-      assertEquals(List.of(Map.of(), Map.of()), minion.requests().stream().map(ArazzoRunRequest::inputs).toList());
+      assertEquals(List.of(Map.of(), Map.of()), minion.requests().stream().map(WorkflowRunRequest::inputs).toList());
    }
 
    @Test
    void anUnknownDocumentHasNoRun() throws Exception {
       pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
 
-      assertEquals(Optional.empty(), arazzoRunService.launchRun("unknown", "readThenReprice", Map.of(), 10000L));
+      assertEquals(Optional.empty(), workflowRunnerService.launchRun("unknown", "readThenReprice", Map.of(), 10000L));
       assertEquals(List.of(), minion.requests());
    }
 
@@ -413,7 +422,7 @@ class ArazzoRunTest {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
 
       WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
-            () -> arazzoRunService.launchRun(document.getId(), "unknown", Map.of(), 10000L));
+            () -> workflowRunnerService.launchRun(document.getId(), "unknown", Map.of(), 10000L));
 
       assertEquals("Unknown workflow: unknown", refused.getMessage());
       assertEquals(List.of(), minion.requests());
@@ -423,7 +432,7 @@ class ArazzoRunTest {
    void onlyTheSourcesLinkedToAnApiAreTargeted() throws Exception {
       apiIsImported("customer-api.openapi.yaml");
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
       document = arazzoDocumentService.getDocument(document.getId()).orElseThrow();
 
       WorkflowResult run = launch(document, "searchThenRead", Map.of("name", "Jane"), 10000L);
@@ -459,16 +468,16 @@ class ArazzoRunTest {
 
    @Test
    void theReportsOfAnUnknownRunAreNotRecorded() {
-      assertEquals(Optional.empty(), arazzoRunService.recordStep("unknown",
+      assertEquals(Optional.empty(), workflowRunService.recordStep("unknown",
             step(0, "list", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200, Map.of()), null, null));
       assertEquals(Optional.empty(),
-            arazzoRunService.recordOutcome("unknown", WorkflowRunStatus.SUCCESS, Map.of(), 1, null));
-      assertEquals(Optional.empty(), arazzoRunService.getRun("unknown"));
+            workflowRunService.recordOutcome("unknown", WorkflowRunStatus.SUCCESS, Map.of(), 1, null));
+      assertEquals(Optional.empty(), workflowRunService.getRun("unknown"));
    }
 
    private WorkflowResult launch(WorkflowDocument document, String workflowId, Map<String, Object> inputs, Long timeout)
          throws WorkflowRunRefusedException {
-      return arazzoRunService.launchRun(document.getId(), workflowId, inputs, timeout).orElseThrow();
+      return workflowRunnerService.launchRun(document.getId(), workflowId, inputs, timeout).orElseThrow();
    }
 
    private static WorkflowStepResult step(int index, String stepId, WorkflowStepOperation operation,
@@ -510,7 +519,7 @@ class ArazzoRunTest {
    private WorkflowDocument pastryScenariosAreImportedAndLinked(String fixture) throws Exception {
       apiIsImported("api-pastry-2.0.openapi.yaml");
       WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture(fixture));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 

@@ -20,7 +20,6 @@ import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
-import io.microcks.service.arazzo.ArazzoRunService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,9 +41,10 @@ import static org.mockito.Mockito.when;
 class WorkflowMockUrlServiceTest {
 
    private final WorkflowDocumentRepository workflowDocumentRepository = mock(WorkflowDocumentRepository.class);
-   private final ArazzoRunService arazzoRunService = mock(ArazzoRunService.class);
+   private final WorkflowRunnerService workflowRunnerService = mock(WorkflowRunnerService.class);
+   private final WorkflowRunService workflowRunService = mock(WorkflowRunService.class);
    private final WorkflowMockUrlService service = new WorkflowMockUrlService(workflowDocumentRepository,
-         arazzoRunService);
+         workflowRunnerService, workflowRunService);
    private final WorkflowResult inProgress = run(WorkflowRunStatus.IN_PROGRESS);
 
    @BeforeEach
@@ -53,7 +53,8 @@ class WorkflowMockUrlServiceTest {
       document.setId("doc-1");
       document.setWorkflows(List.of(new WorkflowDefinition("readThenReprice", List.of())));
       when(workflowDocumentRepository.findByTitleAndVersion("API Pastry scenarios", "1.0.0")).thenReturn(document);
-      when(arazzoRunService.launchMockUrlRun("doc-1", "readThenReprice", Map.of())).thenReturn(Optional.of(inProgress));
+      when(workflowRunnerService.launchMockUrlRun("doc-1", "readThenReprice", Map.of()))
+            .thenReturn(Optional.of(inProgress));
       service.timeout = 2000L;
    }
 
@@ -61,7 +62,7 @@ class WorkflowMockUrlServiceTest {
    @Test
    void theCallWaitsForTheOutcomeTheMinionReportsLater() {
       AtomicInteger reads = new AtomicInteger();
-      when(arazzoRunService.getRun("run-1")).thenAnswer(
+      when(workflowRunService.getRun("run-1")).thenAnswer(
             invocation -> Optional.of(reads.incrementAndGet() <= 3 ? inProgress : run(WorkflowRunStatus.SUCCESS)));
 
       WorkflowMockUrlAnswer answer = service.play("API Pastry scenarios", "1.0.0", "readThenReprice", null);
@@ -75,7 +76,7 @@ class WorkflowMockUrlServiceTest {
    void aRunThatDoesNotEndIsReadEvery50MsUntilTheCallStopsWaiting() {
       service.timeout = 200L;
       AtomicInteger reads = new AtomicInteger();
-      when(arazzoRunService.getRun("run-1")).thenAnswer(invocation -> {
+      when(workflowRunService.getRun("run-1")).thenAnswer(invocation -> {
          reads.incrementAndGet();
          return Optional.of(inProgress);
       });
@@ -89,7 +90,7 @@ class WorkflowMockUrlServiceTest {
    /** An interrupted call stops waiting, answers that the run did not end, and keeps the thread interrupted. */
    @Test
    void anInterruptedCallStopsWaiting() {
-      when(arazzoRunService.getRun("run-1")).thenReturn(Optional.of(inProgress));
+      when(workflowRunService.getRun("run-1")).thenReturn(Optional.of(inProgress));
       Thread.currentThread().interrupt();
 
       WorkflowMockUrlAnswer answer = service.play("API Pastry scenarios", "1.0.0", "readThenReprice", null);

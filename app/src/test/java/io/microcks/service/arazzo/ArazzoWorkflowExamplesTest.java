@@ -15,6 +15,8 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
@@ -43,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Acceptance tests of the recorded examples of the workflows of an Arazzo document, given by an ArazzoExamples: how
+ * Acceptance tests of the recorded examples of the workflows of an Arazzo document, given by an WorkflowExamples: how
  * they are imported, offered to run, and kept when the sources are linked again.
  *
  * <pre>
@@ -66,13 +68,10 @@ class ArazzoWorkflowExamplesTest {
    private static final String EXAMPLES = "examples.arazzo-examples.yaml";
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ArazzoWorkflowService arazzoWorkflowService;
-
-   @Inject
-   private ArazzoImportService arazzoImportService;
 
    @Inject
    private WorkflowDocumentRepository workflowDocumentRepository;
@@ -83,9 +82,9 @@ class ArazzoWorkflowExamplesTest {
    @Test
    void theExamplesAreImportedForTheDocumentWithoutTouchingTheLinksOfItsSources() throws Exception {
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
 
-      WorkflowDocument document = arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"));
+      WorkflowDocument document = arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "recorded"));
 
       assertEquals(List.of(
             "readThenReprice/eclair-repriced inputs {newPrice=2.6, pastry=Eclair Cafe} outputs {after=2.6, before=2.5}",
@@ -99,7 +98,7 @@ class ArazzoWorkflowExamplesTest {
    @Test
    void eachWorkflowOffersItsOwnExamplesToRun() throws Exception {
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"));
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "recorded"));
 
       assertEquals(List.of("eclair-repriced", "millefeuille-repriced"), exampleNames(document, "readThenReprice"));
       assertEquals(List.of("unknown-first-pastry"), exampleNames(document, "listThenReadFirst"));
@@ -108,9 +107,9 @@ class ArazzoWorkflowExamplesTest {
    @Test
    void reImportingTheExamplesReplacesThoseOfTheDocument() throws Exception {
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"));
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "recorded"));
 
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "numbers"));
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "numbers"));
 
       assertEquals(List.of("tartelette-repriced"), exampleNames(document, "readThenReprice"));
       assertEquals(List.of(), exampleNames(document, "listThenReadFirst"));
@@ -120,9 +119,9 @@ class ArazzoWorkflowExamplesTest {
    @Test
    void anExampleRemovedFromItsFileIsGoneWhenTheFileIsImportedAgain() throws Exception {
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"), "recorded.arazzo-examples.yaml");
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "recorded"), "recorded.arazzo-examples.yaml");
 
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded-without-millefeuille"),
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "recorded-without-millefeuille"),
             "recorded.arazzo-examples.yaml");
 
       assertEquals(List.of("eclair-repriced"), exampleNames(document, "readThenReprice"));
@@ -132,10 +131,10 @@ class ArazzoWorkflowExamplesTest {
    @Test
    void importingTheFileOfADocumentAgainLeavesTheExamplesOfItsOtherFiles() throws Exception {
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"), "recorded.arazzo-examples.yaml");
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "numbers"), "numbers.arazzo-examples.yaml");
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "recorded"), "recorded.arazzo-examples.yaml");
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "numbers"), "numbers.arazzo-examples.yaml");
 
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded-without-millefeuille"),
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "recorded-without-millefeuille"),
             "recorded.arazzo-examples.yaml");
 
       assertEquals(List.of("eclair-repriced", "tartelette-repriced"),
@@ -145,7 +144,7 @@ class ArazzoWorkflowExamplesTest {
    @Test
    void importingTheDocumentAgainKeepsItsExamples() throws Exception {
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"));
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "recorded"));
 
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
 
@@ -157,7 +156,7 @@ class ArazzoWorkflowExamplesTest {
    void anExpectedStatusIsAnyExactHttpStatusCode() throws Exception {
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
 
-      WorkflowDocument document = arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "status-bounds"));
+      WorkflowDocument document = arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "status-bounds"));
 
       assertEquals(List.of("listThenReadFirst/unknown-first-pastry steps [list 100, readFirst 599]"),
             examplesOf(document));
@@ -166,23 +165,23 @@ class ArazzoWorkflowExamplesTest {
    /** Examples with one that does not fit its workflow, or for a document that is not imported, are refused whole. */
    @ParameterizedTest
    @CsvSource(delimiter = '|', value = {
-         "unknown-workflow | Invalid ArazzoExamples: example eclair-read-twice names the unknown workflow readTwice",
-         "unknown-input | Invalid ArazzoExamples: example eclair-repriced of readThenReprice gives the unknown input price",
-         "unknown-output | Invalid ArazzoExamples: example eclair-repriced of readThenReprice expects the unknown output total",
-         "unknown-step | Invalid ArazzoExamples: example unknown-first-pastry of listThenReadFirst expects the unknown step readSecond",
-         "unknown-step-output | Invalid ArazzoExamples: example unknown-first-pastry of listThenReadFirst expects the unknown output last of step list",
-         "unknown-stop | Invalid ArazzoExamples: example unknown-first-pastry of listThenReadFirst stops at the unknown step readSecond",
-         "status-range | Invalid ArazzoExamples: example unknown-first-pastry of listThenReadFirst expects status 4XX at step readFirst, not an exact HTTP status code",
-         "status-default | Invalid ArazzoExamples: example unknown-first-pastry of listThenReadFirst expects status default at step readFirst, not an exact HTTP status code",
-         "status-below-range | Invalid ArazzoExamples: example unknown-first-pastry of listThenReadFirst expects status 99 at step readFirst, not an exact HTTP status code",
-         "status-above-range | Invalid ArazzoExamples: example unknown-first-pastry of listThenReadFirst expects status 600 at step readFirst, not an exact HTTP status code",
+         "unknown-workflow | Invalid WorkflowExamples: example eclair-read-twice names the unknown workflow readTwice",
+         "unknown-input | Invalid WorkflowExamples: example eclair-repriced of readThenReprice gives the unknown input price",
+         "unknown-output | Invalid WorkflowExamples: example eclair-repriced of readThenReprice expects the unknown output total",
+         "unknown-step | Invalid WorkflowExamples: example unknown-first-pastry of listThenReadFirst expects the unknown step readSecond",
+         "unknown-step-output | Invalid WorkflowExamples: example unknown-first-pastry of listThenReadFirst expects the unknown output last of step list",
+         "unknown-stop | Invalid WorkflowExamples: example unknown-first-pastry of listThenReadFirst stops at the unknown step readSecond",
+         "status-range | Invalid WorkflowExamples: example unknown-first-pastry of listThenReadFirst expects status 4XX at step readFirst, not an exact HTTP status code",
+         "status-default | Invalid WorkflowExamples: example unknown-first-pastry of listThenReadFirst expects status default at step readFirst, not an exact HTTP status code",
+         "status-below-range | Invalid WorkflowExamples: example unknown-first-pastry of listThenReadFirst expects status 99 at step readFirst, not an exact HTTP status code",
+         "status-above-range | Invalid WorkflowExamples: example unknown-first-pastry of listThenReadFirst expects status 600 at step readFirst, not an exact HTTP status code",
          "no-document | Import the Arazzo document Unknown scenarios 1.0.0 before its examples" })
    void anExampleThatDoesNotFitItsWorkflowRefusesAllTheExamples(String example, String reason) throws Exception {
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
       String content = exampleOf(EXAMPLES, example);
 
       MockRepositoryImportException refusal = assertThrows(MockRepositoryImportException.class,
-            () -> arazzoDocumentService.importArazzoExamples(content));
+            () -> arazzoDocumentService.importWorkflowExamples(content));
 
       assertEquals(reason, refusal.getMessage());
       assertEquals(0, workflowExampleRepository.count());
@@ -191,9 +190,9 @@ class ArazzoWorkflowExamplesTest {
    @Test
    void linkingTheSourcesAgainFromTheImportDialogKeepsTheExamples() throws Exception {
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"));
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "recorded"));
 
-      arazzoImportService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"), "pastry-scenarios.arazzo.yaml",
+      arazzoDocumentService.importDocument(fixture("pastry-scenarios.arazzo.yaml"), "pastry-scenarios.arazzo.yaml",
             Map.of("pastryApi", new ServiceRef(null, "API Pastry - 2.0", "2.0.0")));
 
       assertEquals(List.of("eclair-repriced", "millefeuille-repriced"), exampleNames(document, "readThenReprice"));
@@ -203,11 +202,11 @@ class ArazzoWorkflowExamplesTest {
    @Test
    void changingTheLinkOfTheSourcesKeepsTheExamples() throws Exception {
       WorkflowDocument document = arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoExamples(exampleOf(EXAMPLES, "recorded"));
+      arazzoDocumentService.importWorkflowExamples(exampleOf(EXAMPLES, "recorded"));
       List<String> exampleIds = workflowExampleRepository.listAll().stream().map(WorkflowExample::getId).sorted()
             .toList();
 
-      arazzoImportService.relinkSources(document.getId(),
+      arazzoDocumentService.relinkSources(document.getId(),
             Map.of("pastryApi", new ServiceRef(null, "API Pastry - 2.0", "2.0.0")));
 
       assertEquals(List.of("eclair-repriced", "millefeuille-repriced"), exampleNames(document, "readThenReprice"));

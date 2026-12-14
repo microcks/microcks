@@ -19,7 +19,8 @@ import io.microcks.service.workflow.view.WorkflowExampleLaunch;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.service.workflow.WorkflowRunImplementations;
 import io.microcks.service.workflow.WorkflowRunRefusedException;
-import io.microcks.service.arazzo.ArazzoRunService;
+import io.microcks.service.workflow.WorkflowRunService;
+import io.microcks.service.workflow.WorkflowRunnerService;
 import io.microcks.web.workflow.dto.WorkflowRunLaunchDTO;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
@@ -48,15 +49,18 @@ import java.util.Optional;
 @RunOnVirtualThread
 public class WorkflowRunController {
 
-   private final ArazzoRunService arazzoRunService;
+   private final WorkflowRunnerService workflowRunnerService;
+   private final WorkflowRunService workflowRunService;
 
    /**
     * Build a new WorkflowRunController with its dependencies.
-    * @param arazzoRunService to run workflows and record their runs
+    * @param workflowRunnerService to launch the runs of workflows
+    * @param workflowRunService    to read the runs
     */
    @Inject
-   public WorkflowRunController(ArazzoRunService arazzoRunService) {
-      this.arazzoRunService = arazzoRunService;
+   public WorkflowRunController(WorkflowRunnerService workflowRunnerService, WorkflowRunService workflowRunService) {
+      this.workflowRunnerService = workflowRunnerService;
+      this.workflowRunService = workflowRunService;
    }
 
    @POST
@@ -70,9 +74,9 @@ public class WorkflowRunController {
          }
          boolean validateSchema = Boolean.TRUE.equals(launch.validateSchema());
          Optional<WorkflowResult> run = launch.example() == null
-               ? arazzoRunService.launchRun(documentId, workflowId, launch.inputs(), launch.timeout(),
+               ? workflowRunnerService.launchRun(documentId, workflowId, launch.inputs(), launch.timeout(),
                      implementationsOf(launch), validateSchema)
-               : arazzoRunService.launchExampleRun(documentId, workflowId, launch.example(), launch.timeout(),
+               : workflowRunnerService.launchExampleRun(documentId, workflowId, launch.example(), launch.timeout(),
                      implementationsOf(launch), validateSchema);
          return run.map(launched -> Response.created(URI.create("/api/workflows/runs/" + launched.getId()))
                .entity(launched).build()).orElseGet(() -> Response.status(Response.Status.NOT_FOUND).build());
@@ -94,8 +98,8 @@ public class WorkflowRunController {
    public Response launchExampleRuns(@PathParam("documentId") String documentId,
          @PathParam("workflowId") String workflowId, WorkflowRunLaunchDTO launch) {
       try {
-         Optional<List<WorkflowExampleLaunch>> launches = arazzoRunService.launchExampleRuns(documentId, workflowId,
-               launch.timeout(), implementationsOf(launch), Boolean.TRUE.equals(launch.validateSchema()));
+         Optional<List<WorkflowExampleLaunch>> launches = workflowRunnerService.launchExampleRuns(documentId,
+               workflowId, launch.timeout(), implementationsOf(launch), Boolean.TRUE.equals(launch.validateSchema()));
          return launches.map(done -> Response.ok(done).build())
                .orElseGet(() -> Response.status(Response.Status.NOT_FOUND).build());
       } catch (WorkflowRunRefusedException arre) {
@@ -111,7 +115,7 @@ public class WorkflowRunController {
    @GET
    @Path("/runs/{runId}")
    public Response getRun(@PathParam("runId") String runId) {
-      return arazzoRunService.getRun(runId).map(run -> Response.ok(run).build())
+      return workflowRunService.getRun(runId).map(run -> Response.ok(run).build())
             .orElseGet(() -> Response.status(Response.Status.NOT_FOUND).build());
    }
 

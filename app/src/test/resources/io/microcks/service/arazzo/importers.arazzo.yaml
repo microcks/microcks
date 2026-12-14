@@ -110,7 +110,7 @@ workflows:
 ---
 # example: journeys/order-fulfilment.arazzo-metadata.yaml - the ArazzoMetadata of Order fulfilment, kept next to it
 apiVersion: mocks.microcks.io/v1alpha1
-kind: ArazzoMetadata
+kind: WorkflowMetadata
 metadata:
   name: Order fulfilment
   version: 1.0.0
@@ -124,7 +124,7 @@ sources:
 ---
 # example: journeys/order-fulfilment.arazzo-examples.yaml - the ArazzoExamples of Order fulfilment, kept next to it
 apiVersion: mocks.microcks.io/v1alpha1
-kind: ArazzoExamples
+kind: WorkflowExamples
 metadata:
   name: Order fulfilment
   version: 1.0.0
@@ -156,7 +156,7 @@ workflows:
 ---
 # example: crossed-links - an ArazzoMetadata of Order fulfilment that links both sources to Customer API
 apiVersion: mocks.microcks.io/v1alpha1
-kind: ArazzoMetadata
+kind: WorkflowMetadata
 metadata:
   name: Order fulfilment
   version: 1.0.0

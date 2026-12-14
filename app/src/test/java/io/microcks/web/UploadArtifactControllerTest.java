@@ -16,9 +16,9 @@
 package io.microcks.web;
 
 import io.microcks.repository.SecretRepository;
-import io.microcks.service.arazzo.ArazzoDocumentService;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
+import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.artifact.MockRepositoryImportException;
 import io.microcks.util.ReferenceResolver;
 import org.assertj.core.api.Assertions;
@@ -34,6 +34,7 @@ import jakarta.ws.rs.core.Response;
 
 import java.io.File;
 import java.util.Collections;
+import java.util.Optional;
 
 @ExtendWith(MockitoExtension.class)
 class UploadArtifactControllerTest {
@@ -45,7 +46,7 @@ class UploadArtifactControllerTest {
    private SecretRepository secretRepository;
 
    @Mock
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService workflowDocumentService;
 
    @InjectMocks
    private UploadArtifactController sut;
@@ -57,6 +58,8 @@ class UploadArtifactControllerTest {
 
       Mockito.when(serviceService.importServiceDefinition(Mockito.any(File.class), Mockito.any(ReferenceResolver.class),
             Mockito.any(ArtifactInfo.class))).thenThrow(new MockRepositoryImportException("Intentional error"));
+      Mockito.when(workflowDocumentService.importWorkflowDefinition(Mockito.any(File.class),
+            Mockito.any(ReferenceResolver.class), Mockito.any(ArtifactInfo.class))).thenReturn(Optional.empty());
 
       // act
       Response responseEntity = sut.downloadArtifact(apiPastry, false, null);
@@ -90,6 +93,8 @@ class UploadArtifactControllerTest {
       // arrange
       Mockito.when(serviceService.importServiceDefinition(Mockito.any(File.class), Mockito.any(ReferenceResolver.class),
             Mockito.any(ArtifactInfo.class))).thenReturn(Collections.emptyList());
+      Mockito.when(workflowDocumentService.importWorkflowDefinition(Mockito.any(File.class),
+            Mockito.any(ReferenceResolver.class), Mockito.any(ArtifactInfo.class))).thenReturn(Optional.empty());
 
       String wrongUrl = "https://raw.githubusercontent.com/microcks/microcks/master/samples/APIPastry-openapi.yaml";
 
@@ -105,6 +110,8 @@ class UploadArtifactControllerTest {
       // arrange
       Mockito.when(serviceService.importServiceDefinition(Mockito.any(File.class), Mockito.any(ReferenceResolver.class),
             Mockito.any(ArtifactInfo.class))).thenReturn(null);
+      Mockito.when(workflowDocumentService.importWorkflowDefinition(Mockito.any(File.class),
+            Mockito.any(ReferenceResolver.class), Mockito.any(ArtifactInfo.class))).thenReturn(Optional.empty());
 
       String wrongUrl = "https://raw.githubusercontent.com/microcks/microcks/master/samples/APIPastry-openapi.yaml";
 

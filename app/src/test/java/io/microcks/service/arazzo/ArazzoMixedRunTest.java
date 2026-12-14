@@ -15,6 +15,9 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+import io.microcks.service.workflow.WorkflowRunnerService;
+
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import jakarta.inject.Inject;
@@ -30,6 +33,7 @@ import io.microcks.repository.ServiceRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.workflow.WorkflowRunImplementations;
 import io.microcks.service.workflow.WorkflowRunRefusedException;
+import io.microcks.test.workflow.WorkflowRunRequest;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,10 +67,10 @@ class ArazzoMixedRunTest {
    private static final Map<String, Object> INPUTS = Map.of("customerId", "c-42");
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -85,6 +89,7 @@ class ArazzoMixedRunTest {
    /** The minion stays at the boundary: runs are recorded, not executed. */
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
@@ -95,7 +100,7 @@ class ArazzoMixedRunTest {
       WorkflowResult run = launch(document, Map.of("customerApi", CUSTOMERS),
             perSource("customerApi", "implementation", "orderApi", "mock"));
 
-      Map<String, ArazzoRunRequest.Source> sources = minion.requests().get(0).sources();
+      Map<String, WorkflowRunRequest.Source> sources = minion.requests().get(0).sources();
       assertEquals(CUSTOMERS, sources.get("customerApi").baseUrl());
       assertEquals(ORDER_MOCKS, sources.get("orderApi").baseUrl());
       assertEquals(WorkflowRunTarget.MIXED, run.getTarget());
@@ -126,7 +131,7 @@ class ArazzoMixedRunTest {
       launch(document, new WorkflowRunImplementations(Map.of("customerApi", CUSTOMERS), "customers-staging-token",
             perSource("customerApi", "implementation", "orderApi", "mock")));
 
-      assertEquals(new ArazzoRunRequest.Secret("customers-staging-token", null, null, "s3cr3t-t0k3n", null),
+      assertEquals(new WorkflowRunRequest.Secret("customers-staging-token", null, null, "s3cr3t-t0k3n", null),
             minion.requests().get(0).secret());
       // The base URL of the mocks is relative to Microcks: the minion never sends them the secret.
       assertEquals(ORDER_MOCKS, minion.requests().get(0).sources().get("orderApi").baseUrl());
@@ -219,7 +224,8 @@ class ArazzoMixedRunTest {
 
    private WorkflowResult launch(WorkflowDocument document, WorkflowRunImplementations implementations)
          throws WorkflowRunRefusedException {
-      return arazzoRunService.launchRun(document.getId(), "placeOrder", INPUTS, 10000L, implementations).orElseThrow();
+      return workflowRunnerService.launchRun(document.getId(), "placeOrder", INPUTS, 10000L, implementations)
+            .orElseThrow();
    }
 
    private static Map<String, String> perSource(String... sourcesAndTargets) {
@@ -246,7 +252,7 @@ class ArazzoMixedRunTest {
       apiIsImported("customer-api.openapi.yaml");
       apiIsImported("order-api.openapi.yaml");
       WorkflowDocument imported = arazzoDocumentService.importArazzoDocument(fixture("order-fulfilment.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("order-fulfilment.arazzo-metadata.yaml"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 

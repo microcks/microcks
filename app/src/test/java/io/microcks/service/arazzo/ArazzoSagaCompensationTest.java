@@ -15,6 +15,8 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+
 import io.microcks.domain.Header;
 import io.microcks.domain.Operation;
 import io.microcks.domain.Response;
@@ -72,7 +74,7 @@ class ArazzoSagaCompensationTest {
    private ArazzoSessionFailures arazzoSessionFailures;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -311,7 +313,7 @@ class ArazzoSagaCompensationTest {
       }
       WorkflowDocument imported = arazzoDocumentService
             .importArazzoDocument(example("saga-compensation.arazzo.yaml", "order-saga"));
-      arazzoDocumentService.importArazzoMetadata(example("saga-compensation.arazzo.yaml", "order-saga-metadata"));
+      arazzoDocumentService.importWorkflowMetadata(example("saga-compensation.arazzo.yaml", "order-saga-metadata"));
       return arazzoDocumentService.getDocument(imported.getId()).orElseThrow();
    }
 

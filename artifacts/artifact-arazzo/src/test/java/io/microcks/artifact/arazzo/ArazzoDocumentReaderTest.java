@@ -77,8 +77,11 @@ class ArazzoDocumentReaderTest {
          "dotted-operation-id, orderApi, orders.create" })
    void theOperationAStepCallsIsReadFromItsOperationId(String example, String sourceName, String operationId)
          throws IOException {
-      assertEquals(Map.of("callOne", List.of(new ArazzoOperationCall(sourceName, operationId))),
-            ArazzoDocumentReader.workflowCalls(exampleOf("called-sources.arazzo.yaml", example)));
+      ArazzoWorkflow workflow = ArazzoWorkflowReader
+            .workflow(exampleOf("called-sources.arazzo.yaml", example), "callOne").orElseThrow();
+
+      assertEquals(List.of(new ArazzoOperationCall(sourceName, operationId)),
+            workflow.steps().stream().map(ArazzoStep::call).toList());
    }
 
    @ParameterizedTest
@@ -105,15 +108,13 @@ class ArazzoDocumentReaderTest {
    void aDocumentWithAsyncApiSourcesIsReadWithWhatItsStepsCall(String example, String calls) throws Exception {
       JsonNode document = exampleOf("async-steps.arazzo.yaml", example);
 
-      ArazzoDocumentReader.read(document);
+      ArazzoDescription description = ArazzoDocumentReader.read(document);
+      String workflowId = description.workflowIds().get(0);
+      ArazzoWorkflow workflow = ArazzoWorkflowReader.workflow(document, workflowId).orElseThrow();
 
       assertEquals(calls,
-            ArazzoDocumentReader.workflowCalls(document).entrySet().stream()
-                  .map(workflow -> workflow.getKey() + "=" + workflow.getValue().stream()
-                        .map(call -> call.sourceName() + " "
-                              + (call.channel() == null ? call.operationId() : "channel " + call.channel()))
-                        .toList())
-                  .findFirst().orElseThrow());
+            workflow.workflowId() + "=" + workflow.steps().stream().map(ArazzoStep::call).map(call -> call.sourceName()
+                  + " " + (call.channel() == null ? call.operationId() : "channel " + call.channel())).toList());
    }
 
    /**

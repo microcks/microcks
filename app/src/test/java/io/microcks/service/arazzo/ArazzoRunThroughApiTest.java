@@ -15,6 +15,10 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.service.workflow.WorkflowDocumentService;
+import io.microcks.service.workflow.WorkflowRunService;
+import io.microcks.service.workflow.WorkflowRunnerService;
+
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import io.quarkus.test.junit.QuarkusMock;
@@ -67,10 +71,13 @@ class ArazzoRunThroughApiTest {
          "PATCH", "/pastry/{name}");
 
    @Inject
-   private ArazzoRunService arazzoRunService;
+   private WorkflowRunnerService workflowRunnerService;
 
    @Inject
-   private ArazzoDocumentService arazzoDocumentService;
+   private WorkflowRunService workflowRunService;
+
+   @Inject
+   private WorkflowDocumentService arazzoDocumentService;
 
    @Inject
    private ServiceService serviceService;
@@ -83,6 +90,7 @@ class ArazzoRunThroughApiTest {
    /** The minion stays at the boundary: runs are recorded, not executed. */
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
+      minion.reset();
       QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
@@ -92,7 +100,7 @@ class ArazzoRunThroughApiTest {
             ArazzoRunThroughApiTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
-      arazzoDocumentService.importArazzoMetadata(fixture("pastry.arazzo-metadata.yaml"));
+      arazzoDocumentService.importWorkflowMetadata(fixture("pastry.arazzo-metadata.yaml"));
    }
 
    /** AC-01: a run launched through the API passes, and its verdict and outputs can be read. */
@@ -100,14 +108,14 @@ class ArazzoRunThroughApiTest {
    void aRunLaunchedThroughTheApiPassesAndItsVerdictAndOutputsCanBeRead() throws Exception {
       String runId = launchReadThenRepriceAgainstPastryApp().getId();
 
-      arazzoRunService.recordStep(runId, step(0, "readPastry", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200,
+      workflowRunService.recordStep(runId, step(0, "readPastry", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200,
             List.of(), values("name", "Eclair Cafe", "price", 2.5)), null, null);
-      arazzoRunService.recordStep(runId,
+      workflowRunService.recordStep(runId,
             step(1, "reprice", PATCH_PASTRY, WorkflowStepStatus.PASSED, 200, List.of(), Map.of("price", 2.6)), null,
             null);
-      arazzoRunService.recordOutcome(runId, WorkflowRunStatus.SUCCESS, values("before", 2.5, "after", 2.6), 21, null);
+      workflowRunService.recordOutcome(runId, WorkflowRunStatus.SUCCESS, values("before", 2.5, "after", 2.6), 21, null);
 
-      WorkflowResult read = arazzoRunService.getRun(runId).orElseThrow();
+      WorkflowResult read = workflowRunService.getRun(runId).orElseThrow();
       assertEquals(WorkflowRunStatus.SUCCESS, read.getStatus());
       assertEquals(Map.of("before", 2.5, "after", 2.6), read.getOutputs());
       assertEquals("readThenReprice pastryApi " + PASTRY_APP, read.getWorkflowId() + " "
@@ -121,13 +129,13 @@ class ArazzoRunThroughApiTest {
       WorkflowCriterionResult unmet = new WorkflowCriterionResult("$statusCode == 200",
             List.of(new WorkflowExpressionValue("$statusCode", 500)), false);
 
-      arazzoRunService.recordStep(runId, step(0, "readPastry", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200,
+      workflowRunService.recordStep(runId, step(0, "readPastry", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200,
             List.of(), values("name", "Eclair Cafe", "price", 2.5)), null, null);
-      arazzoRunService.recordStep(runId,
+      workflowRunService.recordStep(runId,
             step(1, "reprice", PATCH_PASTRY, WorkflowStepStatus.FAILED, 500, List.of(unmet), Map.of()), null, null);
-      arazzoRunService.recordOutcome(runId, WorkflowRunStatus.FAILURE, Map.of(), 21, null);
+      workflowRunService.recordOutcome(runId, WorkflowRunStatus.FAILURE, Map.of(), 21, null);
 
-      WorkflowResult read = arazzoRunService.getRun(runId).orElseThrow();
+      WorkflowResult read = workflowRunService.getRun(runId).orElseThrow();
       WorkflowStepResult failing = read.getSteps().stream().filter(step -> step.status() == WorkflowStepStatus.FAILED)
             .findFirst().orElseThrow();
       assertEquals(WorkflowRunStatus.FAILURE, read.getStatus());
@@ -139,7 +147,7 @@ class ArazzoRunThroughApiTest {
    @Test
    void anUnknownWorkflowIsRefusedWithoutCreatingARun() {
       WorkflowRunRefusedException refused = assertThrows(WorkflowRunRefusedException.class,
-            () -> arazzoRunService.launchRun(PASTRY_SCENARIOS, "deleteAll", Map.of(), null,
+            () -> workflowRunnerService.launchRun(PASTRY_SCENARIOS, "deleteAll", Map.of(), null,
                   new WorkflowRunImplementations(Map.of("pastryApi", PASTRY_APP), null), false));
 
       assertEquals("Unknown workflow: deleteAll", refused.getMessage());
@@ -152,10 +160,10 @@ class ArazzoRunThroughApiTest {
    void aRunStillExecutingIsReportedInProgress() throws Exception {
       String runId = launchReadThenRepriceAgainstPastryApp().getId();
 
-      arazzoRunService.recordStep(runId, step(0, "readPastry", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200,
+      workflowRunService.recordStep(runId, step(0, "readPastry", GET_PASTRY_BY_NAME, WorkflowStepStatus.PASSED, 200,
             List.of(), values("name", "Eclair Cafe", "price", 2.5)), null, null);
 
-      assertEquals(WorkflowRunStatus.IN_PROGRESS, arazzoRunService.getRun(runId).orElseThrow().getStatus());
+      assertEquals(WorkflowRunStatus.IN_PROGRESS, workflowRunService.getRun(runId).orElseThrow().getStatus());
    }
 
    /** The pipeline names a document as it names a Microcks API: name:version, with + standing for a space. */
@@ -163,14 +171,14 @@ class ArazzoRunThroughApiTest {
    @CsvSource(delimiter = '|', value = { "API Pastry scenarios:1.0.0 | true", "API+Pastry+scenarios:1.0.0 | true",
          "API Pastry scenarios:9.9.9 | false", "Unknown scenarios:1.0.0 | false" })
    void aDocumentIsFoundByItsNameAndVersion(String document, boolean found) throws Exception {
-      Optional<WorkflowResult> run = arazzoRunService.launchRun(document, "listThenReadFirst", Map.of(), null);
+      Optional<WorkflowResult> run = workflowRunnerService.launchRun(document, "listThenReadFirst", Map.of(), null);
 
       assertEquals(found, run.isPresent());
       assertEquals(found ? 1 : 0, minion.requests().size());
    }
 
    private WorkflowResult launchReadThenRepriceAgainstPastryApp() throws WorkflowRunRefusedException {
-      return arazzoRunService
+      return workflowRunnerService
             .launchRun(PASTRY_SCENARIOS, "readThenReprice", values("pastry", "Eclair Cafe", "newPrice", 2.6), null,
                   new WorkflowRunImplementations(Map.of("pastryApi", PASTRY_APP), null), false)
             .orElseThrow();

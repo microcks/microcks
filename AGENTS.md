@@ -32,7 +32,7 @@ Microcks is a Java/Spring Boot backend with an Angular frontend.
   `WorkflowModel`, like `McpSchema`. What does not depend on the format is `Workflow*` too, in
   `io.microcks.{service,web}.workflow` (runs, history, sessions, Mock URL, controllers, DTOs, and the views built for
   the REST API in `io.microcks.service.workflow.view`). Only code that reads Arazzo (the `artifact-arazzo` kernel, the
-  `ArazzoMetadata` and `ArazzoExamples` kinds) or talks to the Arazzo minion stays `Arazzo*` in
+  `WorkflowMetadata` and `WorkflowExamples` kinds) or talks to the Arazzo minion stays `Arazzo*` in
   `io.microcks.{service,web}.arazzo`; tests mirrored. Reading Arazzo belongs to
   `artifacts/artifact-arazzo`, which depends on Jackson only (an ArchUnit test enforces it). Playing a run belongs to
   `minions/workflow`. See the Arazzo section of @ARCHITECTURE.md.
@@ -46,13 +46,13 @@ Microcks is a Java/Spring Boot backend with an Angular frontend.
   `workflow.sessions.*`, `microcks-workflow-*`).
 - **App ↔ minion contract.** A change to the run request or to the reports changes `arazzo-minion-contract.json` and
   `ArazzoMinionContractTest` on both sides, in the same commit.
-- **Artifacts.** `ArazzoMetadata` (source links) and `ArazzoExamples` (expected runs) are Microcks kinds detected by
+- **Artifacts.** `WorkflowMetadata` (source links) and `WorkflowExamples` (expected runs) are Microcks kinds detected by
   their `kind`, like `APIMetadata` and `APIExamples`; keep their JSON Schemas in `api/` in sync.
 - **Storage.** Store a workflow like Microcks stores an API: the deduced model in `workflowDocument` (steps, linked
   `sources`), the raw contract in `workflowResource`, one `workflowExample` per example. Never put the raw content in
   the document; a step keeps what sessions need (parameters, body replacements, outputs, as opaque expressions), so
   the session hot path never reads the raw contract. Deleting a document deletes all of these, its runs and its
-  sessions (`WorkflowDocumentDeletionService`): a new collection keyed by `documentId` is deleted there too.
+  sessions (`WorkflowDocumentService.deleteDocument`): a new collection keyed by `documentId` is deleted there too.
 - **Web UI.** A feature whose backend is not there yet is shown disabled, not hidden, through
   `lib/workflows/availability.ts`; flip `PORTED[feature]` when it lands. Demo (placeholder) data keeps its behaviour.
 - **Tests.** One test per observable behaviour. The minion's integration tests (`*IT`) need Docker (`-Pit`); the app's
