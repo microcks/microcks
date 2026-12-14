@@ -15,10 +15,16 @@
  */
 package io.microcks.web;
 
+import io.microcks.domain.Service;
+import io.microcks.repository.ResourceRepository;
+
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.RestAssured;
+import jakarta.inject.Inject;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Test case for the artifact download endpoint.
@@ -26,6 +32,9 @@ import org.junit.jupiter.api.Test;
  */
 @QuarkusTest
 public class UploadArtifactControllerIT extends AbstractBaseIT {
+
+   @Inject
+   ResourceRepository resourceRepository;
 
    @Test
    public void shouldNotCreateWhenUrlIsEmpty() {
@@ -37,6 +46,11 @@ public class UploadArtifactControllerIT extends AbstractBaseIT {
       String apiPastry = "https://raw.githubusercontent.com/microcks/microcks/master/samples/APIPastry-openapi.yaml";
       RestAssured.given().queryParam("url", apiPastry).when().post("/api/artifact/download").then().statusCode(201)
             .body("name", Matchers.is("API Pastry - 2.0:2.0.0"));
+
+      // The resources of a downloaded API keep the URL they come from as source artifact.
+      Service service = serviceRepository.findByNameAndVersion("API Pastry - 2.0", "2.0.0");
+      assertTrue(resourceRepository.findByServiceId(service.getId()).stream()
+            .anyMatch(resource -> apiPastry.equals(resource.getSourceArtifact())));
    }
 
    @Test

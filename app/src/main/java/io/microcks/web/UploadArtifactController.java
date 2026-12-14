@@ -25,7 +25,6 @@ import io.microcks.service.workflow.WorkflowDocumentService;
 import io.microcks.util.HTTPDownloader;
 import io.microcks.artifact.MockRepositoryImportException;
 import io.microcks.util.ReferenceResolver;
-import io.microcks.util.RelativeReferenceURLBuilder;
 import io.microcks.util.RelativeReferenceURLBuilderFactory;
 import io.microcks.util.SafeLogger;
 import io.microcks.util.SimpleReferenceURLBuilder;
@@ -47,6 +46,7 @@ import jakarta.ws.rs.core.Response;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.Paths;
@@ -107,13 +107,12 @@ public class UploadArtifactController {
             HTTPDownloader.FileAndHeaders fileAndHeaders = HTTPDownloader.handleHTTPDownloadToFileAndHeaders(url,
                   secret, true);
             localFile = fileAndHeaders.getLocalFile();
-            RelativeReferenceURLBuilder referenceURLBuilder = RelativeReferenceURLBuilderFactory
-                  .getRelativeReferenceURLBuilder(fileAndHeaders.getResponseHeaders());
-            String artifactName = referenceURLBuilder.getFileName(url, fileAndHeaders.getResponseHeaders());
-            ReferenceResolver referenceResolver = new ReferenceResolver(url, secret, true, referenceURLBuilder);
+            ReferenceResolver referenceResolver = new ReferenceResolver(url, secret, true,
+                  RelativeReferenceURLBuilderFactory
+                        .getRelativeReferenceURLBuilder(fileAndHeaders.getResponseHeaders()));
 
             Optional<WorkflowDocument> workflowArtifact = workflowDocumentService.importWorkflowDefinition(localFile,
-                  referenceResolver, new ArtifactInfo(artifactName, mainArtifact));
+                  referenceResolver, new ArtifactInfo(fileNameOf(url), mainArtifact));
             if (workflowArtifact.isPresent()) {
                WorkflowDocument document = workflowArtifact.get();
                return Response.status(Response.Status.CREATED)
@@ -122,7 +121,7 @@ public class UploadArtifactController {
 
             // Now try importing services.
             services = serviceService.importServiceDefinition(localFile, referenceResolver,
-                  new ArtifactInfo(artifactName, mainArtifact));
+                  new ArtifactInfo(url, mainArtifact));
          } catch (IOException ioe) {
             log.error("Exception while retrieving remote item {}", url, ioe);
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
@@ -204,6 +203,15 @@ public class UploadArtifactController {
          }
       }
       return Response.status(Response.Status.NO_CONTENT).build();
+   }
+
+   /**
+    * @param url The URL an artifact is downloaded from
+    * @return The name of the downloaded file: the last segment of the path of the URL, decoded, without the query
+    */
+   static String fileNameOf(String url) {
+      String path = URI.create(url).getPath();
+      return path.substring(path.lastIndexOf('/') + 1);
    }
 
    private ReferenceResolver getDefaultReferenceResolver(String fileName) {
