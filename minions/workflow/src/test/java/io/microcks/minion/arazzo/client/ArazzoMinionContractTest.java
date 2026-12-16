@@ -15,7 +15,6 @@
  */
 package io.microcks.minion.arazzo.client;
 
-import io.microcks.minion.arazzo.client.dto.RunOutcomeDTO;
 import io.microcks.minion.arazzo.client.dto.RunRequestDTO;
 import io.microcks.minion.arazzo.client.dto.StepReportDTO;
 import io.microcks.minion.arazzo.runner.CriterionResult;
@@ -197,8 +196,8 @@ class ArazzoMinionContractTest {
 
    @Test
    void theEndOfARunIsReportedAsMicrocksReadsIt() throws IOException {
-      assertEquals(contract().get("runOutcome"), written(
-            RunOutcomeDTO.from(new RunOutcome(RunStatus.SUCCESS, outputs("before", 2.5, "after", 2.6), 16, null))));
+      assertEquals(contract().get("runOutcome"),
+            written(new RunOutcome(RunStatus.SUCCESS, outputs("before", 2.5, "after", 2.6), 16, null)));
    }
 
    @Test
@@ -212,7 +211,7 @@ class ArazzoMinionContractTest {
       reporter.runEnded(new RunOutcome(RunStatus.FAILURE, Map.of(), 5, null));
 
       assertEquals(List.of("6719f0c2a1b2c3d4e5f60718 " + StepReportDTO.from(notRun),
-            "6719f0c2a1b2c3d4e5f60718 " + new RunOutcomeDTO("FAILURE", Map.of(), 5, null)), reports);
+            "6719f0c2a1b2c3d4e5f60718 " + new RunOutcome(RunStatus.FAILURE, Map.of(), 5, null)), reports);
    }
 
    private static Map<String, Object> outputs(String name, Object value, String otherName, Object otherValue) {
