@@ -36,14 +36,18 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Helper class for compiling Protobuf schema resources (referenced by AsyncAPI messages payloads) into binary
- * descriptor resources that can be used to encode, decode and validate Protobuf messages without generated classes.
+ * Helper class for compiling Protobuf schemas into binary descriptor sets with protoc. It is shared by the gRPC
+ * importer and by AsyncAPI importers (for messages payloads), so descriptors can be used to encode, decode and validate
+ * Protobuf messages without generated classes.
  * @author pbvittal
  */
 public class ProtobufSchemaCompiler {
 
    /** A simple logger for diagnostic messages. */
    private static final Logger log = LoggerFactory.getLogger(ProtobufSchemaCompiler.class);
+
+   /** The protoc version used for all Protobuf compilations. */
+   private static final String PROTOC_VERSION = "-v3.21.8";
 
    private ProtobufSchemaCompiler() {
       // Private constructor to hide the implicit public one.
@@ -76,6 +80,28 @@ public class ProtobufSchemaCompiler {
       return results;
    }
 
+   /**
+    * Compile a proto file into a binary descriptor set using protoc. This is the single place where protoc is invoked
+    * and is shared by the gRPC and AsyncAPI importers. Google well-known types are always available; other imports must
+    * already be present under protoDirectory.
+    * @param protoDirectory The root directory used as protoc proto_path
+    * @param protoFileName  The proto file name, relative to protoDirectory
+    * @param descriptorFile The file where the binary descriptor set will be written
+    * @return The parsed descriptor set
+    * @throws IOException          if protoc fails or does not produce a valid descriptor set
+    * @throws InterruptedException if protoc execution is interrupted
+    */
+   public static DescriptorProtos.FileDescriptorSet compileDescriptorSet(String protoDirectory, String protoFileName,
+         Path descriptorFile) throws IOException, InterruptedException {
+      String[] args = { PROTOC_VERSION, "--include_std_types", "--include_imports", "--proto_path=" + protoDirectory,
+            "--descriptor_set_out=" + descriptorFile, protoFileName };
+      int exitCode = Protoc.runProtoc(args);
+      if (exitCode != 0 || !Files.exists(descriptorFile)) {
+         throw new IOException("protoc exited with code " + exitCode);
+      }
+      return DescriptorProtos.FileDescriptorSet.parseFrom(Files.readAllBytes(descriptorFile));
+   }
+
    private static Resource compileDescriptorResource(Resource protoSchema) throws IOException, InterruptedException {
       Path protoDirectory = Files.createTempDirectory("microcks-protobuf-");
       try {
@@ -83,16 +109,8 @@ public class ProtobufSchemaCompiler {
          Files.writeString(protoDirectory.resolve(protoFileName), protoSchema.getContent(), StandardCharsets.UTF_8);
          Path descriptorFile = protoDirectory.resolve(protoFileName + ProtobufUtil.DESCRIPTOR_RESOURCE_SUFFIX);
 
-         String[] args = { "-v3.21.8", "--include_std_types", "--include_imports", "--proto_path=" + protoDirectory,
-               "--descriptor_set_out=" + descriptorFile, protoFileName };
-         int exitCode = Protoc.runProtoc(args);
-         if (exitCode != 0 || !Files.exists(descriptorFile)) {
-            throw new IOException("protoc exited with code " + exitCode);
-         }
-
+         compileDescriptorSet(protoDirectory.toString(), protoFileName, descriptorFile);
          byte[] descriptorBytes = Files.readAllBytes(descriptorFile);
-         // Check this is a valid descriptor set before storing it.
-         DescriptorProtos.FileDescriptorSet.parseFrom(descriptorBytes);
 
          Resource descriptorResource = new Resource();
          descriptorResource.setName(protoSchema.getName() + ProtobufUtil.DESCRIPTOR_RESOURCE_SUFFIX);

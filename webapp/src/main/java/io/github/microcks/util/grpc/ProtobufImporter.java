@@ -25,8 +25,8 @@ import io.github.microcks.util.DispatchStyles;
 import io.github.microcks.util.MockRepositoryImportException;
 import io.github.microcks.util.MockRepositoryImporter;
 import io.github.microcks.util.ReferenceResolver;
+import io.github.microcks.util.protobuf.ProtobufSchemaCompiler;
 
-import com.github.os72.protocjar.Protoc;
 import com.google.protobuf.DescriptorProtos;
 import com.google.protobuf.Descriptors;
 
@@ -35,7 +35,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
@@ -116,10 +115,6 @@ public class ProtobufImporter implements MockRepositoryImporter {
          protoFileName = protoFile.getName();
       }
 
-      // Prepare protoc arguments.
-      String[] args = { "-v3.21.8", "--include_std_types", "--include_imports", "--proto_path=" + protoDirectory,
-            "--descriptor_set_out=" + protoDirectory + "/" + protoFileName + BINARY_DESCRIPTOR_EXT, protoFileName };
-
       // Track resolved imports (must be cleanup after success of failure).
       List<File> resolvedImportsLocalFiles = null;
       try {
@@ -134,13 +129,8 @@ public class ProtobufImporter implements MockRepositoryImporter {
             resolveAndPrepareRemoteImports(protoPath, resolvedImportsLocalFiles, rootBaseUrl);
          }
 
-         // Run Protoc.
-         Protoc.runProtoc(args);
-
-         File protoFileB = new File(protoDirectory, protoFileName + BINARY_DESCRIPTOR_EXT);
-         try (var is = new FileInputStream(protoFileB)) {
-            fds = DescriptorProtos.FileDescriptorSet.parseFrom(is);
-         }
+         fds = ProtobufSchemaCompiler.compileDescriptorSet(protoDirectory, protoFileName,
+               Path.of(protoDirectory, protoFileName + BINARY_DESCRIPTOR_EXT));
       } catch (InterruptedException ie) {
          log.error("Protobuf schema compilation has been interrupted on {}", protoFilePath);
          Thread.currentThread().interrupt();
