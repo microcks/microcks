@@ -36,7 +36,7 @@ import java.util.function.Consumer;
  * when told to.
  * @author SebastienDegodez
  */
-public class RecordingMinionClient extends ArazzoMinionClient {
+public class RecordingMinionClient {
 
    private static final ObjectMapper OBJECT_MAPPER = ObjectMapperFactory.getJsonObjectMapper();
    private static final HttpServer SERVER = startServer();
@@ -78,15 +78,6 @@ public class RecordingMinionClient extends ArazzoMinionClient {
       System.setProperty("workflow-minion.url", url());
    }
 
-   @Override
-   public void launch(WorkflowRunRequest request) throws ArazzoMinionException {
-      if (failureMessage != null) {
-         throw new ArazzoMinionException(failureMessage, null);
-      }
-      REQUESTS.add(request);
-      play.accept(request);
-   }
-
    /** Clears runs, play callback and configured refusal. */
    public void reset() {
       REQUESTS.clear();
@@ -106,7 +97,7 @@ public class RecordingMinionClient extends ArazzoMinionClient {
    }
 
    /** Every run handed from now on is not received, for this reason. */
-   public void failWith(ArazzoMinionException failure) {
-      failureMessage = failure.getMessage();
+   public void failWith(String message) {
+      failureMessage = message;
    }
 }

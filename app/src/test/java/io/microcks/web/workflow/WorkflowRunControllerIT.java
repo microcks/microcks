@@ -22,10 +22,7 @@ import io.microcks.testsupport.http.MediaType;
 import io.microcks.testsupport.http.ResponseEntity;
 import jakarta.inject.Inject;
 import io.quarkus.test.junit.QuarkusTest;
-import io.microcks.service.arazzo.HttpArazzoMinionClient;
-import io.microcks.service.arazzo.ArazzoMinionClient;
 import org.junit.jupiter.api.BeforeEach;
-import io.quarkus.test.junit.QuarkusMock;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -70,7 +67,7 @@ class WorkflowRunControllerIT extends AbstractBaseIT {
    /** The runs are handed to the minion at its URL, as configured with workflow-minion.url. */
    @BeforeEach
    void handTheRunsToTheMinionAtItsUrl() {
-      QuarkusMock.installMockForType(new HttpArazzoMinionClient(MINION.url()), ArazzoMinionClient.class);
+      System.setProperty("workflow-minion.url", MINION.url());
    }
 
    @AfterEach

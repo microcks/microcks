@@ -25,7 +25,6 @@ import io.microcks.service.ServiceService;
 import jakarta.inject.Inject;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.BeforeEach;
-import io.quarkus.test.junit.QuarkusMock;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.Header;
 import io.microcks.domain.Request;
@@ -107,7 +106,6 @@ class ArazzoRunTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
    @Test
@@ -455,7 +453,7 @@ class ArazzoRunTest {
    @Test
    void aRunTheMinionDoesNotReceiveFailsWithTheReason() throws Exception {
       WorkflowDocument document = pastryScenariosAreImportedAndLinked("pastry-scenarios.arazzo.yaml");
-      minion.failWith(new ArazzoMinionException("The Arazzo minion cannot be reached at http://localhost:8082", null));
+      minion.failWith("The Arazzo minion cannot be reached at http://localhost:8082");
       Date before = new Date();
 
       WorkflowResult run = launch(document, "listThenReadFirst", Map.of(), 10000L);

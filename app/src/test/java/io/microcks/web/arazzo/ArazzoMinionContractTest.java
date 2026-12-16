@@ -15,6 +15,7 @@
  */
 package io.microcks.web.arazzo;
 
+import io.microcks.artifact.workflow.arazzo.HttpArazzoMinionClient;
 import io.microcks.domain.Header;
 import io.microcks.domain.Request;
 import io.microcks.domain.Response;
@@ -25,8 +26,7 @@ import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepStatus;
-import io.microcks.service.arazzo.ArazzoMinionException;
-import io.microcks.service.arazzo.HttpArazzoMinionClient;
+import io.microcks.test.workflow.WorkflowRunException;
 import io.microcks.test.workflow.WorkflowRunRequest;
 import io.microcks.web.arazzo.dto.ArazzoRunOutcomeDTO;
 import io.microcks.web.arazzo.dto.ArazzoStepReportDTO;
@@ -90,11 +90,11 @@ public class ArazzoMinionContractTest {
    void aRunTheMinionDoesNotAcceptIsNotReceived() {
       minion.answer(500);
 
-      ArazzoMinionException notReceived = assertThrows(ArazzoMinionException.class,
+      WorkflowRunException notReceived = assertThrows(WorkflowRunException.class,
             () -> new HttpArazzoMinionClient(minion.url()).launch(new WorkflowRunRequest("6719f0c2a1b2c3d4e5f60718",
                   "readThenReprice", "arazzo: 1.0.1", Map.of(), Map.of(), 10000)));
 
-      assertEquals("The Arazzo minion at " + minion.url() + " did not receive the run", notReceived.getMessage());
+      assertEquals("The workflow minion at " + minion.url() + " did not receive the run", notReceived.getMessage());
    }
 
    @Test

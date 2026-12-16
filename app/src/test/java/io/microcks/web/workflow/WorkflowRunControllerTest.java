@@ -18,9 +18,7 @@ package io.microcks.web.workflow;
 import jakarta.ws.rs.core.Response;
 import jakarta.inject.Inject;
 import io.quarkus.test.junit.QuarkusTest;
-import io.microcks.service.arazzo.ArazzoMinionClient;
 import org.junit.jupiter.api.BeforeEach;
-import io.quarkus.test.junit.QuarkusMock;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowRunStatus;
@@ -62,7 +60,6 @@ class WorkflowRunControllerTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
    private static final String FIXTURES = "/io/microcks/service/arazzo/";

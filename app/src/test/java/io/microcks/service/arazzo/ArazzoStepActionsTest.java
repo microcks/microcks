@@ -23,7 +23,6 @@ import io.microcks.service.ArtifactInfo;
 import io.microcks.service.MessageService;
 import io.microcks.service.ServiceService;
 import org.junit.jupiter.api.BeforeEach;
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
@@ -90,7 +89,6 @@ class ArazzoStepActionsTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
    }
 
    /** AC-01, AC-06: the demo of the story is imported, and its workflows can run against the stateful mock. */

@@ -22,11 +22,8 @@ import io.microcks.util.tracing.CommonEvents;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
-import io.microcks.service.arazzo.ArazzoMinionClient;
-import io.microcks.service.arazzo.HttpArazzoMinionClient;
 import io.microcks.testsupport.http.HttpEntity;
 import io.microcks.testsupport.http.HttpHeaders;
 import io.microcks.testsupport.http.MediaType;
@@ -67,7 +64,7 @@ class ArazzoLiveTracesIT extends AbstractBaseIT {
 
    @BeforeEach
    void startTheMinionAgainstThisWebapp() throws Exception {
-      QuarkusMock.installMockForType(new HttpArazzoMinionClient(MINION.url()), ArazzoMinionClient.class);
+      System.setProperty("workflow-minion.url", MINION.url());
       if (!MINION.isStarted()) {
          MINION.start(getServerUrl());
       }
