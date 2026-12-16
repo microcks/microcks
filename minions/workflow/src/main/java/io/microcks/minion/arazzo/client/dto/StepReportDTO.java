@@ -15,6 +15,9 @@
  */
 package io.microcks.minion.arazzo.client.dto;
 
+import io.microcks.minion.arazzo.runner.CriterionResult;
+import io.microcks.minion.arazzo.runner.ParameterValue;
+import io.microcks.minion.arazzo.runner.StepOperation;
 import io.microcks.minion.arazzo.runner.StepResult;
 
 import java.util.List;
@@ -37,31 +40,22 @@ import java.util.Map;
  * @param outputOrigins The runtime expression each of its outputs came from, by output name
  * @author SebastienDegodez
  */
-public record StepReportDTO(int index, String stepId, StepOperationDTO operation, String status, Integer statusCode,
-      long elapsedTime, List<CriterionDTO> criteria, Map<String, Object> outputs, RequestDTO request,
-      ResponseDTO response, String message, List<ParameterDTO> parameters, Map<String, String> outputOrigins) {
+public record StepReportDTO(int index, String stepId, StepOperation operation, String status, Integer statusCode,
+      long elapsedTime, List<CriterionResult> criteria, Map<String, Object> outputs, RequestDTO request,
+      ResponseDTO response, String message, List<ParameterValue> parameters, Map<String, String> outputOrigins) {
 
    /**
     * @param step A step of a run, as it ended
     * @return Its report
     */
    public static StepReportDTO from(StepResult step) {
-      return new StepReportDTO(step.index(), step.stepId(),
-            new StepOperationDTO(step.operation().sourceName(), step.operation().operationId(),
-                  step.operation().method(), step.operation().path()),
-            step.status().name(), step.statusCode(), step.elapsedTime(),
-            step.criteria().stream().map(criterion -> new CriterionDTO(criterion.condition(),
-                  criterion.values().stream().map(value -> new ExpressionValueDTO(value.expression(), value.value()))
-                        .toList(),
-                  criterion.held())).toList(),
-            step.outputs(),
+      return new StepReportDTO(step.index(), step.stepId(), step.operation(), step.status().name(), step.statusCode(),
+            step.elapsedTime(), step.criteria(), step.outputs(),
             step.request() == null ? null
                   : new RequestDTO(step.request().method(), step.request().uri().toString(), step.request().headers(),
                         step.request().body()),
             step.response() == null ? null
                   : new ResponseDTO(step.response().status(), step.response().headers(), step.response().body()),
-            step.message(), step.parameters().stream().map(parameter -> new ParameterDTO(parameter.name(),
-                  parameter.in(), parameter.value(), parameter.expression())).toList(),
-            step.outputOrigins());
+            step.message(), step.parameters(), step.outputOrigins());
    }
 }
