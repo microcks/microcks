@@ -32,8 +32,8 @@
     <multi-project.rootdir>../..</multi-project.rootdir>
     <java.version>25</java.version>
     <json-schema-validator.version>1.5.9</json-schema-validator.version>
-    <avro.version>1.12.1</avro.version>
     <protobuf.version>4.36.2</protobuf.version>
+    <avro.version>1.12.2</avro.version>
     <mockito.version>5.20.0</mockito.version>
   </properties>
 

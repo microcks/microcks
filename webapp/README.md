@@ -1,7 +1,7 @@
 ## Setup
 
 For development purposes, frontend GUI and backend APIs have been separated and runs onto 2 different runtime servers.
-* Frontend is an Angular 8 application served by `ng serve` with livereload enabled,
+* Frontend is an Angular 21 application served by `ng serve` with livereload enabled,
 * Backend is a Spring Boot application served by Boot internal server
 
 To run the dependencies we rely on ([MongoDB](https://mongodb.com) and [Keycloak](https://keycloak.org))
@@ -10,8 +10,8 @@ repository root that pull the correct versions and auto-configure them.
 
 ### Pre-requisites
 
-* NodeJS (version >= 16.0) and associated tools : NPM and ng-cli (`npm i -g @angular/cli`)
-* Java Development Kit (version >= 17) and [Apache Maven](https://maven.apache.org) (version >= 3.5)
+* NodeJS (version 20.19+, 22.12+ or 24+) and associated tools : NPM and ng-cli (`npm i -g @angular/cli`)
+* Java Development Kit (version >= 25) and [Apache Maven](https://maven.apache.org) (version >= 3.5)
 
 ### Start dependencies
 
@@ -31,7 +31,7 @@ If you need Keycloak, open a second terminal and run:
 
 ```shell
 $ cd dev
-$ ./start-keycloak.sh
+$ ./start-keycloak-docker.sh
 # or ./start-keycloak-podman.sh if you prefer Podman
 ```
 
