@@ -15,6 +15,7 @@
  */
 package io.microcks.service.arazzo;
 
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepParameter;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStep;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.service.workflow.view.WorkflowApiUsage;
@@ -181,7 +182,7 @@ public class ArazzoWorkflowService {
       return new WorkflowDetail.Step(step.stepId(), step.description(),
             WorkflowDocumentService.operationOf(WorkflowDocumentService.declaredOf(step.call()), sources),
             step.parameters().stream()
-                  .map(parameter -> new WorkflowDetail.Parameter(parameter.name(), parameter.in(), parameter.value()))
+                  .map(parameter -> new WorkflowStepParameter(parameter.name(), parameter.in(), parameter.value()))
                   .toList(),
             requestBody(step.requestBody()), criteria(step.successCriteria()), step.outputs(),
             actions(step.onSuccess()), actions(step.onFailure()), messaging(step.messaging()),
