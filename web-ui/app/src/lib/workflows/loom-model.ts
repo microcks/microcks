@@ -184,7 +184,7 @@ function checksOf(result: StepResult | undefined, validate: boolean, run?: Workf
 }
 
 /** "$response.body#/status == 'available'" → "status == 'available'". */
-export const shortCriteria = (text: string) => text.replace(/\$response\.body#\//g, '');
+const shortCriteria = (text: string) => text.replace(/\$response\.body#\//g, '');
 
 function actionsOf(step: Step, result: StepResult | undefined, run: WorkflowRun | undefined): LoomAction[] {
   const ran = result !== undefined && result.status !== 'not-run';
@@ -346,12 +346,6 @@ export function runPick(run: Pick<WorkflowRun, 'number' | 'origin' | 'target' | 
               ? 'Mocks · scenario'
               : 'Mocks';
   return { label: `#${run.number}`, target };
-}
-
-/** Label of a run in pickers: "#14 · Implementations". */
-export function runPickLabel(run: Pick<WorkflowRun, 'number' | 'origin' | 'target' | 'options'>): string {
-  const { label, target } = runPick(run);
-  return `${label} · ${target}`;
 }
 
 export { actionLabel };

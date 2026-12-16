@@ -116,7 +116,7 @@ export function layoutLoom(steps: LoomStep[], sources: LoomSource[] = []): LoomL
 }
 
 /** Width, in grid units, of the inputs and outputs columns (a step column is 1 unit). */
-export const IO_UNITS = 0.9;
+const IO_UNITS = 0.9;
 
 export interface LoomGrid {
   /** Step columns (at least 1). */

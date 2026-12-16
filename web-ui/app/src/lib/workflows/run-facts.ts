@@ -65,7 +65,7 @@ export function runSummary(run: WorkflowRun, workflow: Workflow, when: string, s
 }
 
 /** The URL a step called in a run, with its parameters resolved ("…/pastries/Eclair%20Cafe", "…/pastries?size=M"). */
-export function calledUrl(step: Step, result: StepResult | undefined, run: WorkflowRun | undefined, override?: Record<string, string>): string | undefined {
+function calledUrl(step: Step, result: StepResult | undefined, run: WorkflowRun | undefined, override?: Record<string, string>): string | undefined {
   const url = result?.request?.url;
   if (!url) return undefined;
   const prefix = step.path.split('/{')[0] ?? step.path;

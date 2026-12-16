@@ -8,7 +8,7 @@ import { stoppedStep } from '#lib/workflows/describe.js';
  */
 
 /** The base URL shown as an example in validation messages. */
-export const EXAMPLE_BASE_URL = 'https://api.example.com';
+const EXAMPLE_BASE_URL = 'https://api.example.com';
 
 export type RunTargetKind = 'mocks' | 'implementations' | 'mixed';
 export type Where = 'mock' | 'implementation';

@@ -1,4 +1,3 @@
-import type { Criterion } from './types.js';
 
 /**
  * Values a runtime expression can read. Every field is optional: an expression that
@@ -59,64 +58,3 @@ export function resolveExpression(expression: string, ctx: EvaluationContext): u
   return undefined;
 }
 
-export interface CriterionEvaluation {
-  held: boolean;
-  kind: 'simple' | 'regex';
-  /** Human readable evaluation, e.g. `$statusCode = 200`. */
-  evaluation: string;
-}
-
-const SIMPLE = /^(\S+)\s*(==|!=|<=|>=|<|>)\s*(.+)$/;
-
-function show(value: unknown): string {
-  return value === undefined ? 'undefined' : JSON.stringify(value);
-}
-
-/**
- * Evaluates a success criterion.
- * - simple: `<expression> <op> <literal|expression>` with `==`, `!=`, `<`, `>` (and `<=`, `>=`).
- *   A condition without an operator holds when its expression is truthy.
- * - regex: the `context` expression is converted to a string and tested against `condition`.
- */
-export function evaluateCriterion(criterion: Criterion, ctx: EvaluationContext): CriterionEvaluation {
-  if (criterion.type === 'regex') {
-    const actual = resolveExpression(criterion.context, ctx);
-    let held = false;
-    try {
-      held = actual !== undefined && new RegExp(criterion.condition).test(String(actual));
-    } catch {
-      held = false;
-    }
-    return { held, kind: 'regex', evaluation: `${criterion.context} = ${show(actual)}` };
-  }
-
-  const match = SIMPLE.exec(criterion.condition.trim());
-  if (!match) {
-    const actual = resolveExpression(criterion.condition, ctx);
-    return { held: Boolean(actual), kind: 'simple', evaluation: `${criterion.condition} = ${show(actual)}` };
-  }
-  const [, lhs, op, rhsText] = match as unknown as [string, string, string, string];
-  const actual = resolveExpression(lhs, ctx);
-  const expected = resolveExpression(rhsText, ctx);
-  let held: boolean;
-  switch (op) {
-    case '==':
-      held = actual === expected;
-      break;
-    case '!=':
-      held = actual !== expected;
-      break;
-    default: {
-      held =
-        typeof actual === 'number' &&
-        typeof expected === 'number' &&
-        (op === '<' ? actual < expected : op === '>' ? actual > expected : op === '<=' ? actual <= expected : actual >= expected);
-    }
-  }
-  return { held, kind: 'simple', evaluation: `${lhs} = ${show(actual)}` };
-}
-
-/** True when every criterion holds (an empty list holds). */
-export function allCriteriaHold(criteria: readonly Criterion[], ctx: EvaluationContext): boolean {
-  return criteria.every((c) => evaluateCriterion(c, ctx).held);
-}
