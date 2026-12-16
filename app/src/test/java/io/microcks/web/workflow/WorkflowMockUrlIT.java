@@ -23,6 +23,7 @@ import io.microcks.testsupport.http.HttpMethod;
 import io.microcks.testsupport.http.MediaType;
 import io.microcks.testsupport.http.ResponseEntity;
 import io.microcks.web.AbstractBaseIT;
+import io.microcks.service.workflow.WorkflowRunnerService;
 import io.microcks.web.arazzo.ArazzoMinionProcess;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -49,6 +50,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @QuarkusTest
 class WorkflowMockUrlIT extends AbstractBaseIT {
 
+   @Inject
+   WorkflowRunnerService workflowRunnerService;
+
    private static final String FIXTURES = "target/test-classes/io/microcks/service/arazzo/";
    private static final String PASTRY_SCENARIOS = "/workflow/API+Pastry+scenarios/1.0.0/";
    private static final ArazzoMinionProcess MINION = new ArazzoMinionProcess();
@@ -63,7 +67,7 @@ class WorkflowMockUrlIT extends AbstractBaseIT {
 
    @BeforeEach
    void pastryScenariosAreUploadedAndLinked() throws Exception {
-      System.setProperty("workflow-minion.url", MINION.url());
+      workflowRunnerService.setWorkflowMinionUrl(MINION.url());
       if (!MINION.isStarted()) {
          MINION.start(getServerUrl());
       }

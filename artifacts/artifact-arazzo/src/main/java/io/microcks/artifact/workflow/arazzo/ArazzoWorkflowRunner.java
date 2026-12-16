@@ -38,8 +38,6 @@ public class ArazzoWorkflowRunner implements WorkflowRunner {
 
    private static final String NOT_AN_ARAZZO_DOCUMENT = "Not an Arazzo document: it declares no arazzo version";
 
-   private String workflowMinionUrl;
-
    @Override
    public void checkRunnable(String workflowDocument, String workflowId) throws WorkflowRunException {
       JsonNode parsed = parse(workflowDocument);
@@ -57,16 +55,12 @@ public class ArazzoWorkflowRunner implements WorkflowRunner {
    }
 
    @Override
-   public void setWorkflowMinionUrl(String workflowMinionUrl) {
-      this.workflowMinionUrl = workflowMinionUrl;
-   }
-
-   @Override
    public void launch(WorkflowRunnerContext context) throws WorkflowRunException {
       checkRunnable(context.workflowDocument(), context.workflowId());
       WorkflowRunRequest request = new WorkflowRunRequest(context.runId(), context.workflowId(),
             context.workflowDocument(), context.inputs(), context.sources(), context.timeoutMS(), context.secret(),
             context.validateSchema());
+      String workflowMinionUrl = context.workflowMinionUrl();
       if (workflowMinionUrl == null || workflowMinionUrl.isBlank()) {
          throw new WorkflowRunException("Workflow minion URL is missing");
       }

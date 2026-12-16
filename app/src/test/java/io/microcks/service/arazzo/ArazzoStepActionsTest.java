@@ -89,6 +89,7 @@ class ArazzoStepActionsTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    /** AC-01, AC-06: the demo of the story is imported, and its workflows can run against the stateful mock. */

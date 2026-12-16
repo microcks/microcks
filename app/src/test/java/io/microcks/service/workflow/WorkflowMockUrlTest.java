@@ -102,6 +102,7 @@ class WorkflowMockUrlTest {
    @BeforeEach
    void pastryScenariosAreImportedAndLinked() throws Exception {
       minion.reset();
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
       File contract = new File(WorkflowMockUrlTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));

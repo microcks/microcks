@@ -99,6 +99,7 @@ class ArazzoStepDependenciesTest {
    @BeforeEach
    void handTheRunsToTheRecordingMinion() {
       minion.reset();
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    /** AC-01: an Arazzo 1.1 workflow whose steps declare dependsOn is imported, and can run. */

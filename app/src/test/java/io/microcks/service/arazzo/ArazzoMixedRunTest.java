@@ -89,6 +89,7 @@ class ArazzoMixedRunTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    @Test

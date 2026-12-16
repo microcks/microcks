@@ -96,6 +96,7 @@ class WorkflowMockCoherenceTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    @Test

@@ -316,10 +316,9 @@ public class WorkflowRunnerService {
       run.setOrigin(origin);
       WorkflowResult launched = workflowResultRepository.saveNumbered(run);
       try {
-         runner.setWorkflowMinionUrl(configuredWorkflowMinionUrl());
          runner.launch(new WorkflowRunnerContext(launched.getId(), workflowId, workflowContent, givenInputs,
                targets(reached, baseUrls, validateSchema), launched.getTimeout(), authorizationOf(secret),
-               validateSchema));
+               validateSchema, workflowMinionUrl));
       } catch (WorkflowRunException wre) {
          log.warn("Run {} of workflow {} was not handed to the Arazzo minion: {} ({})", launched.getId(), workflowId,
                wre.getMessage(), wre.getCause() == null ? "no cause" : wre.getCause().toString());
@@ -334,12 +333,6 @@ public class WorkflowRunnerService {
    /** For tests that need to point launches to a dedicated workflow minion endpoint. */
    public void setWorkflowMinionUrl(String workflowMinionUrl) {
       this.workflowMinionUrl = workflowMinionUrl;
-   }
-
-   /** The workflow minion URL, with a test-time override through the workflow-minion.url system property. */
-   private String configuredWorkflowMinionUrl() {
-      String overridden = System.getProperty("workflow-minion.url");
-      return overridden == null || overridden.isBlank() ? workflowMinionUrl : overridden;
    }
 
    /** The runner handling the format of this document. */

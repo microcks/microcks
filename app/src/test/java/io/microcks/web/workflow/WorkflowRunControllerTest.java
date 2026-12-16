@@ -60,6 +60,7 @@ class WorkflowRunControllerTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    private static final String FIXTURES = "/io/microcks/service/arazzo/";

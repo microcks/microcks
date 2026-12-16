@@ -102,6 +102,7 @@ class ArazzoAsyncStepsTest {
    @BeforeEach
    void handTheRunsToTheRecordingMinion() {
       minion.reset();
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    /** Serves the contract example named by the {@code example} query parameter, whatever the path. */

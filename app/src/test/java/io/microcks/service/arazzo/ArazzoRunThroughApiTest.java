@@ -90,6 +90,7 @@ class ArazzoRunThroughApiTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    @BeforeEach

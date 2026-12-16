@@ -74,16 +74,11 @@ public class RecordingMinionClient {
       return "http://localhost:" + SERVER.getAddress().getPort();
    }
 
-   public RecordingMinionClient() {
-      System.setProperty("workflow-minion.url", url());
-   }
-
    /** Clears runs, play callback and configured refusal. */
    public void reset() {
       REQUESTS.clear();
       failureMessage = null;
       play = request -> {};
-      System.setProperty("workflow-minion.url", url());
    }
 
    /** Every run handed from now on is played this way, reporting its steps and outcome as the minion does. */

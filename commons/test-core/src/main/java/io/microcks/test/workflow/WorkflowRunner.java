@@ -30,14 +30,6 @@ public interface WorkflowRunner {
    void checkRunnable(String workflowDocument, String workflowId) throws WorkflowRunException;
 
    /**
-    * Sets the base URL of the workflow minion this runner launches runs to.
-    * @param workflowMinionUrl The workflow minion base URL
-    */
-   default void setWorkflowMinionUrl(String workflowMinionUrl) {
-      // Optional for implementations that do not launch through the workflow minion.
-   }
-
-   /**
     * Builds the run request and hands it to the workflow minion.
     * @param context What the runner needs to build and launch the request
     * @throws WorkflowRunException if the request cannot be prepared or launched

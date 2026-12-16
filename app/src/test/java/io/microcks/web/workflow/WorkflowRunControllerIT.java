@@ -16,6 +16,7 @@
 package io.microcks.web.workflow;
 
 import io.microcks.web.AbstractBaseIT;
+import io.microcks.service.workflow.WorkflowRunnerService;
 import io.microcks.testsupport.http.HttpEntity;
 import io.microcks.testsupport.http.HttpHeaders;
 import io.microcks.testsupport.http.MediaType;
@@ -50,6 +51,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @QuarkusTest
 class WorkflowRunControllerIT extends AbstractBaseIT {
 
+   @Inject
+   WorkflowRunnerService workflowRunnerService;
+
    private static final String FIXTURES = "target/test-classes/io/microcks/service/arazzo/";
    private static final StubArazzoMinion MINION = new StubArazzoMinion();
    private static final ObjectMapper JSON = new ObjectMapper();
@@ -64,10 +68,10 @@ class WorkflowRunControllerIT extends AbstractBaseIT {
    @Inject
    private SecretRepository secretRepository;
 
-   /** The runs are handed to the minion at its URL, as configured with workflow-minion.url. */
+   /** The runs are handed to the minion at its URL, as the workflow runner service is told. */
    @BeforeEach
    void handTheRunsToTheMinionAtItsUrl() {
-      System.setProperty("workflow-minion.url", MINION.url());
+      workflowRunnerService.setWorkflowMinionUrl(MINION.url());
    }
 
    @AfterEach
