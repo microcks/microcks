@@ -34,7 +34,7 @@ public class HttpArazzoMinionClient extends ArazzoMinionClient {
    public void launch(WorkflowRunRequest request) throws ArazzoMinionException {
       try {
          delegate.launch(request);
-      } catch (io.microcks.artifact.workflow.arazzo.ArazzoMinionException ame) {
+      } catch (io.microcks.test.workflow.WorkflowRunException ame) {
          String message = ame.getMessage() == null ? null
                : ame.getMessage().replace("workflow minion", "Arazzo minion");
          throw new ArazzoMinionException(message, ame.getCause());

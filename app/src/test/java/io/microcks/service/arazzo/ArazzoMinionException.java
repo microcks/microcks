@@ -19,7 +19,7 @@ package io.microcks.service.arazzo;
  * Legacy exception type kept in tests while the minion client moved to artifact-arazzo.
  * @author SebastienDegodez
  */
-public class ArazzoMinionException extends io.microcks.artifact.workflow.arazzo.ArazzoMinionException {
+public class ArazzoMinionException extends Exception {
 
    public ArazzoMinionException(String message, Throwable cause) {
       super(message, cause);

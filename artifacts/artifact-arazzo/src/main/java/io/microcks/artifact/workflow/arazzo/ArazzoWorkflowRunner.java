@@ -70,11 +70,7 @@ public class ArazzoWorkflowRunner implements WorkflowRunner {
       if (workflowMinionUrl == null || workflowMinionUrl.isBlank()) {
          throw new WorkflowRunException("Workflow minion URL is missing");
       }
-      try {
-         new HttpArazzoMinionClient(workflowMinionUrl).launch(request);
-      } catch (ArazzoMinionException ame) {
-         throw new WorkflowRunException(ame.getMessage(), ame.getCause());
-      }
+      new HttpArazzoMinionClient(workflowMinionUrl).launch(request);
    }
 
    private JsonNode parse(String content) throws WorkflowRunException {

@@ -15,6 +15,7 @@
  */
 package io.microcks.artifact.workflow.arazzo;
 
+import io.microcks.test.workflow.WorkflowRunException;
 import io.microcks.test.workflow.WorkflowRunRequest;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -46,9 +47,9 @@ public class HttpArazzoMinionClient {
 
    /**
     * @param request The run to execute
-    * @throws ArazzoMinionException if the minion does not receive it
+    * @throws WorkflowRunException if the minion does not receive it
     */
-   public void launch(WorkflowRunRequest request) throws ArazzoMinionException {
+   public void launch(WorkflowRunRequest request) throws WorkflowRunException {
       String endpoint = workflowMinionUrl.endsWith("/") ? workflowMinionUrl + "api/runs"
             : workflowMinionUrl + "/api/runs";
       try {
@@ -60,16 +61,16 @@ public class HttpArazzoMinionClient {
             String message = response.body() == null || response.body().isBlank()
                   ? "The workflow minion at " + workflowMinionUrl + " did not receive the run"
                   : response.body();
-            throw new ArazzoMinionException(message, new IOException("Answered with status " + response.statusCode()));
+            throw new WorkflowRunException(message, new IOException("Answered with status " + response.statusCode()));
          }
       } catch (JsonProcessingException jpe) {
-         throw new ArazzoMinionException("The run cannot be written as JSON", jpe);
+         throw new WorkflowRunException("The run cannot be written as JSON", jpe);
       } catch (IOException ioe) {
-         throw new ArazzoMinionException("The workflow minion at " + workflowMinionUrl + " did not receive the run",
+         throw new WorkflowRunException("The workflow minion at " + workflowMinionUrl + " did not receive the run",
                ioe);
       } catch (InterruptedException ie) {
          Thread.currentThread().interrupt();
-         throw new ArazzoMinionException("Interrupted while handing the run to the workflow minion", ie);
+         throw new WorkflowRunException("Interrupted while handing the run to the workflow minion", ie);
       }
    }
 }
