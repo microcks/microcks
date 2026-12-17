@@ -15,7 +15,6 @@
  */
 package io.microcks.minion.arazzo.client;
 
-import io.microcks.minion.arazzo.client.dto.RunOutcomeDTO;
 import io.microcks.minion.arazzo.client.dto.StepReportDTO;
 import io.microcks.minion.arazzo.runner.RunOutcome;
 import io.microcks.minion.arazzo.runner.RunReporter;
@@ -46,6 +45,6 @@ public class MicrocksRunReporter implements RunReporter {
 
    @Override
    public void runEnded(RunOutcome outcome) {
-      connector.reportOutcome(runId, RunOutcomeDTO.from(outcome));
+      connector.reportOutcome(runId, outcome);
    }
 }

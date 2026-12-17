@@ -34,7 +34,6 @@ import io.microcks.service.workflow.WorkflowMockUrlService;
 import io.microcks.service.workflow.view.WorkflowDetail;
 import io.microcks.service.workflow.view.WorkflowImportAnalysis;
 
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,7 +99,7 @@ class ArazzoStepDependenciesTest {
    @BeforeEach
    void handTheRunsToTheRecordingMinion() {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    /** AC-01: an Arazzo 1.1 workflow whose steps declare dependsOn is imported, and can run. */

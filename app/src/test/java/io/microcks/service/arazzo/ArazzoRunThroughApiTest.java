@@ -21,7 +21,6 @@ import io.microcks.service.workflow.WorkflowRunnerService;
 
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowCriterionResult;
@@ -91,7 +90,7 @@ class ArazzoRunThroughApiTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    @BeforeEach

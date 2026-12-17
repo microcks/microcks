@@ -18,6 +18,7 @@ package io.microcks.service.workflow.view;
 import io.microcks.domain.workflow.WorkflowExample;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowFormat;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepExpectation;
+import io.microcks.domain.workflow.WorkflowModel.WorkflowStepParameter;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import java.util.Date;
 import java.util.List;
@@ -94,9 +95,10 @@ public record WorkflowDetail(String documentId, String title, String version, Wo
     *                        dependsOn
     * @author SebastienDegodez
     */
-   public record Step(String stepId, String description, WorkflowStepOperation operation, List<Parameter> parameters,
-         RequestBody requestBody, List<Criterion> successCriteria, Map<String, String> outputs, List<Action> onSuccess,
-         List<Action> onFailure, Messaging messaging, List<String> dependsOn, List<String> prerequisites) {
+   public record Step(String stepId, String description, WorkflowStepOperation operation,
+         List<WorkflowStepParameter> parameters, RequestBody requestBody, List<Criterion> successCriteria,
+         Map<String, String> outputs, List<Action> onSuccess, List<Action> onFailure, Messaging messaging,
+         List<String> dependsOn, List<String> prerequisites) {
    }
 
    /**
@@ -121,16 +123,6 @@ public record WorkflowDetail(String documentId, String title, String version, Wo
     * @author SebastienDegodez
     */
    public record Criterion(String condition, String context, String type) {
-   }
-
-   /**
-    * A parameter a step of a workflow sends.
-    * @param name  The name of the parameter
-    * @param in    Where the parameter is sent: path, query or header
-    * @param value The value of the parameter: a constant, or a runtime expression
-    * @author SebastienDegodez
-    */
-   public record Parameter(String name, String in, String value) {
    }
 
    /**

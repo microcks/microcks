@@ -17,19 +17,17 @@ package io.microcks.web.workflow;
 
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
-import io.microcks.service.arazzo.ArazzoMinionClient;
-import io.microcks.service.arazzo.HttpArazzoMinionClient;
 import io.microcks.testsupport.http.HttpEntity;
 import io.microcks.testsupport.http.HttpHeaders;
 import io.microcks.testsupport.http.HttpMethod;
 import io.microcks.testsupport.http.MediaType;
 import io.microcks.testsupport.http.ResponseEntity;
 import io.microcks.web.AbstractBaseIT;
+import io.microcks.service.workflow.WorkflowRunnerService;
 import io.microcks.web.arazzo.ArazzoMinionProcess;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterAll;
@@ -52,6 +50,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @QuarkusTest
 class WorkflowMockUrlIT extends AbstractBaseIT {
 
+   @Inject
+   WorkflowRunnerService workflowRunnerService;
+
    private static final String FIXTURES = "target/test-classes/io/microcks/service/arazzo/";
    private static final String PASTRY_SCENARIOS = "/workflow/API+Pastry+scenarios/1.0.0/";
    private static final ArazzoMinionProcess MINION = new ArazzoMinionProcess();
@@ -66,7 +67,7 @@ class WorkflowMockUrlIT extends AbstractBaseIT {
 
    @BeforeEach
    void pastryScenariosAreUploadedAndLinked() throws Exception {
-      QuarkusMock.installMockForType(new HttpArazzoMinionClient(MINION.url()), ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(MINION.url());
       if (!MINION.isStarted()) {
          MINION.start(getServerUrl());
       }

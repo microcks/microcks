@@ -15,8 +15,8 @@
  */
 package io.microcks.minion.arazzo.client;
 
-import io.microcks.minion.arazzo.client.dto.RunOutcomeDTO;
 import io.microcks.minion.arazzo.client.dto.StepReportDTO;
+import io.microcks.minion.arazzo.runner.RunOutcome;
 
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
@@ -52,5 +52,5 @@ public interface MicrocksAPIConnector {
    @POST
    @Path("/{runId}/outcome")
    @Consumes(MediaType.APPLICATION_JSON)
-   void reportOutcome(@PathParam("runId") String runId, RunOutcomeDTO outcome);
+   void reportOutcome(@PathParam("runId") String runId, RunOutcome outcome);
 }

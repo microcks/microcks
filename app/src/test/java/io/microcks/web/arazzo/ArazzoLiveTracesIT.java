@@ -17,16 +17,14 @@ package io.microcks.web.arazzo;
 
 import io.microcks.service.SpanStorageService;
 import io.microcks.web.AbstractBaseIT;
+import io.microcks.service.workflow.WorkflowRunnerService;
 import io.microcks.util.tracing.CommonAttributes;
 import io.microcks.util.tracing.CommonEvents;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
-import io.microcks.service.arazzo.ArazzoMinionClient;
-import io.microcks.service.arazzo.HttpArazzoMinionClient;
 import io.microcks.testsupport.http.HttpEntity;
 import io.microcks.testsupport.http.HttpHeaders;
 import io.microcks.testsupport.http.MediaType;
@@ -57,6 +55,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @QuarkusTest
 class ArazzoLiveTracesIT extends AbstractBaseIT {
 
+   @Inject
+   WorkflowRunnerService workflowRunnerService;
+
    private static final String FIXTURES = "target/test-classes/io/microcks/service/arazzo/";
    private static final String API_PASTRY = "API Pastry - 2.0";
    private static final ArazzoMinionProcess MINION = new ArazzoMinionProcess();
@@ -67,7 +68,7 @@ class ArazzoLiveTracesIT extends AbstractBaseIT {
 
    @BeforeEach
    void startTheMinionAgainstThisWebapp() throws Exception {
-      QuarkusMock.installMockForType(new HttpArazzoMinionClient(MINION.url()), ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(MINION.url());
       if (!MINION.isStarted()) {
          MINION.start(getServerUrl());
       }

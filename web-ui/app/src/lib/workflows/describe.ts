@@ -16,30 +16,12 @@ export function actionLabel(action: Action): string {
   return when ? `end if ${when}` : 'end';
 }
 
-/** An action in words (retry and end only, there is no goto). */
-export function describeAction(action: Action): string {
-  if (action.type === 'retry') {
-    const times = action.retryLimit === 1 ? 'once' : `up to ${action.retryLimit} times`;
-    return `Retry ${times}, waiting ${action.retryAfter} s between attempts`;
-  }
-  const when = criteriaText(action.criteria);
-  return when ? `End the workflow when ${when}` : 'End the workflow';
-}
-
 /** Where an action sits: `onSuccess` or `onFailure`. */
 export function actionsOf(step: Pick<Step, 'onSuccess' | 'onFailure'>): { when: 'onSuccess' | 'onFailure'; action: Action }[] {
   return [
     ...step.onSuccess.map((action) => ({ when: 'onSuccess' as const, action })),
     ...step.onFailure.map((action) => ({ when: 'onFailure' as const, action })),
   ];
-}
-
-const WORD: Record<StepStatus, string> = { passed: 'passed', failed: 'failed', 'not-run': 'not run' };
-
-/** Text alternative of the mini step strip: "4 steps: passed, passed, failed, not run". */
-export function stepStripAlt(statuses: readonly StepStatus[]): string {
-  if (statuses.length === 0) return 'No step';
-  return `${statuses.length} ${statuses.length === 1 ? 'step' : 'steps'}: ${statuses.map((s) => WORD[s]).join(', ')}`;
 }
 
 /** The step where a run stopped (end action or failure), if it did. */
@@ -108,7 +90,7 @@ export function stepsTally(run: Pick<WorkflowRun, 'steps'>): string {
 }
 
 /** What the runner spends around each call (resolving expressions, checking criteria), in ms. */
-export const CALL_OVERHEAD_MS = 12;
+const CALL_OVERHEAD_MS = 12;
 
 /** Time one attempt takes on the run clock: the retryAfter wait before it, the call and the overhead. */
 const attemptSpan = (a: { ms: number; waitMs?: number }) => (a.waitMs ?? 0) + a.ms + CALL_OVERHEAD_MS;

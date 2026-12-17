@@ -23,7 +23,6 @@ import io.microcks.service.ServiceService;
 import jakarta.inject.Inject;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.BeforeEach;
-import io.quarkus.test.junit.QuarkusMock;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.domain.Secret;
 import io.microcks.domain.workflow.WorkflowResult;
@@ -90,7 +89,7 @@ class ArazzoMixedRunTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    @Test

@@ -33,7 +33,6 @@ import io.microcks.service.workflow.view.WorkflowImportAnalysis;
 import io.microcks.service.workflow.view.WorkflowStatus;
 import io.microcks.test.workflow.WorkflowRunRequest;
 
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import com.sun.net.httpserver.HttpExchange;
@@ -103,7 +102,7 @@ class ArazzoAsyncStepsTest {
    @BeforeEach
    void handTheRunsToTheRecordingMinion() {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    /** Serves the contract example named by the {@code example} query parameter, whatever the path. */

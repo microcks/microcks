@@ -19,7 +19,6 @@ import io.microcks.domain.Header;
 import io.microcks.domain.Request;
 import io.microcks.domain.Response;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowCriterionResult;
-import io.microcks.domain.workflow.WorkflowModel.WorkflowExpressionValue;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowParameterValue;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepOperation;
 import io.microcks.domain.workflow.WorkflowModel.WorkflowStepResult;
@@ -48,33 +47,10 @@ import java.util.Set;
  * @param outputOrigins The runtime expression each of its outputs came from, by output name
  * @author SebastienDegodez
  */
-public record ArazzoStepReportDTO(int index, String stepId, Operation operation, String status, Integer statusCode,
-      long elapsedTime, List<Criterion> criteria, Map<String, Object> outputs, SentRequest request,
-      ReceivedResponse response, String message, List<Parameter> parameters, Map<String, String> outputOrigins) {
-
-   /**
-    * @param sourceName  The source description
-    * @param operationId The operationId
-    * @param method      The HTTP method
-    * @param path        The path template
-    */
-   public record Operation(String sourceName, String operationId, String method, String path) {
-   }
-
-   /**
-    * @param condition The condition of a criterion
-    * @param values    The values of its runtime expressions
-    * @param held      Whether it held
-    */
-   public record Criterion(String condition, List<Value> values, boolean held) {
-   }
-
-   /**
-    * @param expression A runtime expression
-    * @param value      Its value
-    */
-   public record Value(String expression, Object value) {
-   }
+public record ArazzoStepReportDTO(int index, String stepId, WorkflowStepOperation operation, String status,
+      Integer statusCode, long elapsedTime, List<WorkflowCriterionResult> criteria, Map<String, Object> outputs,
+      SentRequest request, ReceivedResponse response, String message, List<WorkflowParameterValue> parameters,
+      Map<String, String> outputOrigins) {
 
    /**
     * @param method  The HTTP method of the request
@@ -93,30 +69,10 @@ public record ArazzoStepReportDTO(int index, String stepId, Operation operation,
    public record ReceivedResponse(int status, Map<String, List<String>> headers, String body) {
    }
 
-   /**
-    * @param name       The name of a parameter the step sent
-    * @param in         Where it was sent: path, query or header
-    * @param value      The value it was sent with
-    * @param expression The runtime expression the value came from; null for a constant
-    */
-   public record Parameter(String name, String in, Object value, String expression) {
-   }
-
    /** @return The step, as recorded in its run */
    public WorkflowStepResult toStepResult() {
-      return new WorkflowStepResult(index, stepId,
-            new WorkflowStepOperation(
-                  operation.sourceName(), operation.operationId(), operation.method(), operation.path()),
-            WorkflowStepStatus.valueOf(status), statusCode, elapsedTime,
-            criteria.stream()
-                  .map(criterion -> new WorkflowCriterionResult(criterion.condition(),
-                        criterion.values().stream()
-                              .map(value -> new WorkflowExpressionValue(value.expression(), value.value())).toList(),
-                        criterion.held()))
-                  .toList(),
-            outputs, null, message, request == null ? null : request.url(),
-            parameters.stream().map(parameter -> new WorkflowParameterValue(parameter.name(), parameter.in(),
-                  parameter.value(), parameter.expression())).toList(),
+      return new WorkflowStepResult(index, stepId, operation, WorkflowStepStatus.valueOf(status), statusCode,
+            elapsedTime, criteria, outputs, null, message, request == null ? null : request.url(), parameters,
             outputOrigins);
    }
 

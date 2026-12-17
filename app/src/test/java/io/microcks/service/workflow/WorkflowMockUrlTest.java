@@ -28,13 +28,10 @@ import io.microcks.repository.workflow.WorkflowRunFilter;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import io.microcks.service.workflow.WorkflowDocumentService;
-import io.microcks.service.arazzo.ArazzoMinionClient;
-import io.microcks.service.arazzo.ArazzoMinionException;
 import io.microcks.service.arazzo.RecordingMinionClient;
 import io.microcks.service.workflow.view.WorkflowRunSummary;
 import io.microcks.test.workflow.WorkflowRunRequest;
 
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -105,7 +102,7 @@ class WorkflowMockUrlTest {
    @BeforeEach
    void pastryScenariosAreImportedAndLinked() throws Exception {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
       File contract = new File(WorkflowMockUrlTest.class.getResource(FIXTURES + "api-pastry-2.0.openapi.yaml").toURI());
       serviceService.importServiceDefinition(contract, null, new ArtifactInfo("api-pastry-2.0.openapi.yaml", true));
       arazzoDocumentService.importArazzoDocument(fixture("pastry-scenarios.arazzo.yaml"));
@@ -211,7 +208,7 @@ class WorkflowMockUrlTest {
    /** AC-03: a run that fails before any step, such as a minion that cannot be reached, fails the call with 502. */
    @Test
    void aRunThatFailsBeforeAnyStepFailsTheCallWith502() {
-      minion.failWith(new ArazzoMinionException("The Arazzo minion cannot be reached at http://localhost:8082", null));
+      minion.failWith("The Arazzo minion cannot be reached at http://localhost:8082");
 
       WorkflowMockUrlAnswer answer = workflowMockUrlService.play(TITLE, VERSION, "readThenReprice", INPUTS);
 

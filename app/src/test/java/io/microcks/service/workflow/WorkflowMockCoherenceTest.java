@@ -32,10 +32,8 @@ import io.microcks.repository.workflow.WorkflowResultRepository;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.ServiceService;
 import io.microcks.service.workflow.WorkflowDocumentService;
-import io.microcks.service.arazzo.ArazzoMinionClient;
 import io.microcks.service.arazzo.RecordingMinionClient;
 
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,7 +96,7 @@ class WorkflowMockCoherenceTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    @Test

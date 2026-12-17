@@ -38,7 +38,6 @@ import io.microcks.test.workflow.WorkflowRunRequest;
 import io.microcks.web.workflow.WorkflowRunController;
 import io.microcks.web.workflow.dto.WorkflowRunLaunchDTO;
 
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -107,7 +106,7 @@ class ArazzoRunSchemaValidationTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    @ParameterizedTest

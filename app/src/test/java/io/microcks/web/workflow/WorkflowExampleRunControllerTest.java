@@ -16,14 +16,12 @@
 package io.microcks.web.workflow;
 
 import org.junit.jupiter.api.BeforeEach;
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import io.microcks.domain.workflow.WorkflowDocument;
 import io.microcks.service.workflow.view.WorkflowExampleLaunch;
 import io.microcks.domain.workflow.WorkflowResult;
 import io.microcks.service.workflow.WorkflowDocumentService;
-import io.microcks.service.arazzo.ArazzoMinionClient;
 import io.microcks.service.ArtifactInfo;
 import io.microcks.service.arazzo.RecordingMinionClient;
 import io.microcks.service.ServiceService;
@@ -73,7 +71,7 @@ class WorkflowExampleRunControllerTest {
    @BeforeEach
    void recordTheRunsHandedToTheMinion() {
       minion.reset();
-      QuarkusMock.installMockForType(minion, ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(minion.url());
    }
 
    @Test

@@ -16,15 +16,13 @@
 package io.microcks.web.arazzo;
 
 import io.microcks.web.AbstractBaseIT;
+import io.microcks.service.workflow.WorkflowRunnerService;
 import io.microcks.repository.workflow.WorkflowDocumentRepository;
 import io.microcks.repository.workflow.WorkflowResultRepository;
 
-import io.microcks.service.arazzo.ArazzoMinionClient;
-import io.microcks.service.arazzo.HttpArazzoMinionClient;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterAll;
@@ -57,6 +55,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @QuarkusTest
 class ArazzoRunSchemaValidationIT extends AbstractBaseIT {
 
+   @Inject
+   WorkflowRunnerService workflowRunnerService;
+
    private static final Path FIXTURE = Path
          .of("target/test-classes/io/microcks/service/arazzo/" + "schema-validation.yaml");
    private static final Path UPLOADS = Path.of("target/schema-validation");
@@ -70,10 +71,10 @@ class ArazzoRunSchemaValidationIT extends AbstractBaseIT {
    @Inject
    private WorkflowResultRepository workflowResultRepository;
 
-   /** The runs are handed to the minion at its URL, as configured with workflow-minion.url. */
+   /** The runs are handed to the minion at its URL, as the workflow runner service is told. */
    @BeforeEach
    void handTheRunsToTheMinionAtItsUrl() {
-      QuarkusMock.installMockForType(new HttpArazzoMinionClient(MINION.url()), ArazzoMinionClient.class);
+      workflowRunnerService.setWorkflowMinionUrl(MINION.url());
    }
 
    @BeforeEach

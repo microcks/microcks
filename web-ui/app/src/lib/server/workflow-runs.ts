@@ -192,7 +192,7 @@ function sessionStepResultOf(
 }
 
 /** A full run, as the run page shows it: every step of the workflow, with the exchanges Microcks recorded. */
-export async function uiRunOf(run: BackendWorkflowResult, workflow: Workflow, token?: string, withExchanges = true): Promise<WorkflowRun> {
+async function uiRunOf(run: BackendWorkflowResult, workflow: Workflow, token?: string, withExchanges = true): Promise<WorkflowRun> {
   const startedAt = iso(run.startedDate);
   const target = targetOf(run);
   const byStep = groupByStep(run.steps ?? []);
@@ -238,7 +238,7 @@ export async function uiRunOf(run: BackendWorkflowResult, workflow: Workflow, to
 }
 
 /** A run of the history list: its steps up to the one that failed, from the run summary. */
-export function uiRunOfSummary(summary: BackendWorkflowRunSummary, documentId: string, workflow: Workflow | undefined): WorkflowRun {
+function uiRunOfSummary(summary: BackendWorkflowRunSummary, documentId: string, workflow: Workflow | undefined): WorkflowRun {
   const startedAt = iso(summary.startedDate);
   const failedAt = workflow?.steps.findIndex((s) => s.stepId === summary.failedStepId) ?? -1;
   const steps: StepResult[] = (workflow?.steps ?? []).map((st, i) => {
