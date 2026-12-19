@@ -339,7 +339,7 @@ public class ExamplesImporter implements MockRepositoryImporter {
             JsonNode headersNode = requestNode.get(HEADERS_NODE);
             Map<String, String> headersMap = extractHeaders(headersNode);
             log.debug("Headers map for dispatchCriteria computation: {}", headersMap);
-            dispatchCriteria = DispatchCriteriaHelper.extractFromParamMap(rootDispatcherRules, headersMap);
+            dispatchCriteria = DispatchCriteriaHelper.extractFromHeaderMap(rootDispatcherRules, headersMap);
          } else {
             log.debug("Missing headers node in request node");
          }

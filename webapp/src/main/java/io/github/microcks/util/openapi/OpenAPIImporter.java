@@ -835,7 +835,7 @@ public class OpenAPIImporter extends AbstractJsonRepositoryImporter implements M
          operation.addResourcePath(resourcePath);
       } else if (DispatchStyles.QUERY_HEADER.equals(rootDispatcher)) {
          Multimap<String, String> headerParams = headerParametersByExample.get(exampleName);
-         dispatchCriteria = DispatchCriteriaHelper.buildFromParamsMap(rootDispatcherRules, headerParams);
+         dispatchCriteria = DispatchCriteriaHelper.buildFromHeadersMap(rootDispatcherRules, headerParams);
          // We only need the pattern here.
          operation.addResourcePath(resourcePathPattern);
       }
