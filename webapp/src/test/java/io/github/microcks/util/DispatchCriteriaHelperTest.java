@@ -367,6 +367,60 @@ class DispatchCriteriaHelperTest {
    }
 
    @Nested
+   class BuildFromHeadersMap {
+      @Test
+      void testBuildFromHeadersMap() {
+         Multimap<String, String> headersMap = ArrayListMultimap.create();
+         headersMap.put("x-tenant", "acme");
+         headersMap.put("X-VERSION", "2");
+         headersMap.put("Accept", "*/*");
+
+         // Only 1 header should be taken into account according to rules, using the rule casing.
+         String dispatchCriteria = DispatchCriteriaHelper.buildFromHeadersMap("X-Tenant", headersMap);
+         assertEquals("?X-Tenant=acme", dispatchCriteria);
+
+         // 2 headers should be considered and sorted according to rules, using the rule casing.
+         dispatchCriteria = DispatchCriteriaHelper.buildFromHeadersMap("X-Version && X-Tenant", headersMap);
+         assertEquals("?X-Tenant=acme?X-Version=2", dispatchCriteria);
+
+         // Headers already using the rule casing should produce the same criteria as before.
+         dispatchCriteria = DispatchCriteriaHelper.buildFromHeadersMap("x-tenant", headersMap);
+         assertEquals(DispatchCriteriaHelper.buildFromParamsMap("x-tenant", headersMap), dispatchCriteria);
+      }
+
+      @Test
+      void testBuildFromHeadersMapWithEmpty() {
+         // Check with no headers.
+         assertEquals("", DispatchCriteriaHelper.buildFromHeadersMap("X-Tenant", null));
+         assertEquals("", DispatchCriteriaHelper.buildFromHeadersMap("X-Tenant", ArrayListMultimap.create()));
+      }
+   }
+
+   @Nested
+   class ExtractFromHeadersMap {
+      @Test
+      void testExtractFromHeadersMap() {
+         Map<String, String> headersMap = Map.of("TENANT", "acme", "Version", "2", "Accept", "*/*", "Accept-Language",
+               "fr");
+
+         // 2 headers should be considered and sorted according to rules, using the rule casing.
+         String dispatchCriteria = DispatchCriteriaHelper.extractFromHeaderMap("tenant && version", headersMap);
+         assertEquals("?tenant=acme?version=2", dispatchCriteria);
+
+         // Only 1 header should be taken into account according to rules with no inclusion of accept.
+         dispatchCriteria = DispatchCriteriaHelper.extractFromHeaderMap("accept-language", headersMap);
+         assertEquals("?accept-language=fr", dispatchCriteria);
+      }
+
+      @Test
+      void testExtractFromHeadersMapWithEmpty() {
+         // Check with no headers.
+         assertEquals("", DispatchCriteriaHelper.extractFromHeaderMap("tenant", null));
+         assertEquals("", DispatchCriteriaHelper.extractFromHeaderMap("tenant", Map.of()));
+      }
+   }
+
+   @Nested
    class ImportVsRuntimeConsistency {
 
       @Test
@@ -398,66 +452,19 @@ class DispatchCriteriaHelperTest {
 
          assertEquals(storedAtImport, computedAtRuntime);
       }
-   }
-
-   @Nested
-   class HeaderNamesCaseInsensitivity {
 
       @Test
-      void differentlyCasedRuntimeHeaderMatchesImportCriteria() {
+      void differentlyCasedHeaderMatchesBetweenImportAndRuntime() {
          Multimap<String, String> importHeaders = ArrayListMultimap.create();
          importHeaders.put("X-Region", "eu");
          String storedAtImport = DispatchCriteriaHelper.buildFromHeadersMap("X-Region", importHeaders);
-         assertEquals("?X-Region=eu", storedAtImport);
 
-         // HTTP/2 clients always send lowercase header names.
          Map<String, String> runtimeHeaders = new HashMap<>();
-         runtimeHeaders.put("x-region", "eu");
+         runtimeHeaders.put("x-region", "eu"); // HTTP/2 clients always send lowercase header names
          runtimeHeaders.put("accept", "*/*");
          String computedAtRuntime = DispatchCriteriaHelper.extractFromHeaderMap("X-Region", runtimeHeaders);
 
          assertEquals(storedAtImport, computedAtRuntime);
-      }
-
-      @Test
-      void headerNamesUseRuleCasing() {
-         Map<String, String> headers = Map.of("TENANT", "acme", "Version", "2", "Accept", "*/*");
-         assertEquals("?tenant=acme?version=2",
-               DispatchCriteriaHelper.extractFromHeaderMap("tenant && version", headers));
-
-         Multimap<String, String> importHeaders = ArrayListMultimap.create();
-         importHeaders.put("x-tenant", "acme");
-         importHeaders.put("X-VERSION", "2");
-         assertEquals("?X-Tenant=acme?X-Version=2",
-               DispatchCriteriaHelper.buildFromHeadersMap("X-Version && X-Tenant", importHeaders));
-      }
-
-      @Test
-      void sameCasingKeepsExistingCriteria() {
-         // Criteria already stored for exactly-cased headers must stay unchanged.
-         Multimap<String, String> headers = ArrayListMultimap.create();
-         headers.put("tenant", "acme");
-         headers.put("version", "2");
-         assertEquals(DispatchCriteriaHelper.buildFromParamsMap("tenant && version", headers),
-               DispatchCriteriaHelper.buildFromHeadersMap("tenant && version", headers));
-
-         Map<String, String> headersMap = Map.of("tenant", "acme", "version", "2");
-         assertEquals(DispatchCriteriaHelper.extractFromParamMap("tenant && version", headersMap),
-               DispatchCriteriaHelper.extractFromHeaderMap("tenant && version", headersMap));
-      }
-
-      @Test
-      void caseInsensitiveMatchKeepsWordBoundaries() {
-         Map<String, String> headers = Map.of("Accept", "*/*", "Accept-Language", "fr");
-         assertEquals("?accept-language=fr", DispatchCriteriaHelper.extractFromHeaderMap("accept-language", headers));
-      }
-
-      @Test
-      void emptyOrNullHeadersProduceEmptyCriteria() {
-         assertEquals("", DispatchCriteriaHelper.extractFromHeaderMap("X-Region", null));
-         assertEquals("", DispatchCriteriaHelper.extractFromHeaderMap("X-Region", Map.of()));
-         assertEquals("", DispatchCriteriaHelper.buildFromHeadersMap("X-Region", null));
-         assertEquals("", DispatchCriteriaHelper.buildFromHeadersMap("X-Region", ArrayListMultimap.create()));
       }
    }
 }

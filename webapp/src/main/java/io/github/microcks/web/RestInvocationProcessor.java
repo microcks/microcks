@@ -421,7 +421,7 @@ public class RestInvocationProcessor {
                   }
                   break;
                case DispatchStyles.QUERY_HEADER:
-                  // Extract headers from request into a map; header names are matched ignoring case (RFC 9110).
+                  // Extract headers from request and put them into a simple map to reuse extractFromHeaderMap().
                   dispatchCriteria = DispatchCriteriaHelper.extractFromHeaderMap(dispatcherRules,
                         extractRequestHeaders(request));
                   break;
