@@ -25,7 +25,7 @@
     <quarkus-plugin.version>3.33.3.2</quarkus-plugin.version>
 
     <apache-httpclient.version>5.6.3</apache-httpclient.version>
-    <apache-httpcore.version>5.4.3</apache-httpcore.version>
+    <apache-httpcore.version>5.5.1</apache-httpcore.version>
     <eclipse-paho.version>1.2.5</eclipse-paho.version>
     <nats.version>2.25.3</nats.version>
     <pulsar.version>4.2.4</pulsar.version>
