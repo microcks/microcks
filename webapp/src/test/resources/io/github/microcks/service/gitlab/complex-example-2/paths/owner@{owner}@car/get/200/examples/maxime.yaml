@@ -1,0 +1,5 @@
+summary: Maxime's Cars
+value:
+  [
+    { "model": "Volkswagen Golf", "year": 2017 }
+  ]

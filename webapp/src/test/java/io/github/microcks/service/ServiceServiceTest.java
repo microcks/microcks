@@ -27,6 +27,8 @@ import io.github.microcks.util.EntityAlreadyExistsException;
 import io.github.microcks.util.IdBuilder;
 import io.github.microcks.util.MockRepositoryImportException;
 
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.DirtiesContext;
@@ -34,6 +36,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 
@@ -65,6 +68,19 @@ class ServiceServiceTest {
 
    @Autowired
    private ResponseRepository responseRepository;
+
+   /** Serves the GitLab repository files used by the import-from-GitLab tests. */
+   private static GitLabFilesTestServer gitLabServer;
+
+   @BeforeAll
+   static void startGitLabServer() throws IOException {
+      gitLabServer = new GitLabFilesTestServer();
+   }
+
+   @AfterAll
+   static void stopGitLabServer() throws IOException {
+      gitLabServer.close();
+   }
 
 
    @Test
@@ -121,9 +137,8 @@ class ServiceServiceTest {
    void testImportServiceDefinitionFromGitLabURL() {
       List<Service> services = null;
       try {
-         services = service.importServiceDefinition(
-               "https://gitlab.com/api/v4/projects/53583367/repository/files/complex-example%2Fopenapi.yaml/raw?head=main",
-               null, true, true);
+         services = service.importServiceDefinition(gitLabServer.rawFileURL("complex-example%2Fopenapi.yaml"), null,
+               true, true);
       } catch (MockRepositoryImportException mrie) {
          fail("No MockRepositoryImportException should have be thrown");
       }
@@ -202,9 +217,8 @@ class ServiceServiceTest {
             "OpenAPI Car API-1.0.0-paths-owner--owner--car-get-200-examples-laurent.yaml");
       List<Service> services = null;
       try {
-         services = service.importServiceDefinition(
-               "https://gitlab.com/api/v4/projects/53583367/repository/files/complex-example-2%2Fopenapi.yaml/raw?head=main",
-               null, true, true);
+         services = service.importServiceDefinition(gitLabServer.rawFileURL("complex-example-2%2Fopenapi.yaml"), null,
+               true, true);
       } catch (MockRepositoryImportException mrie) {
          fail("No MockRepositoryImportException should have be thrown");
       }

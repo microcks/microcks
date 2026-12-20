@@ -1,0 +1,6 @@
+summary: Laurent's Cars
+value:
+  [
+    { "model": "BMW X5", "year": 2018 },
+    { "model": "Tesla Model 3", "year": 2020 },
+  ]

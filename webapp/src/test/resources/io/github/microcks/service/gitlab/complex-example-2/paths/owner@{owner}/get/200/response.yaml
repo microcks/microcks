@@ -1,0 +1,10 @@
+description: Success
+content:
+  application/json:
+    schema:
+      $ref: ../../../../components/schemas/Owner.yaml
+    examples:
+      laurent:
+        $ref: examples/laurent.yaml
+      maxime:
+        $ref: examples/maxime.yaml

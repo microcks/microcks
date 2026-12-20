@@ -1,0 +1,6 @@
+type: object
+properties:
+  model:
+    type: string
+  year:
+    type: number
