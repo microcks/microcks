@@ -70,8 +70,6 @@ $ mvn clean install
 
 ### Build and run webapp jar
 
-For now, there's still a problem with Frontend integration tests configuration so you should disable them using the following flag:
-
 ```
 $ cd webapp
 $ mvn -Pprod package
