@@ -62,18 +62,13 @@ public class ServiceStateStore implements StateStore {
    }
 
    public void put(String key, String value, int secondsTTL) {
-      ServiceState state = repository.findByServiceIdAndKey(serviceId, key);
-      if (state == null) {
-         state = new ServiceState(serviceId, key);
-      }
-      state.setValue(value);
-      state.setExpireAt(new Date(System.currentTimeMillis() + (secondsTTL * 1000L)));
-      repository.save(state);
+      Date expireAt = new Date(System.currentTimeMillis() + (secondsTTL * 1000L));
+      repository.upsert(serviceId, key, value, expireAt);
    }
 
    @Nullable
    public String get(String key) {
-      ServiceState state = repository.findByServiceIdAndKey(serviceId, key);
+      ServiceState state = repository.findFirstByServiceIdAndKeyOrderByExpireAtDesc(serviceId, key);
       if (state != null) {
          return state.getValue();
       }
@@ -81,9 +76,6 @@ public class ServiceStateStore implements StateStore {
    }
 
    public void delete(String key) {
-      ServiceState state = repository.findByServiceIdAndKey(serviceId, key);
-      if (state != null) {
-         repository.delete(state);
-      }
+      repository.deleteByServiceIdAndKey(serviceId, key);
    }
 }
