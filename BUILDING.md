@@ -76,7 +76,7 @@ For now, there's still a problem with Frontend integration tests configuration s
 $ cd webapp
 $ mvn -Pprod package
 [...]
-$ java -jar target/microcks-x.y.z-SNAPSHOT.jar
+$ java -jar target/microcks-app-x.y.z-SNAPSHOT-exec.jar
 ```
 
 ### Build and run webapp Docker image
