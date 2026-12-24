@@ -1,0 +1,12 @@
+description: Success
+content:
+  application/json:
+    schema:
+      type: array
+      items:
+        $ref: ../../../../components/schemas/Car.yaml
+    examples:
+      laurent:
+        $ref: examples/laurent-cars.yaml
+      maxime:
+        $ref: examples/maxime-cars.yaml

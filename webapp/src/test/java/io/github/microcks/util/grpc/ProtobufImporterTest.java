@@ -16,6 +16,8 @@
 package io.github.microcks.util.grpc;
 
 import com.google.protobuf.DescriptorProtos;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import io.github.microcks.domain.Operation;
@@ -38,6 +40,19 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author laurent
  */
 class ProtobufImporterTest {
+
+   /** Serves the googleapis files that the complex remote dependencies tests import, instead of GitHub. */
+   private static GoogleApisFilesTestServer googleApisServer;
+
+   @BeforeAll
+   static void startGoogleApisServer() throws IOException {
+      googleApisServer = new GoogleApisFilesTestServer();
+   }
+
+   @AfterAll
+   static void stopGoogleApisServer() {
+      googleApisServer.close();
+   }
 
    @Test
    void testSimpleProtobufImport() {
@@ -273,9 +288,7 @@ class ProtobufImporterTest {
       ProtobufImporter importer = null;
       try {
          importer = new ProtobufImporter("target/test-classes/io/github/microcks/util/grpc/storage.proto",
-               new ReferenceResolver(
-                     "https://raw.githubusercontent.com/googleapis/googleapis/refs/heads/master/google/storage/v2/storage.proto",
-                     null, true));
+               new ReferenceResolver(googleApisServer.rawFileURL("google/storage/v2/storage.proto"), null, true));
       } catch (IOException ioe) {
          fail("Exception should not be thrown");
       }
@@ -310,9 +323,7 @@ class ProtobufImporterTest {
       ProtobufImporter importer = null;
       try {
          importer = new ProtobufImporter("target/test-classes/io/github/microcks/util/grpc/firestore.proto",
-               new ReferenceResolver(
-                     "https://raw.githubusercontent.com/googleapis/googleapis/refs/heads/master/google/firestore/v1/firestore.proto",
-                     null, true));
+               new ReferenceResolver(googleApisServer.rawFileURL("google/firestore/v1/firestore.proto"), null, true));
       } catch (IOException ioe) {
          fail("Exception should not be thrown");
       }

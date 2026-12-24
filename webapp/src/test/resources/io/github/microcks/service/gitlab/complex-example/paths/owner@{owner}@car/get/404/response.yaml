@@ -1,0 +1,8 @@
+description: Not Found
+content: 
+  application/json:
+    examples: 
+      NOT_FOUND:
+        $ref: examples/NOT_FOUND.yaml
+    schema: 
+      $ref: ../../../../components/schemas/Error.yaml
