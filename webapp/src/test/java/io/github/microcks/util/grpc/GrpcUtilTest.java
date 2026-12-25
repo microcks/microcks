@@ -17,7 +17,10 @@ package io.github.microcks.util.grpc;
 
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.TypeRegistry;
+import io.github.microcks.util.DispatchCriteriaHelper;
 import org.junit.jupiter.api.Test;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -78,5 +81,29 @@ class GrpcUtilTest {
       assertNotNull(registry.find("example.v1.ExampleResponseMessage"));
       assertNotNull(registry.find("example.v1.ExampleResponseMessage.ExampleResponsePayload"));
       assertNotNull(registry.find("google.protobuf.Any"));
+   }
+
+   @Test
+   void testKeyByProtoFieldNames() {
+      // JsonFormat prints first_name as firstName, while QUERY_ARGS rules come from the proto field names.
+      Map<String, String> jsonParams = Map.of("firstName", "Jane", "lastName", "Roe", "age", "42");
+      String rules = "first_name && last_name && age";
+
+      Map<String, String> params = GrpcUtil.keyByProtoFieldNames(rules, jsonParams);
+      assertEquals(Map.of("first_name", "Jane", "last_name", "Roe", "age", "42"), params);
+      assertEquals("?age=42?first_name=Jane?last_name=Roe", DispatchCriteriaHelper.extractFromParamMap(rules, params));
+
+      // Without re-keying, snake_case rule fields are never found.
+      assertEquals("?age=42", DispatchCriteriaHelper.extractFromParamMap(rules, jsonParams));
+   }
+
+   @Test
+   void testKeyByProtoFieldNamesKeepsExistingKeys() {
+      // A body already using proto names, or a rule with no underscore, is left alone.
+      Map<String, String> params = GrpcUtil.keyByProtoFieldNames("first_name && nickname",
+            Map.of("first_name", "Jane", "nickname", "JJ", "firstName", "other"));
+      assertEquals(Map.of("first_name", "Jane", "nickname", "JJ", "firstName", "other"), params);
+
+      assertEquals(Map.of("firstName", "Jane"), GrpcUtil.keyByProtoFieldNames(null, Map.of("firstName", "Jane")));
    }
 }
