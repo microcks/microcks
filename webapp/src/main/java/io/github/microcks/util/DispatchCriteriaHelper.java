@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -523,6 +524,58 @@ public class DispatchCriteriaHelper {
          }
       }
       return result.toString();
+   }
+
+   /**
+    * Build a dispatch criteria string from HTTP headers contained into a map (header names are case-insensitive)
+    * @param headersRule The dispatch rules referencing headers to consider
+    * @param headersMap  The Multimap containing headers (not necessarily sorted)
+    * @return A string representing a dispatch criteria for the corresponding incoming request.
+    */
+   public static String buildFromHeadersMap(String headersRule, Multimap<String, String> headersMap) {
+      if (headersMap != null && !headersMap.isEmpty()) {
+         Multimap<String, String> criteriaMap = ArrayListMultimap.create();
+
+         // Rename headers using the casing found in rules, as HTTP header names are case-insensitive (RFC 9110).
+         for (Map.Entry<String, String> header : headersMap.entries()) {
+            criteriaMap.put(getHeaderNameFromRule(headersRule, header.getKey()), header.getValue());
+         }
+         return buildFromParamsMap(headersRule, criteriaMap);
+      }
+      return "";
+   }
+
+   /**
+    * Extract and build a dispatch criteria string from HTTP headers already stored into a Map (header names are
+    * case-insensitive)
+    * @param headersRule The dispatch rules referencing headers to consider
+    * @param headersMap  The request headers from which we should build a specific dispatch criteria
+    * @return A string representing a dispatch criteria for the corresponding incoming request.
+    */
+   public static String extractFromHeaderMap(String headersRule, Map<String, String> headersMap) {
+      if (headersMap != null && !headersMap.isEmpty()) {
+         Map<String, String> criteriaMap = new HashMap<>();
+
+         // Rename headers using the casing found in rules, as HTTP header names are case-insensitive (RFC 9110).
+         for (Map.Entry<String, String> header : headersMap.entrySet()) {
+            criteriaMap.put(getHeaderNameFromRule(headersRule, header.getKey()), header.getValue());
+         }
+         return extractFromParamMap(headersRule, criteriaMap);
+      }
+      return "";
+   }
+
+   /** Find a header name into rule ignoring case and return it with the rule casing (or unchanged if not found). */
+   private static String getHeaderNameFromRule(String headersRule, String headerName) {
+      // Same word boundary check as in buildFromParamsMap() but ignoring case.
+      Pattern headerP = Pattern.compile("(^|[^-])\\b(" + Pattern.quote(headerName) + ")\\b([^-]|$)",
+            Pattern.CASE_INSENSITIVE);
+      Matcher headerM = headerP.matcher(headersRule);
+
+      if (headerM.find()) {
+         return headerM.group(2);
+      }
+      return headerName;
    }
 
    /**
