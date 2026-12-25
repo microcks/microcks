@@ -33,6 +33,7 @@ import io.github.microcks.util.dispatcher.JsonEvaluationSpecification;
 import io.github.microcks.util.dispatcher.JsonExpressionEvaluator;
 import io.github.microcks.util.dispatcher.JsonMappingException;
 import io.github.microcks.util.grpc.GrpcMetadataUtil;
+import io.github.microcks.util.grpc.GrpcUtil;
 import io.github.microcks.util.script.JsScriptEngineBinder;
 import io.github.microcks.util.script.ScriptEngineBinder;
 import io.github.microcks.util.script.StringToStringsMap;
@@ -229,7 +230,9 @@ public class GrpcInvocationProcessor {
                   try {
                      Map<String, String> paramsMap = mapper.readValue(jsonBody,
                            TypeFactory.defaultInstance().constructMapType(TreeMap.class, String.class, String.class));
-                     dispatchCriteria = DispatchCriteriaHelper.extractFromParamMap(dispatcherRules, paramsMap);
+                     // Rules use proto field names but the body was printed with camelCase JSON names.
+                     dispatchCriteria = DispatchCriteriaHelper.extractFromParamMap(dispatcherRules,
+                           GrpcUtil.keyByProtoFieldNames(dispatcherRules, paramsMap));
                   } catch (JsonProcessingException jpe) {
                      log.error("Incoming body cannot be parsed as JSON", jpe);
                   }

@@ -26,6 +26,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Helper class containing utility methods related to Grpc/Protobuf descriptors.
@@ -162,5 +164,48 @@ public class GrpcUtil {
    public static MethodDescriptor<byte[], byte[]> buildGenericUnaryMethodDescriptor(String fullMethodName) {
       return MethodDescriptor.newBuilder(BinaryLogProvider.BYTEARRAY_MARSHALLER, BinaryLogProvider.BYTEARRAY_MARSHALLER)
             .setType(MethodDescriptor.MethodType.UNARY).setFullMethodName(fullMethodName).build();
+   }
+
+   /**
+    * Re-key the parameters of a gRPC request so QUERY_ARGS rules can find them. Rules use proto field names
+    * (<code>first_name</code>) while the request is printed as JSON with camelCase names (<code>firstName</code>). For
+    * each rule field missing from the map, the value of its camelCase JSON name is moved under the proto name.
+    * @param paramsRule The QUERY_ARGS dispatcher rules (eg. <code>first_name &amp;&amp; last_name</code>)
+    * @param jsonParams The request parameters, keyed by JSON name
+    * @return A new map where rule fields are keyed by their proto name
+    */
+   public static Map<String, String> keyByProtoFieldNames(String paramsRule, Map<String, String> jsonParams) {
+      Map<String, String> result = new TreeMap<>(jsonParams);
+      if (paramsRule == null) {
+         return result;
+      }
+      for (String rule : paramsRule.split("&&")) {
+         String fieldName = rule.trim();
+         if (fieldName.isEmpty() || result.containsKey(fieldName)) {
+            continue;
+         }
+         String jsonName = toJsonName(fieldName);
+         if (!jsonName.equals(fieldName) && result.containsKey(jsonName)) {
+            result.put(fieldName, result.remove(jsonName));
+         }
+      }
+      return result;
+   }
+
+   /** Default protobuf JSON name of a field: underscores dropped and the following letter upper-cased. */
+   private static String toJsonName(String fieldName) {
+      StringBuilder builder = new StringBuilder(fieldName.length());
+      boolean capitalizeNext = false;
+      for (char c : fieldName.toCharArray()) {
+         if (c == '_') {
+            capitalizeNext = true;
+         } else if (capitalizeNext) {
+            builder.append(Character.toUpperCase(c));
+            capitalizeNext = false;
+         } else {
+            builder.append(c);
+         }
+      }
+      return builder.toString();
    }
 }
