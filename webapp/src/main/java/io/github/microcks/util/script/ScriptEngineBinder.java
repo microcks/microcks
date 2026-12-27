@@ -25,7 +25,9 @@ import javax.script.Bindings;
 import javax.script.ScriptContext;
 import javax.script.ScriptEngine;
 import javax.script.SimpleScriptContext;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static io.github.microcks.util.tracing.TraceUtil.addSpanLogEvent;
 import static io.github.microcks.util.tracing.TraceUtil.LogLevel;
@@ -40,6 +42,9 @@ public class ScriptEngineBinder {
    private static final Logger log = LoggerFactory.getLogger(ScriptEngineBinder.class);
 
    private static final String ENGINE_NAME = "groovy";
+
+   /** Classes that Groovy 4 only provides in groovy.xml, no longer in groovy.util that is imported by default. */
+   private static final List<String> RELOCATED_XML_CLASSES = List.of("XmlSlurper", "XmlParser");
 
    /** Private constructor to hide the implicit public one. */
    private ScriptEngineBinder() {
@@ -165,13 +170,34 @@ public class ScriptEngineBinder {
    }
 
    /**
-    * Review and adapt a script so that we ensure its compatibility with legacy SoapUI helper.
+    * Review and adapt a script so that we ensure its compatibility with legacy SoapUI helper and with the Groovy XML
+    * classes that SoapUI and ReadyAPI scripts can use without import.
     * @param script The script to review and adapt
     * @return The script that may have been changed
     */
    public static String ensureSoapUICompatibility(String script) {
       if (script.contains("com.eviware.soapui.support.XmlHolder")) {
-         return script.replaceAll("com.eviware.soapui.support.XmlHolder", "io.github.microcks.util.soapui.XmlHolder");
+         script = script.replaceAll("com.eviware.soapui.support.XmlHolder", "io.github.microcks.util.soapui.XmlHolder");
+      }
+      for (String className : RELOCATED_XML_CLASSES) {
+         script = ensureGroovyXmlClassIsResolved(script, className);
+      }
+      return script;
+   }
+
+   /** Redirect references to a relocated class to its groovy.xml package, adding the import if it is missing. */
+   private static String ensureGroovyXmlClassIsResolved(String script, String className) {
+      if (!script.contains(className)) {
+         return script;
+      }
+      script = script.replace("groovy.util." + className, "groovy.xml." + className);
+
+      boolean usesSimpleName = Pattern.compile("(?<![\\w.])" + className + "\\b").matcher(script).find();
+      boolean isImported = Pattern.compile("import\\s+groovy\\.xml\\.(\\*|" + className + "\\b)").matcher(script)
+            .find();
+      if (usesSimpleName && !isImported) {
+         // Stay on the first line so that line numbers in script errors remain correct.
+         return "import groovy.xml." + className + "; " + script;
       }
       return script;
    }
