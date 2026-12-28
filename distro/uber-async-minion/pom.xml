@@ -21,6 +21,9 @@
     <quarkus.platform.version>3.33.3.2</quarkus.platform.version>
     <quarkus-plugin.version>3.33.3.2</quarkus-plugin.version>
 
+    <!-- Keep in sync with the version used in minions/async/pom.xml. -->
+    <pulsar.version>4.2.4</pulsar.version>
+
     <surefire-plugin.version>3.2.5</surefire-plugin.version>
   </properties>
 
@@ -32,6 +35,17 @@
         <version>${quarkus.platform.version}</version>
         <type>pom</type>
         <scope>import</scope>
+      </dependency>
+      <!-- Quarkus BOM manages older versions of these ones that are incompatible with the pulsar-common it manages. -->
+      <dependency>
+        <groupId>org.apache.pulsar</groupId>
+        <artifactId>pulsar-client-original</artifactId>
+        <version>${pulsar.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.pulsar</groupId>
+        <artifactId>pulsar-client-messagecrypto-bc</artifactId>
+        <version>${pulsar.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

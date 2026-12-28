@@ -52,6 +52,17 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
+      <!-- Quarkus BOM manages older versions of these ones that are incompatible with the pulsar-common it manages. -->
+      <dependency>
+        <groupId>org.apache.pulsar</groupId>
+        <artifactId>pulsar-client-original</artifactId>
+        <version>${pulsar.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.pulsar</groupId>
+        <artifactId>pulsar-client-messagecrypto-bc</artifactId>
+        <version>${pulsar.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 
@@ -147,11 +158,10 @@
       <version>${nats.version}</version>
     </dependency>
 
-    <!-- Pulsar related dependencies -->
+    <!-- Pulsar related dependencies. The Quarkus extension brings the client and its native image configuration. -->
     <dependency>
-      <groupId>org.apache.pulsar</groupId>
-      <artifactId>pulsar-client-original</artifactId>
-      <version>${pulsar.version}</version>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-messaging-pulsar</artifactId>
     </dependency>
 
     <dependency>

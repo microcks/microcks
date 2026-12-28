@@ -70,5 +70,40 @@
     "allPublicMethods" : true,
     "allDeclaredFields" : true,
     "allPublicFields" : true
+  },
+  {
+    "name": "io.netty.channel.epoll.EpollSocketChannel",
+    "condition": {
+      "typeReachable": "io.netty.channel.epoll.Native"
+    },
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": []
+      }
+    ]
+  },
+  {
+    "name": "java.lang.String",
+    "condition": {
+      "typeReachable": "org.apache.pulsar.common.api.proto.LightProtoCodec"
+    },
+    "fields": [
+      {
+        "name": "value",
+        "allowUnsafeAccess": true
+      }
+    ]
+  },
+  {
+    "name": "sun.misc.Unsafe",
+    "condition": {
+      "typeReachable": "org.apache.pulsar.common.api.proto.LightProtoCodec"
+    },
+    "fields": [
+      {
+        "name": "theUnsafe"
+      }
+    ]
   }
 ]
