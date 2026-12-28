@@ -281,7 +281,7 @@ public class PostmanCollectionImporter implements MockRepositoryImporter {
                   operation.addResourcePath(URIBuilder.buildURIFromPattern(resourcePath, parts));
                } else if (DispatchStyles.QUERY_HEADER.equals(rootDispatcher)) {
                   Map<String, String> paramsMap = buildRequestHeaders(requestNode);
-                  dispatchCriteria = DispatchCriteriaHelper.extractFromParamMap(rootDispatcherRules, paramsMap);
+                  dispatchCriteria = DispatchCriteriaHelper.extractFromHeaderMap(rootDispatcherRules, paramsMap);
                   // We only need the pattern here.
                   operation.addResourcePath(extractResourcePath(requestUrl, null));
                } else if (DispatchStyles.QUERY_ARGS.equals(rootDispatcher)) {

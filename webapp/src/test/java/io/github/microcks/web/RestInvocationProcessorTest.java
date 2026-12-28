@@ -167,6 +167,32 @@ class RestInvocationProcessorTest {
          assertEquals("application/xml;charset=UTF-8",
                Objects.requireNonNull(result.headers().getContentType()).toString());
       }
+
+      @Test
+      @DisplayName("should match QUERY_HEADER criteria whatever the request header name casing")
+      void shouldDispatchOnHeaderIgnoringNameCasing() {
+         // Arrange
+         var context = createMockContext("GET /forecast", "GET", "/forecast");
+         context.operation().setDispatcher(DispatchStyles.QUERY_HEADER);
+         context.operation().setDispatcherRules("X-Region");
+         var mockResponse = createMockResponse("application/json", "{\"region\":\"eu\"}");
+
+         // HTTP/2 clients send lowercase header names while the rule is declared as X-Region.
+         when(request.getRequestURL()).thenReturn(new StringBuffer("http://localhost/forecast"));
+         when(request.getHeaderNames())
+               .thenAnswer(invocation -> Collections.enumeration(List.of("x-region", "accept")));
+         when(request.getHeader("x-region")).thenReturn("eu");
+         when(request.getHeader("accept")).thenReturn("*/*");
+         when(responseRepo.findNonCallbackByOperationIdAndDispatchCriteria(any(), eq("?X-Region=eu")))
+               .thenReturn(List.of(mockResponse));
+
+         // Act
+         var result = processor.processInvocation(context, System.currentTimeMillis(), null, null, Map.of(), request);
+
+         // Assert
+         assertEquals(HttpStatus.OK, result.status());
+         assertEquals("{\"region\":\"eu\"}", new String(result.content()));
+      }
    }
 
    @Nested

@@ -228,7 +228,7 @@ public class OpenCollectionImporter implements MockRepositoryImporter {
          for (JsonNode header : exampleRequest.path("headers")) {
             headers.put(header.path("name").asText(), header.path("value").asText());
          }
-         dispatchCriteria = DispatchCriteriaHelper.extractFromParamMap(rules, headers);
+         dispatchCriteria = DispatchCriteriaHelper.extractFromHeaderMap(rules, headers);
          operation.addResourcePath(pattern);
       } else {
          // Overridden dispatcher (SCRIPT for example): keep a generic resource path to force operation matching.

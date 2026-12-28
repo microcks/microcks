@@ -421,8 +421,8 @@ public class RestInvocationProcessor {
                   }
                   break;
                case DispatchStyles.QUERY_HEADER:
-                  // Extract headers from request and put them into a simple map to reuse extractFromParamMap().
-                  dispatchCriteria = DispatchCriteriaHelper.extractFromParamMap(dispatcherRules,
+                  // Extract headers from request and put them into a simple map to reuse extractFromHeaderMap().
+                  dispatchCriteria = DispatchCriteriaHelper.extractFromHeaderMap(dispatcherRules,
                         extractRequestHeaders(request));
                   break;
                default:
