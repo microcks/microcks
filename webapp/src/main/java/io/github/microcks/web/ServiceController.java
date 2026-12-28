@@ -154,20 +154,7 @@ public class ServiceController {
       }
       if (messages) {
          // Put messages into a map where key is operation name.
-         Map<String, List<? extends Exchange>> messagesMap = new HashMap<>();
-         for (Operation operation : service.getOperations()) {
-            if (service.getType() == ServiceType.EVENT || service.getType() == ServiceType.GENERIC_EVENT) {
-               // If an event, we should explicitly retrieve event messages.
-               List<? extends Exchange> events = messageService
-                     .getEventByOperation(IdBuilder.buildOperationId(service, operation));
-               messagesMap.put(operation.getName(), events);
-            } else {
-               // Otherwise we have traditional request / response pairs.
-               List<RequestResponsePair> pairs = messageService
-                     .getRequestResponseByOperation(IdBuilder.buildOperationId(service, operation));
-               messagesMap.put(operation.getName(), pairs);
-            }
-         }
+         Map<String, List<? extends Exchange>> messagesMap = messageService.getExchangesByOperation(service);
          return new ResponseEntity<>(new ServiceView(service, messagesMap), HttpStatus.OK);
       }
       return new ResponseEntity<>(service, HttpStatus.OK);

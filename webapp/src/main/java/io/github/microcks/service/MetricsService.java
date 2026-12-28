@@ -15,16 +15,14 @@
  */
 package io.github.microcks.service;
 
-import io.github.microcks.domain.Operation;
+import io.github.microcks.domain.Exchange;
 import io.github.microcks.domain.Service;
-import io.github.microcks.domain.ServiceType;
 import io.github.microcks.domain.TestCaseResult;
 import io.github.microcks.domain.TestConformanceMetric;
 import io.github.microcks.domain.TestResult;
 import io.github.microcks.domain.TestStepResult;
 import io.github.microcks.domain.Trend;
 import io.github.microcks.repository.TestConformanceMetricRepository;
-import io.github.microcks.util.IdBuilder;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,7 +68,6 @@ public class MetricsService {
 
    /**
     * Configure a TestConformanceMetric object for a given Service.
-    * 
     * @param service The Service to configure coverage metrics for.
     */
    public void configureTestConformanceMetric(Service service) {
@@ -93,7 +90,6 @@ public class MetricsService {
 
    /**
     * Remove TestConformanceMetric associated to a given Service.
-    * 
     * @param serviceId The identifier of Service to remove coverage metrics for.
     */
    public void removeTestConformanceMetric(String serviceId) {
@@ -105,7 +101,6 @@ public class MetricsService {
 
    /**
     * Update the test conformance score when a test is completed.
-    *
     * @param testResult The newly completed Test for a Service.
     */
    public void updateTestConformanceMetricOnTestResult(TestResult testResult) {
@@ -180,21 +175,11 @@ public class MetricsService {
       double maxScore = 0.00;
       double operationContrib = 100 / ((double) service.getOperations().size());
 
-      for (Operation operation : service.getOperations()) {
-         List exchanges;
-         if (ServiceType.EVENT.equals(service.getType()) || ServiceType.GENERIC_EVENT.equals(service.getType())) {
-            // If an event, we should explicitly retrieve event messages.
-            exchanges = messageService.getEventByOperation(IdBuilder.buildOperationId(service, operation));
-         } else {
-            // Otherwise we have traditional request / response pairs.
-            exchanges = messageService.getRequestResponseByOperation(IdBuilder.buildOperationId(service, operation));
-         }
-         if (exchanges != null) {
-            if (exchanges.size() >= 2) {
-               maxScore += operationContrib;
-            } else if (exchanges.size() == 1) {
-               maxScore += (operationContrib / 2);
-            }
+      for (List<? extends Exchange> exchanges : messageService.getExchangesByOperation(service).values()) {
+         if (exchanges.size() >= 2) {
+            maxScore += operationContrib;
+         } else if (exchanges.size() == 1) {
+            maxScore += (operationContrib / 2);
          }
       }
       return maxScore;

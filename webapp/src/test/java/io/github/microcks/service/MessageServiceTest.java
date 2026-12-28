@@ -18,12 +18,17 @@ package io.github.microcks.service;
 import io.github.microcks.domain.EventMessage;
 import io.github.microcks.domain.Exchange;
 import io.github.microcks.domain.Operation;
+import io.github.microcks.domain.Request;
 import io.github.microcks.domain.RequestReplyEvent;
+import io.github.microcks.domain.RequestResponsePair;
+import io.github.microcks.domain.Response;
 import io.github.microcks.domain.Service;
 import io.github.microcks.domain.ServiceType;
 import io.github.microcks.domain.UnidirectionalEvent;
 import io.github.microcks.repository.EventMessageRepository;
 import io.github.microcks.repository.RepositoryTestsConfiguration;
+import io.github.microcks.repository.RequestRepository;
+import io.github.microcks.repository.ResponseRepository;
 import io.github.microcks.util.IdBuilder;
 
 import org.junit.jupiter.api.Test;
@@ -33,6 +38,8 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -47,6 +54,12 @@ class MessageServiceTest {
 
    @Autowired
    private MessageService messageService;
+
+   @Autowired
+   private RequestRepository requestRepository;
+
+   @Autowired
+   private ResponseRepository responseRepository;
 
    @Autowired
    private EventMessageRepository eventMessageRepository;
@@ -368,5 +381,100 @@ class MessageServiceTest {
          assertTrue(requestReply.getRequestMessage().getName().startsWith("request"));
          assertTrue(requestReply.getReplyMessage().getName().startsWith("reply"));
       }
+   }
+
+   @Test
+   void testGetExchangesByOperation_RequestResponsePairs() {
+      Service service = buildService(ServiceType.REST, "POST /orders", "POST /refunds", "GET /empty");
+
+      // Both operations use the same request name but only the first one has a callback.
+      savePair(service, 0, "sample", null);
+      savePair(service, 0, "sample", "onOrderUpdate");
+      savePair(service, 1, "sample", null);
+      savePair(service, 1, "other", null);
+
+      // Same operation on another version must not be mixed up.
+      Service otherVersion = buildService(ServiceType.REST, "POST /orders");
+      otherVersion.setId("test-service-v2");
+      otherVersion.setVersion("2.0.0");
+      savePair(otherVersion, 0, "unrelated", null);
+
+      Map<String, List<? extends Exchange>> results = messageService.getExchangesByOperation(service);
+
+      assertEquals(Set.of("POST /orders", "POST /refunds", "GET /empty"), results.keySet());
+      assertTrue(results.get("GET /empty").isEmpty());
+
+      assertEquals(1, results.get("POST /orders").size());
+      RequestResponsePair order = (RequestResponsePair) results.get("POST /orders").get(0);
+      assertEquals("sample", order.getRequest().getName());
+      assertEquals(order.getRequest().getResponseId(), order.getResponse().getId());
+      assertEquals(1, order.getCallbacks().size());
+      assertEquals("onOrderUpdate", order.getCallbacks().get(0).getRequest().getCallbackName());
+
+      List<RequestResponsePair> refunds = results.get("POST /refunds").stream().map(RequestResponsePair.class::cast)
+            .toList();
+      assertEquals(List.of("sample", "other"), refunds.stream().map(pair -> pair.getRequest().getName()).toList());
+      assertTrue(refunds.stream().allMatch(pair -> pair.getCallbacks() == null || pair.getCallbacks().isEmpty()));
+   }
+
+   @Test
+   void testGetExchangesByOperation_Events() {
+      Service service = buildService(ServiceType.EVENT, "SUBSCRIBE notifications", "SEND commands", "SEND empty");
+
+      saveEvent(service, 0, "notification", null);
+      EventMessage reply = saveEvent(service, 1, "commandReply", null);
+      saveEvent(service, 1, "command", reply.getId());
+
+      Map<String, List<? extends Exchange>> results = messageService.getExchangesByOperation(service);
+
+      assertEquals(Set.of("SUBSCRIBE notifications", "SEND commands", "SEND empty"), results.keySet());
+      assertTrue(results.get("SEND empty").isEmpty());
+
+      assertEquals(1, results.get("SUBSCRIBE notifications").size());
+      UnidirectionalEvent notification = assertInstanceOf(UnidirectionalEvent.class,
+            results.get("SUBSCRIBE notifications").get(0));
+      assertEquals("notification", notification.getEventMessage().getName());
+
+      assertEquals(1, results.get("SEND commands").size());
+      RequestReplyEvent command = assertInstanceOf(RequestReplyEvent.class, results.get("SEND commands").get(0));
+      assertEquals("command", command.getRequestMessage().getName());
+      assertEquals("commandReply", command.getReplyMessage().getName());
+   }
+
+   private Service buildService(ServiceType type, String... operationNames) {
+      Service service = new Service();
+      service.setId("test-service");
+      service.setName("Test Service");
+      service.setVersion("1.0.0");
+      service.setType(type);
+      for (String operationName : operationNames) {
+         Operation operation = new Operation();
+         operation.setName(operationName);
+         service.addOperation(operation);
+      }
+      return service;
+   }
+
+   private void savePair(Service service, int operationIndex, String name, String callbackName) {
+      String operationId = IdBuilder.buildOperationId(service, service.getOperations().get(operationIndex));
+      Response response = new Response();
+      response.setName(name);
+      response.setOperationId(operationId);
+      responseRepository.save(response);
+
+      Request request = new Request();
+      request.setName(name);
+      request.setOperationId(operationId);
+      request.setResponseId(response.getId());
+      request.setCallbackName(callbackName);
+      requestRepository.save(request);
+   }
+
+   private EventMessage saveEvent(Service service, int operationIndex, String name, String replyId) {
+      EventMessage eventMessage = new EventMessage();
+      eventMessage.setName(name);
+      eventMessage.setOperationId(IdBuilder.buildOperationId(service, service.getOperations().get(operationIndex)));
+      eventMessage.setReplyId(replyId);
+      return eventMessageRepository.save(eventMessage);
    }
 }

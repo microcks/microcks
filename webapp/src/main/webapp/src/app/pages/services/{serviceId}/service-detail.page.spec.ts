@@ -13,6 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { convertToParamMap } from '@angular/router';
+
+import { NEVER, Observable, of } from 'rxjs';
+
 import { ServiceType } from '../../../models/service.model';
 import { ServiceDetailPageComponent } from './service-detail.page';
 
@@ -62,5 +66,57 @@ describe('ServiceDetailPageComponent formatCurlCmd', () => {
     expect(extractAndParseCurlBody(cmd)).toEqual({
       text: "Tu es un assistant d'extraction de donnees"
     });
+  });
+});
+
+describe('ServiceDetailPageComponent service view loading', () => {
+  let requestsCount: number;
+  let component: ServiceDetailPageComponent;
+
+  beforeEach(() => {
+    requestsCount = 0;
+    const view: any = {
+      service: { id: 'service-id', operations: [{ name: 'GET /pastries' }] },
+      messagesMap: { 'GET /pastries': [] }
+    };
+    const servicesSvc: any = {
+      getServiceView: () => new Observable((observer) => {
+        requestsCount++;
+        observer.next(view);
+        observer.complete();
+      })
+    };
+    const route: any = {
+      paramMap: of(convertToParamMap({ serviceId: 'Pastry API:1.0.0' })),
+      queryParamMap: of(convertToParamMap({}))
+    };
+    component = new ServiceDetailPageComponent(
+        servicesSvc,
+        { listByServiceId: () => NEVER } as any,
+        { getServiceTestConformanceMetric: () => NEVER } as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        { getNotifications: () => [] } as any,
+        route,
+        {} as any,
+        { detectChanges: () => {} } as any
+    );
+  });
+
+  it('should request the service view only once when template subscribes too', () => {
+    component.ngOnInit();
+    component.serviceView!.subscribe();
+
+    expect(requestsCount).toBe(1);
+  });
+
+  it('should request the service view again, only once, on refresh', () => {
+    component.ngOnInit();
+    (component as any).refreshServiceView();
+    component.serviceView!.subscribe();
+
+    expect(requestsCount).toBe(2);
   });
 });

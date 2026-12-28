@@ -19,7 +19,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, ParamMap, RouterLink } from '@angular/router';
 
 import { Observable } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
+import { shareReplay, switchMap } from 'rxjs/operators';
 
 import { TooltipConfig, TooltipModule } from 'ngx-bootstrap/tooltip';
 import { HighlightAuto } from 'ngx-highlightjs';
@@ -195,10 +195,12 @@ export class OperationOverridePageComponent implements OnInit {
   ngOnInit() {
     this.notifications = this.notificationService.getNotifications();
     this.operationName = this.route.snapshot.paramMap.get('name')!;
+    // Share the response between the subscription below and the async pipe of the template.
     this.serviceView = this.route.paramMap.pipe(
       switchMap((params: ParamMap) =>
         this.servicesSvc.getServiceView(params.get('serviceId')!)
-      )
+      ),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
     this.serviceView.subscribe((view) => {
       this.serviceId = view.service.id;

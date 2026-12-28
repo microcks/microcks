@@ -20,6 +20,7 @@ import io.github.microcks.repository.EventMessageRepository;
 import io.github.microcks.repository.RequestRepository;
 import io.github.microcks.repository.ResponseRepository;
 
+import io.github.microcks.util.IdBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Service bean for common processing around messages (request and responses).
@@ -95,6 +97,39 @@ public class MessageService {
    }
 
    /**
+    * Retrieve all the exchanges of a Service, whatever its type. Messages are loaded in bulk for all the operations so
+    * that the number of database queries does not depend on the number of operations.
+    * @param service The service to get exchanges for.
+    * @return A map of exchanges where key is operation name. Each operation has an entry, possibly with an empty list.
+    */
+   public Map<String, List<? extends Exchange>> getExchangesByOperation(Service service) {
+      Map<String, String> operationIdsByName = new HashMap<>();
+      for (Operation operation : service.getOperations()) {
+         operationIdsByName.put(operation.getName(), IdBuilder.buildOperationId(service, operation));
+      }
+      List<String> operationIds = List.copyOf(operationIdsByName.values());
+
+      Map<String, List<? extends Exchange>> results = new HashMap<>();
+      if (service.getType() == ServiceType.EVENT || service.getType() == ServiceType.GENERIC_EVENT) {
+         // If an event, we should explicitly retrieve event messages.
+         Map<String, List<EventMessage>> eventMessages = groupByOperationId(
+               eventMessageRepository.findByOperationIdIn(operationIds));
+         operationIdsByName.forEach((name, operationId) -> results.put(name,
+               createEvents(eventMessages.getOrDefault(operationId, List.of()))));
+      } else {
+         // Otherwise we have traditional request / response pairs. They must be associated operation by operation
+         // because callbacks are attached using the request name, that is only unique within an operation.
+         Map<String, List<Request>> requests = groupByOperationId(requestRepository.findByOperationIdIn(operationIds));
+         Map<String, List<Response>> responses = groupByOperationId(
+               responseRepository.findByOperationIdIn(operationIds));
+         operationIdsByName.forEach(
+               (name, operationId) -> results.put(name, associatePairs(requests.getOrDefault(operationId, List.of()),
+                     responses.getOrDefault(operationId, List.of()))));
+      }
+      return results;
+   }
+
+   /**
     * Retrieve unidirectional events corresponding to a TestCase.
     * @param testCaseId The identifier of test case to get messages for.
     * @return A list of unidirectional event messages
@@ -128,6 +163,10 @@ public class MessageService {
          log.debug("Emitting {} request/response pair(s) as result", results.size());
       }
       return results;
+   }
+
+   private <T extends Message> Map<String, List<T>> groupByOperationId(List<T> messages) {
+      return messages.stream().collect(Collectors.groupingBy(Message::getOperationId));
    }
 
    private List<? extends Exchange> createEvents(List<EventMessage> eventMessages) {

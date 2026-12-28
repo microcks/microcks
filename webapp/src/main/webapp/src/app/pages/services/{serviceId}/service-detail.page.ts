@@ -23,7 +23,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, ParamMap, RouterLink } from '@angular/router';
 
 import { Observable, Subscription, interval } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
+import { shareReplay, switchMap } from 'rxjs/operators';
 
 import { CollapseModule } from 'ngx-bootstrap/collapse';
 import { BsDropdownModule } from 'ngx-bootstrap/dropdown';
@@ -130,10 +130,12 @@ export class ServiceDetailPageComponent implements OnInit {
 
   ngOnInit() {
     this.notifications = this.notificationService.getNotifications();
+    // Share the response between the subscription below and the async pipe of the template.
     this.serviceView = this.route.paramMap.pipe(
       switchMap((params: ParamMap) =>
         this.servicesSvc.getServiceView(params.get('serviceId')!)
-      )
+      ),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
     this.contracts = this.route.paramMap.pipe(
       switchMap((params: ParamMap) =>
@@ -206,7 +208,9 @@ export class ServiceDetailPageComponent implements OnInit {
     // null, redetect and then re-assign a new Observable...
     this.serviceView = null;
     this.ref.detectChanges();
-    this.serviceView = this.servicesSvc.getServiceView(this.serviceId);
+    this.serviceView = this.servicesSvc
+        .getServiceView(this.serviceId)
+        .pipe(shareReplay({ bufferSize: 1, refCount: true }));
     this.serviceView.subscribe((view) => {
       this.resolvedServiceView = view;
       this.updateAICopilotSamplesFlag(view);

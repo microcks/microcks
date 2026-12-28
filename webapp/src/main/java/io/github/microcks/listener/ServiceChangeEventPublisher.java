@@ -16,16 +16,12 @@
 package io.github.microcks.listener;
 
 import io.github.microcks.domain.Exchange;
-import io.github.microcks.domain.Operation;
-import io.github.microcks.domain.RequestResponsePair;
 import io.github.microcks.domain.Service;
-import io.github.microcks.domain.ServiceType;
 import io.github.microcks.event.ChangeType;
 import io.github.microcks.event.ServiceChangeEvent;
 import io.github.microcks.event.ServiceViewChangeEvent;
 import io.github.microcks.repository.ServiceRepository;
 import io.github.microcks.service.MessageService;
-import io.github.microcks.util.IdBuilder;
 import io.github.microcks.domain.ServiceView;
 
 import org.slf4j.Logger;
@@ -35,7 +31,6 @@ import org.springframework.context.ApplicationListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -80,21 +75,7 @@ public class ServiceChangeEventPublisher implements ApplicationListener<ServiceC
 
          if (service != null) {
             // Put messages into a map where key is operation name.
-            Map<String, List<? extends Exchange>> messagesMap = new HashMap<>();
-            for (Operation operation : service.getOperations()) {
-               if (service.getType() == ServiceType.EVENT || service.getType() == ServiceType.GENERIC_EVENT) {
-                  // If an event, we should explicitly retrieve event messages.
-                  List<? extends Exchange> events = messageService
-                        .getEventByOperation(IdBuilder.buildOperationId(service, operation));
-                  messagesMap.put(operation.getName(), events);
-               } else {
-                  // Otherwise we have traditional request / response pairs.
-                  List<RequestResponsePair> pairs = messageService
-                        .getRequestResponseByOperation(IdBuilder.buildOperationId(service, operation));
-                  messagesMap.put(operation.getName(), pairs);
-               }
-            }
-
+            Map<String, List<? extends Exchange>> messagesMap = messageService.getExchangesByOperation(service);
             serviceView = new ServiceView(service, messagesMap);
          }
       }
