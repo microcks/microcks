@@ -34,8 +34,12 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import java.io.File;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -895,6 +899,76 @@ class ServiceServiceTest {
       assertEquals(1, requests.size());
       for (Response response : responses) {
          assertEquals("movie-graph-api-1.0.har", response.getSourceArtifact());
+      }
+   }
+
+   @Test
+   void testReimportServiceDefinitionReplacesOnlyArtifactMessages() throws Exception {
+      File mainFile = new File("target/test-classes/io/github/microcks/service/weather-forecast-openapi.yaml");
+      File secondaryFile = new File(
+            "target/test-classes/io/github/microcks/util/metadata/weather-forecast-examples.yml");
+      ArtifactInfo mainInfo = new ArtifactInfo("weather-forecast-openapi.yaml", true);
+      ArtifactInfo secondaryInfo = new ArtifactInfo("weather-forecast-examples.yml", false);
+
+      Service importedSvc = service.importServiceDefinition(mainFile, null, mainInfo).get(0);
+      service.importServiceDefinition(secondaryFile, null, secondaryInfo);
+
+      String operationId = IdBuilder.buildOperationId(importedSvc, importedSvc.getOperations().get(0));
+      Set<String> mainRequestIds = requestIds(operationId, mainInfo);
+      Set<String> secondaryRequestIds = requestIds(operationId, secondaryInfo);
+      assertEquals(5, mainRequestIds.size());
+      assertEquals(1, secondaryRequestIds.size());
+
+      // Import the main artifact again.
+      service.importServiceDefinition(mainFile, null, mainInfo);
+
+      // Messages from main have been replaced, those from secondary are left untouched.
+      Set<String> newMainRequestIds = requestIds(operationId, mainInfo);
+      assertEquals(5, newMainRequestIds.size());
+      assertTrue(Collections.disjoint(mainRequestIds, newMainRequestIds));
+      assertEquals(secondaryRequestIds, requestIds(operationId, secondaryInfo));
+
+      assertEquals(6, requestRepository.count());
+      assertEquals(6, responseRepository.count());
+      assertRequestsBoundToTheirResponse(requestRepository.findByOperationId(operationId));
+   }
+
+   @Test
+   void testImportServiceDefinitionWithSharedCallbacks() throws Exception {
+      File artifactFile = new File("target/test-classes/io/github/microcks/service/shared-callback-openapi.yaml");
+      ArtifactInfo artifactInfo = new ArtifactInfo("shared-callback-openapi.yaml", true);
+
+      // The 201 and 202 exchanges have the same name and thus share the same callback. Import twice to check
+      // callback messages are also correctly replaced.
+      for (int i = 0; i < 2; i++) {
+         Service importedSvc = service.importServiceDefinition(artifactFile, null, artifactInfo).get(0);
+         String operationId = IdBuilder.buildOperationId(importedSvc, importedSvc.getOperations().get(0));
+
+         List<Request> requests = requestRepository.findByOperationId(operationId);
+         assertEquals(3, requests.size());
+         assertEquals(1, requests.stream().filter(request -> "onData".equals(request.getCallbackName())).count());
+
+         List<Response> responses = responseRepository.findByOperationId(operationId);
+         assertEquals(3, responses.size());
+         assertEquals(1, responses.stream().filter(response -> "onData".equals(response.getCallbackName())).count());
+
+         assertRequestsBoundToTheirResponse(requests);
+      }
+   }
+
+   private Set<String> requestIds(String operationId, ArtifactInfo artifactInfo) {
+      return requestRepository.findByOperationIdAndSourceArtifact(operationId, artifactInfo.getArtifactName()).stream()
+            .map(Request::getId).collect(Collectors.toSet());
+   }
+
+   private void assertRequestsBoundToTheirResponse(List<Request> requests) {
+      Set<String> responseIds = new HashSet<>();
+      for (Request request : requests) {
+         Response response = responseRepository.findById(request.getResponseId()).orElseThrow();
+         assertEquals(request.getName(), response.getName());
+         assertEquals(request.getCallbackName(), response.getCallbackName());
+         assertEquals(request.getSourceArtifact(), response.getSourceArtifact());
+         assertTrue(responseIds.add(response.getId()));
       }
    }
 

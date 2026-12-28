@@ -38,4 +38,7 @@ public interface RequestRepository extends MongoRepository<Request, String> {
 
    @Query("{ 'operationId' : {'$in' : ?0}}")
    List<Request> findByOperationIdIn(List<String> operationIds);
+
+   /** Delete in a single command all the messages of given operations coming from a specific artifact. */
+   void deleteByOperationIdInAndSourceArtifact(List<String> operationIds, String sourceArtifact);
 }

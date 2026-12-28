@@ -20,6 +20,7 @@ import io.github.microcks.domain.BindingType;
 import io.github.microcks.domain.EventMessage;
 import io.github.microcks.domain.Exchange;
 import io.github.microcks.domain.GenericResource;
+import io.github.microcks.domain.Message;
 import io.github.microcks.domain.Metadata;
 import io.github.microcks.domain.Operation;
 import io.github.microcks.domain.ParameterConstraint;
@@ -66,6 +67,8 @@ import org.springframework.context.ApplicationContext;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -734,75 +737,77 @@ public class ServiceService {
       resourceRepository.saveAll(resources);
    }
 
-   /** Manage the update of previous artifact messages with new imported ones. */
+   /**
+    * Manage the update of previous artifact messages with new imported ones. Messages are collected first and then
+    * removed/saved in bulk, so that the number of database round-trips doesn't depend on the number of operations.
+    */
    private void updateArtifactMessages(Service reference, MockRepositoryImporter importer, Service service,
          ArtifactInfo artifactInfo) throws MockRepositoryImportException {
 
+      String artifactName = artifactInfo.getArtifactName();
+      List<String> operationIds = new ArrayList<>();
+
+      // Importers may share the same callback pair or reply message between many exchanges: use sets because
+      // inserting the same instance twice in bulk would produce duplicates.
+      Set<RequestResponsePair> pairs = new LinkedHashSet<>();
+      Set<EventMessage> replyMessages = new LinkedHashSet<>();
+      List<RequestReplyEvent> requestReplyEvents = new ArrayList<>();
+      List<EventMessage> eventMessages = new ArrayList<>();
+
       for (Operation operation : reference.getOperations()) {
          String operationId = IdBuilder.buildOperationId(reference, operation);
+         operationIds.add(operationId);
 
-         // Remove messages previously attached to service.
-         requestRepository.deleteAll(
-               requestRepository.findByOperationIdAndSourceArtifact(operationId, artifactInfo.getArtifactName()));
-         responseRepository.deleteAll(
-               responseRepository.findByOperationIdAndSourceArtifact(operationId, artifactInfo.getArtifactName()));
-         eventMessageRepository.deleteAll(
-               eventMessageRepository.findByOperationIdAndSourceArtifact(operationId, artifactInfo.getArtifactName()));
-
-         // Save new messages. We should use 'reference' here instead of 'service' as it may contain
-         // additional information to proper import messages (such as dispatch criteria inferring).
+         // We should use 'reference' here instead of 'service' as it may contain additional information
+         // to proper import messages (such as dispatch criteria inferring).
          List<Exchange> exchanges = importer.getMessageDefinitions(reference, operation);
 
          for (Exchange exchange : exchanges) {
             if (exchange instanceof RequestResponsePair pair) {
-               // Associate request and response with operation and artifact.
-               pair.getRequest().setOperationId(operationId);
-               pair.getResponse().setOperationId(operationId);
-               pair.getRequest().setSourceArtifact(artifactInfo.getArtifactName());
-               pair.getResponse().setSourceArtifact(artifactInfo.getArtifactName());
+               attachToArtifact(pair.getRequest(), operationId, artifactName);
+               attachToArtifact(pair.getResponse(), operationId, artifactName);
+               pairs.add(pair);
 
-               // Save response and associate request with response before saving it.
-               responseRepository.save(pair.getResponse());
-               pair.getRequest().setResponseId(pair.getResponse().getId());
-               requestRepository.save(pair.getRequest());
-
-               if (pair.getCallbacks() != null && !pair.getCallbacks().isEmpty()) {
-                  // Associate callbacks request and response with operation and artifact.
-                  pair.getCallbacks().forEach(cbPair -> {
-                     cbPair.getRequest().setOperationId(operationId);
-                     cbPair.getResponse().setOperationId(operationId);
-                     cbPair.getRequest().setSourceArtifact(artifactInfo.getArtifactName());
-                     cbPair.getResponse().setSourceArtifact(artifactInfo.getArtifactName());
-                  });
-
-                  // Save callbacks response and associate requests with response before sabing it.
-                  responseRepository
-                        .saveAll(pair.getCallbacks().stream().map(RequestResponsePair::getResponse).toList());
-                  pair.getCallbacks()
-                        .forEach(cbPair -> cbPair.getRequest().setResponseId(cbPair.getResponse().getId()));
-                  requestRepository.saveAll(pair.getCallbacks().stream().map(RequestResponsePair::getRequest).toList());
+               if (pair.getCallbacks() != null) {
+                  for (RequestResponsePair callback : pair.getCallbacks()) {
+                     attachToArtifact(callback.getRequest(), operationId, artifactName);
+                     attachToArtifact(callback.getResponse(), operationId, artifactName);
+                     pairs.add(callback);
+                  }
                }
-
             } else if (exchange instanceof UnidirectionalEvent event) {
-               // Associate event message with operation and artifact before saving it..
-               event.getEventMessage().setOperationId(operationId);
-               event.getEventMessage().setSourceArtifact(artifactInfo.getArtifactName());
-               eventMessageRepository.save(event.getEventMessage());
-
+               attachToArtifact(event.getEventMessage(), operationId, artifactName);
+               eventMessages.add(event.getEventMessage());
             } else if (exchange instanceof RequestReplyEvent event) {
-               // Associate request and reply event messages with operation and artifact.
-               event.getRequestMessage().setOperationId(operationId);
-               event.getReplyMessage().setOperationId(operationId);
-               event.getRequestMessage().setSourceArtifact(artifactInfo.getArtifactName());
-               event.getReplyMessage().setSourceArtifact(artifactInfo.getArtifactName());
-
-               // Save reply message and associate request with reply before saving it.
-               eventMessageRepository.save(event.getReplyMessage());
-               event.getRequestMessage().setReplyId(event.getReplyMessage().getId());
-               eventMessageRepository.save(event.getRequestMessage());
+               attachToArtifact(event.getRequestMessage(), operationId, artifactName);
+               attachToArtifact(event.getReplyMessage(), operationId, artifactName);
+               eventMessages.add(event.getRequestMessage());
+               replyMessages.add(event.getReplyMessage());
+               requestReplyEvents.add(event);
             }
          }
       }
+
+      // Remove messages previously attached to service.
+      requestRepository.deleteByOperationIdInAndSourceArtifact(operationIds, artifactName);
+      responseRepository.deleteByOperationIdInAndSourceArtifact(operationIds, artifactName);
+      eventMessageRepository.deleteByOperationIdInAndSourceArtifact(operationIds, artifactName);
+
+      // Save responses first as their generated ids are needed to associate requests.
+      responseRepository.saveAll(pairs.stream().map(RequestResponsePair::getResponse).toList());
+      pairs.forEach(pair -> pair.getRequest().setResponseId(pair.getResponse().getId()));
+      requestRepository.saveAll(pairs.stream().map(RequestResponsePair::getRequest).toList());
+
+      // Same thing for reply messages.
+      eventMessageRepository.saveAll(replyMessages);
+      requestReplyEvents.forEach(event -> event.getRequestMessage().setReplyId(event.getReplyMessage().getId()));
+      eventMessageRepository.saveAll(eventMessages);
+   }
+
+   /** Associate a message with its operation and source artifact. */
+   private void attachToArtifact(Message message, String operationId, String artifactName) {
+      message.setOperationId(operationId);
+      message.setSourceArtifact(artifactName);
    }
 
    /** Build generic event service associated AsyncAPI spec content. */

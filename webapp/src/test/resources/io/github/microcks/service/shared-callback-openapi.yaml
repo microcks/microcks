@@ -1,0 +1,53 @@
+openapi: 3.0.2
+info:
+  title: Shared Callback API
+  version: 1.0.0
+paths:
+  /subscriptions:
+    post:
+      parameters:
+        - name: callbackUrl
+          in: query
+          required: true
+          schema:
+            type: string
+          examples:
+            tonys:
+              value: https://tonys-server.com
+      responses:
+        '201':
+          description: Subscription created
+          content:
+            application/json:
+              examples:
+                tonys:
+                  value:
+                    status: created
+        '202':
+          description: Subscription accepted
+          content:
+            application/json:
+              examples:
+                tonys:
+                  value:
+                    status: accepted
+      callbacks:
+        onData:
+          '{$request.query.callbackUrl}':
+            post:
+              requestBody:
+                content:
+                  application/json:
+                    examples:
+                      tonys:
+                        value:
+                          userData: tonys
+              responses:
+                '200':
+                  description: Data received
+                  content:
+                    application/json:
+                      examples:
+                        tonys:
+                          value:
+                            status: OK
