@@ -169,4 +169,21 @@ class TemplateEngineTest {
       result = engine.getValue("{ \"id\": \"{{ request.body/id || 'default' }}\" }");
       assertEquals("{ \"id\": \"default\" }", result);
    }
+
+   @Test
+   void testUnquotedExpressionAsLastJsonValue() {
+      TemplateEngine engine = TemplateEngineFactory.getTemplateEngine();
+      engine.getContext().setVariable("request", new EvaluableRequest("{\"id\": 42, \"name\": \"Laurent\"}", null));
+
+      // The object's closing brace must be kept when the expression is its last value (issue #2463).
+      assertEquals("{\"id\": 42}", engine.getValue("{\"id\": {{ request.body/id }}}"));
+      assertEquals("{\"id\": 42}", engine.getValue("{\"id\": {{request.body/id}}}"));
+      assertEquals("{\"a\": {\"id\": 42}}", engine.getValue("{\"a\": {\"id\": {{ request.body/id }}}}"));
+      assertEquals("{\"ok\": v1}", engine.getValue("{\"ok\": {{ request.body/missing || 'v1' }}}"));
+
+      // Curly brace wrapping still works, including as the last value of an object.
+      assertEquals("id : {42}", engine.getValue("id : {{{ request.body/id }}}"));
+      assertEquals("{\"id\": {42}}", engine.getValue("{\"id\": {{{ request.body/id }}}}"));
+      assertEquals("{\"id\": {42}}", engine.getValue("{\"id\": {{ {request.body/id} }}}"));
+   }
 }

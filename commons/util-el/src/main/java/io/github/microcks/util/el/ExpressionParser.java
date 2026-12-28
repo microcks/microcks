@@ -159,7 +159,9 @@ public class ExpressionParser {
    }
 
    /**
-    * Find for next suitable correct end suffix. Could be extended in future to manager recursivity...
+    * Find for next suitable correct end suffix. When the expression is wrapped into curly braces (like in
+    * <code>{{{uuid()}}}</code>), the suffix is moved by one char so that the closing brace belongs to the expression.
+    * Any other closing brace following the suffix is left in the template (like in <code>{"id": {{ uuid() }}}</code>).
     */
    private static int skipToCorrectEndSuffix(String expressionSuffix, String template, int afterPrefixIndex) {
       int nextSuffix = template.indexOf(expressionSuffix, afterPrefixIndex);
@@ -167,18 +169,12 @@ public class ExpressionParser {
          return -1; // the suffix is missing
       }
 
-      // Check if there are more closing curly braces after the found "}}"
-      int lastIndexOfSuffix = nextSuffix + expressionSuffix.length();
-      while (lastIndexOfSuffix < template.length() && template.charAt(lastIndexOfSuffix) == '}') {
-         lastIndexOfSuffix++;
+      int afterSuffixIndex = nextSuffix + expressionSuffix.length();
+      String content = template.substring(afterPrefixIndex, nextSuffix).trim();
+      boolean isWrapped = content.startsWith("{") && !content.endsWith("}");
+      if (isWrapped && afterSuffixIndex < template.length() && template.charAt(afterSuffixIndex) == '}') {
+         return nextSuffix + 1;
       }
-
-      // If we found extra closing curly braces, return the position of the first two
-      // "}}"
-      if (lastIndexOfSuffix > nextSuffix + expressionSuffix.length()) {
-         return lastIndexOfSuffix - expressionSuffix.length();
-      }
-
       return nextSuffix;
    }
 
