@@ -501,13 +501,12 @@ public class ServiceService {
          // Delete all tests related to service.
          testResultRepository.deleteAll(testResultRepository.findByServiceId(id));
 
-         // Delete all requests and responses bound to service operation.
-         for (Operation operation : service.getOperations()) {
-            String operationId = IdBuilder.buildOperationId(service, operation);
-            requestRepository.deleteAll(requestRepository.findByOperationId(operationId));
-            responseRepository.deleteAll(responseRepository.findByOperationId(operationId));
-            eventMessageRepository.deleteAll(eventMessageRepository.findByOperationId(operationId));
-         }
+         // Delete all messages bound to service operations.
+         List<String> operationIds = service.getOperations().stream()
+               .map(operation -> IdBuilder.buildOperationId(service, operation)).toList();
+         requestRepository.deleteByOperationIdIn(operationIds);
+         responseRepository.deleteByOperationIdIn(operationIds);
+         eventMessageRepository.deleteByOperationIdIn(operationIds);
 
          // Finally delete service and publish event.
          serviceRepository.delete(service);

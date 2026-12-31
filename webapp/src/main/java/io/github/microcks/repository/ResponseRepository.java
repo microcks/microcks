@@ -23,7 +23,6 @@ import java.util.List;
 
 /**
  * Repository interface for Response domain objects.
- * 
  * @author laurent
  */
 public interface ResponseRepository extends MongoRepository<Response, String> {
@@ -46,6 +45,9 @@ public interface ResponseRepository extends MongoRepository<Response, String> {
 
    @Query("{ 'operationId' : {'$in' : ?0}}")
    List<Response> findByOperationIdIn(List<String> operationIds);
+
+   /** Delete in a single command all the messages of given operations, whatever their source artifact. */
+   void deleteByOperationIdIn(List<String> operationIds);
 
    /** Delete in a single command all the messages of given operations coming from a specific artifact. */
    void deleteByOperationIdInAndSourceArtifact(List<String> operationIds, String sourceArtifact);

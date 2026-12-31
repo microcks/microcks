@@ -37,6 +37,9 @@ public interface EventMessageRepository extends MongoRepository<EventMessage, St
    @Query("{ 'operationId' : {'$in' : ?0}}")
    List<EventMessage> findByOperationIdIn(List<String> operationIds);
 
+   /** Delete in a single command all the messages of given operations, whatever their source artifact. */
+   void deleteByOperationIdIn(List<String> operationIds);
+
    /** Delete in a single command all the messages of given operations coming from a specific artifact. */
    void deleteByOperationIdInAndSourceArtifact(List<String> operationIds, String sourceArtifact);
 }

@@ -16,12 +16,15 @@
 package io.github.microcks.service;
 
 import io.github.microcks.domain.*;
+import io.github.microcks.repository.EventMessageRepository;
 import io.github.microcks.repository.GenericResourceRepository;
 import io.github.microcks.repository.RepositoryTestsConfiguration;
 import io.github.microcks.repository.RequestRepository;
 import io.github.microcks.repository.ResourceRepository;
 import io.github.microcks.repository.ResponseRepository;
 import io.github.microcks.repository.ServiceRepository;
+import io.github.microcks.security.AuthorizationChecker;
+import io.github.microcks.security.UserInfo;
 import io.github.microcks.util.DispatchStyles;
 import io.github.microcks.util.EntityAlreadyExistsException;
 import io.github.microcks.util.IdBuilder;
@@ -69,6 +72,9 @@ class ServiceServiceTest {
 
    @Autowired
    private ResponseRepository responseRepository;
+
+   @Autowired
+   private EventMessageRepository eventMessageRepository;
 
 
    @Test
@@ -970,6 +976,66 @@ class ServiceServiceTest {
          assertEquals(request.getSourceArtifact(), response.getSourceArtifact());
          assertTrue(responseIds.add(response.getId()));
       }
+   }
+
+   @Test
+   void testDeleteServiceRemovesOnlyItsMessages() {
+      Service deleted = saveServiceWithMessages("1.0.0");
+      Service kept = saveServiceWithMessages("2.0.0");
+
+      // Messages recorded during tests are not bound to an operation.
+      Request testRequest = new Request();
+      testRequest.setTestCaseId("test-case");
+      requestRepository.save(testRequest);
+
+      UserInfo admin = new UserInfo("admin", "admin", "admin", "admin", "admin@microcks.io",
+            new String[] { AuthorizationChecker.ROLE_ADMIN }, new String[] {});
+      assertTrue(service.deleteService(deleted.getId(), admin));
+
+      assertTrue(repository.findById(deleted.getId()).isEmpty());
+      assertTrue(repository.findById(kept.getId()).isPresent());
+      for (Operation operation : deleted.getOperations()) {
+         assertMessagesCount(0, IdBuilder.buildOperationId(deleted, operation));
+      }
+      for (Operation operation : kept.getOperations()) {
+         assertMessagesCount(2, IdBuilder.buildOperationId(kept, operation));
+      }
+      assertTrue(requestRepository.findById(testRequest.getId()).isPresent());
+   }
+
+   private Service saveServiceWithMessages(String version) {
+      Service newService = new Service();
+      newService.setName("Order API");
+      newService.setVersion(version);
+      newService.setType(ServiceType.REST);
+      for (String operationName : List.of("GET /orders", "POST /orders")) {
+         Operation operation = new Operation();
+         operation.setName(operationName);
+         newService.addOperation(operation);
+      }
+      repository.save(newService);
+
+      for (Operation operation : newService.getOperations()) {
+         String operationId = IdBuilder.buildOperationId(newService, operation);
+         for (String artifact : List.of("main.yaml", "secondary.yaml")) {
+            requestRepository.save(bindTo(new Request(), operationId, artifact));
+            responseRepository.save(bindTo(new Response(), operationId, artifact));
+            eventMessageRepository.save(bindTo(new EventMessage(), operationId, artifact));
+         }
+      }
+      return newService;
+   }
+
+   private <T extends Message> T bindTo(T message, String operationId, String artifact) {
+      message.setOperationId(operationId);
+      message.setSourceArtifact(artifact);
+      return message;
+   }
+
+   private void assertMessagesCount(int expected, String operationId) {
+      assertEquals(expected, requestRepository.findByOperationId(operationId).size());
+      assertEquals(expected, responseRepository.findByOperationId(operationId).size());
+      assertEquals(expected, eventMessageRepository.findByOperationId(operationId).size());
    }
 
    @Test
