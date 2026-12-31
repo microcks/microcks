@@ -498,7 +498,7 @@ public class DispatchCriteriaHelper {
             if (pair.length > 1) {
                String key = URLDecoder.decode(pair[0], StandardCharsets.UTF_8);
                String value = URLDecoder.decode(pair[1], StandardCharsets.UTF_8);
-               if (paramsRule.contains(key)) {
+               if (paramsRule.matches(".*(^|[^-])\\b" + Pattern.quote(key) + "\\b([^-]|$).*")) {
                   criteriaMap.put(key, value);
                }
             }

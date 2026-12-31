@@ -276,6 +276,12 @@ class DispatchCriteriaHelperTest {
          String dispatchCriteria = DispatchCriteriaHelper.extractFromURIParams("param1 && param2", requestPath);
          assertEquals("?param1=test", dispatchCriteria);
       }
+
+      @Test
+      void testExtractFromURIParamsIgnoresPartialNames() {
+         assertEquals("?page_size=10",
+               DispatchCriteriaHelper.extractFromURIParams("page_size", "/items?page_size=10&page=2"));
+      }
    }
 
    @Nested
