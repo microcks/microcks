@@ -26,6 +26,7 @@ import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -269,5 +270,71 @@ class ScriptEngineBinderTest {
       } catch (Exception e) {
          fail("Exception should no be thrown");
       }
+   }
+
+   @Test
+   void testXmlSlurperWithoutImport() throws Exception {
+      // In ReadyAPI (Groovy 2/3), XmlSlurper is in groovy.util and so is imported by default.
+      assertEquals("Andrew Response", evaluateXmlScript("""
+            def envelope = new XmlSlurper().parseText(mockRequest.requestContent)
+            return envelope.Body.sayHello.name.text() + " Response"
+            """));
+   }
+
+   @Test
+   void testXmlParserWithoutImport() throws Exception {
+      assertEquals("Andrew Response", evaluateXmlScript("""
+            def envelope = new XmlParser(false, false).parseText(mockRequest.requestContent)
+            return envelope.'soapenv:Body'.'hel:sayHello'.name.text() + " Response"
+            """));
+   }
+
+   @Test
+   void testXmlSlurperWithLegacyPackage() throws Exception {
+      assertEquals("Andrew Response", evaluateXmlScript("""
+            import groovy.util.XmlSlurper
+            def envelope = new XmlSlurper().parseText(mockRequest.requestContent)
+            return envelope.Body.sayHello.name.text() + " Response"
+            """));
+      assertEquals("Andrew Response", evaluateXmlScript("""
+            def envelope = new groovy.util.XmlSlurper().parseText(mockRequest.requestContent)
+            return envelope.Body.sayHello.name.text() + " Response"
+            """));
+   }
+
+   @Test
+   void testXmlSlurperWithCurrentPackage() throws Exception {
+      for (String importStatement : List.of("import groovy.xml.XmlSlurper", "import groovy.xml.*")) {
+         assertEquals("Andrew Response", evaluateXmlScript(importStatement + """
+
+               def envelope = new XmlSlurper().parseText(mockRequest.requestContent)
+               return envelope.Body.sayHello.name.text() + " Response"
+               """));
+      }
+   }
+
+   @Test
+   void testSoapUICompatibilityLeavesOtherScriptsUntouched() {
+      String script = """
+            def myXmlSlurperResult = "foo"
+            return new groovy.xml.XmlSlurper().parseText(mockRequest.requestContent).name.text()
+            """;
+      assertEquals(script, ScriptEngineBinder.ensureSoapUICompatibility(script));
+   }
+
+   private static String evaluateXmlScript(String script) throws Exception {
+      String body = """
+            <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">
+                <soapenv:Header/>
+                <soapenv:Body>
+                   <hel:sayHello xmlns:hel="http://www.example.com/hello">
+                      <name>Andrew</name>
+                   </hel:sayHello>
+                </soapenv:Body>
+             </soapenv:Envelope>
+            """;
+      ScriptEngine se = new ScriptEngineManager().getEngineByExtension("groovy");
+      ScriptContext sc = ScriptEngineBinder.buildEvaluationContext(se, body, new HashMap<>(), null, null);
+      return (String) se.eval(ScriptEngineBinder.ensureSoapUICompatibility(script), sc);
    }
 }
