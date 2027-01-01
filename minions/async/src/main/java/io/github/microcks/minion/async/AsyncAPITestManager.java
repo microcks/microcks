@@ -28,6 +28,7 @@ import io.github.microcks.minion.async.consumer.KafkaMessageConsumptionTask;
 import io.github.microcks.minion.async.consumer.MQTTMessageConsumptionTask;
 import io.github.microcks.minion.async.consumer.IBMMQMessageConsumptionTask;
 import io.github.microcks.minion.async.consumer.MessageConsumptionTask;
+import io.github.microcks.minion.async.consumer.PulsarMessageConsumptionTask;
 import io.github.microcks.minion.async.consumer.WebSocketMessageConsumptionTask;
 import io.github.microcks.minion.async.consumer.NATSMessageConsumptionTask;
 import io.github.microcks.util.SchemaMap;
@@ -336,6 +337,9 @@ public class AsyncAPITestManager {
          }
          if (IBMMQMessageConsumptionTask.acceptEndpoint(testSpecification.getEndpointUrl().trim())) {
             return new IBMMQMessageConsumptionTask(testSpecification);
+         }
+         if (PulsarMessageConsumptionTask.acceptEndpoint(testSpecification.getEndpointUrl().trim())) {
+            return new PulsarMessageConsumptionTask(testSpecification);
          }
          return null;
       }
