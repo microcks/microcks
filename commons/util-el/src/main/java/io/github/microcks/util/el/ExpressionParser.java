@@ -218,6 +218,13 @@ public class ExpressionParser {
     * Depending on expression string, try to guess if it's a Literal, a Function or a VariableReference expression.
     */
    private static Expression doParseSimpleExpression(String expressionString, EvaluationContext context) {
+      // Check quotes first: a literal may contain dots or parentheses.
+      int lastChar = expressionString.length() - 1;
+      if (lastChar > 0 && expressionString.charAt(0) == '\'' && expressionString.charAt(lastChar) == '\'') {
+         log.debug("Found a literal expression {}", expressionString);
+         return new LiteralExpression(expressionString.substring(1, lastChar));
+      }
+
       int argsStart = expressionString.indexOf('(');
       int argsEnd = expressionString.indexOf(')');
       int variableStart = expressionString.indexOf('.');
@@ -249,15 +256,6 @@ public class ExpressionParser {
       if (hasArgs || isPostmanFunction) {
          log.debug("Found a function expression {}", expressionString);
          return buildFunctionExpression(expressionString, argsStart, argsEnd, context);
-      }
-
-      // Check for simple literal marker.
-      int quoteStart = expressionString.indexOf('\'');
-      int quoteEnd = expressionString.lastIndexOf('\'');
-      boolean hasLiteral = (quoteStart == 0 && quoteEnd > quoteStart);
-      if (hasLiteral) {
-         log.debug("Found a literal expression {}", expressionString);
-         return new LiteralExpression(expressionString.substring(1, expressionString.length() - 1));
       }
 
       log.info("No ELFunction or complex VariableReference expressions found... Returning simple VariableReference");
