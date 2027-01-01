@@ -23,11 +23,21 @@ import io.github.microcks.repository.ServiceStateRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.index.MongoPersistentEntityIndexResolver;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Date;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -44,6 +54,9 @@ class ServiceStateStoreTest {
 
    @Autowired
    ServiceStateRepository repository;
+
+   @Autowired
+   MongoTemplate template;
 
    ServiceStateStore store;
 
@@ -94,6 +107,69 @@ class ServiceStateStoreTest {
       store.delete("foo");
       state = repository.findByServiceIdAndKey(SERVICE_ID, "foo");
       assertNull(state);
+   }
+
+   @Test
+   void testConcurrentFirstWritesKeepOneEntry() throws Exception {
+      createIndices();
+
+      try (ExecutorService executor = Executors.newFixedThreadPool(20)) {
+         for (int n = 0; n < 50; n++) {
+            String key = "key" + n;
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<?>> writes = new ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+               writes.add(executor.submit(() -> {
+                  start.await();
+                  store.put(key, "value");
+                  return null;
+               }));
+            }
+            start.countDown();
+            for (Future<?> write : writes) {
+               write.get();
+            }
+            assertEquals("value", store.get(key));
+         }
+      }
+      assertEquals(50, repository.count());
+   }
+
+   @Test
+   void testExistingDuplicatesAreRemovedBeforeIndexing() {
+      saveState("foo", "old", 60_000);
+      saveState("foo", "new", 120_000);
+      saveState("other", "kept", 60_000);
+
+      assertEquals(1, repository.removeDuplicates());
+      createIndices();
+
+      assertEquals("new", store.get("foo"));
+      assertEquals("kept", store.get("other"));
+      assertThrows(DuplicateKeyException.class, () -> saveState("foo", "again", 60_000));
+   }
+
+   @Test
+   void testDuplicatesDoNotBreakGetAndDelete() {
+      saveState("foo", "old", 60_000);
+      saveState("foo", "new", 120_000);
+
+      assertEquals("new", store.get("foo"));
+      store.delete("foo");
+      assertNull(store.get("foo"));
+      assertEquals(0, repository.count());
+   }
+
+   private void saveState(String key, String value, long ttlMillis) {
+      ServiceState state = new ServiceState(SERVICE_ID, key);
+      state.setValue(value);
+      state.setExpireAt(new Date(System.currentTimeMillis() + ttlMillis));
+      repository.save(state);
+   }
+
+   private void createIndices() {
+      new MongoPersistentEntityIndexResolver(template.getConverter().getMappingContext())
+            .resolveIndexFor(ServiceState.class).forEach(template.indexOps(ServiceState.class)::createIndex);
    }
 
    @Test
