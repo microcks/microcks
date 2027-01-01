@@ -186,4 +186,23 @@ class TemplateEngineTest {
       assertEquals("{\"id\": {42}}", engine.getValue("{\"id\": {{{ request.body/id }}}}"));
       assertEquals("{\"id\": {42}}", engine.getValue("{\"id\": {{ {request.body/id} }}}"));
    }
+
+   @Test
+   void testQuotedLiteralWithSpecialChars() {
+      TemplateEngine engine = TemplateEngineFactory.getTemplateEngine();
+      engine.getContext().setVariable("request", new EvaluableRequest("{\"foo\": \"bar\"}", null));
+
+      // Dots and parentheses inside quotes belong to the literal (issue #2484).
+      assertEquals("v1.0", engine.getValue("{{ request.body/missing || 'v1.0' }}"));
+      assertEquals("john@example.com", engine.getValue("{{ request.body/missing || 'john@example.com' }}"));
+      assertEquals("N/A (none)", engine.getValue("{{ request.body/missing || 'N/A (none)' }}"));
+      assertEquals("v1.0", engine.getValue("{{ 'v1.0' }}"));
+
+      // The fallback is still ignored when the first expression has a value.
+      assertEquals("bar", engine.getValue("{{ request.body/foo || 'v1.0' }}"));
+
+      // Empty and unclosed quotes still give an empty string.
+      assertEquals("", engine.getValue("{{ '' }}"));
+      assertEquals("", engine.getValue("{{ ' }}"));
+   }
 }
