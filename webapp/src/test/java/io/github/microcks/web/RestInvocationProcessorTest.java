@@ -169,6 +169,76 @@ class RestInvocationProcessorTest {
       }
 
       @Test
+      @DisplayName("should select matching response when Accept header lists several media types")
+      void shouldSelectMatchingResponseFromAcceptList() {
+         // Arrange
+         var context = createMockContext("GET /pastries/name", "GET", "/pastries/name");
+         var xmlResponse = createMockResponse("application/xml", "<pastry>XML</pastry>");
+         var jsonResponse = createMockResponse("application/json", "{\"pastry\":\"JSON\"}");
+
+         when(request.getRequestURL()).thenReturn(new StringBuffer("http://localhost/pastries/name"));
+         when(request.getHeader("Accept")).thenReturn("application/json, text/plain, */*");
+         when(responseRepo.findNonCallbackByOperationIdAndDispatchCriteria(any(), any()))
+               .thenReturn(List.of(xmlResponse, jsonResponse));
+
+         // Act
+         var result = processor.processInvocation(context, System.currentTimeMillis(), null, null, Map.of(), request);
+
+         // Assert
+         assertEquals(HttpStatus.OK, result.status());
+         assertEquals("{\"pastry\":\"JSON\"}", new String(result.content()));
+         assertEquals("application/json;charset=UTF-8",
+               Objects.requireNonNull(result.headers().getContentType()).toString());
+      }
+
+      @Test
+      @DisplayName("should honor Accept quality values and media type parameters")
+      void shouldHonorAcceptQualityValuesAndParameters() {
+         // Arrange
+         var context = createMockContext("GET /pastries/name", "GET", "/pastries/name");
+         var xmlResponse = createMockResponse("application/xml", "<pastry>XML</pastry>");
+         var jsonResponse = createMockResponse("application/json", "{\"pastry\":\"JSON\"}");
+
+         when(request.getRequestURL()).thenReturn(new StringBuffer("http://localhost/pastries/name"));
+         when(request.getHeader("Accept"))
+               .thenReturn("application/xml;q=0.9, application/json;q=1.0, text/plain;charset=UTF-8;q=0.5");
+         when(responseRepo.findNonCallbackByOperationIdAndDispatchCriteria(any(), any()))
+               .thenReturn(List.of(xmlResponse, jsonResponse));
+
+         // Act
+         var result = processor.processInvocation(context, System.currentTimeMillis(), null, null, Map.of(), request);
+
+         // Assert
+         assertEquals(HttpStatus.OK, result.status());
+         assertEquals("{\"pastry\":\"JSON\"}", new String(result.content()));
+         assertEquals("application/json;charset=UTF-8",
+               Objects.requireNonNull(result.headers().getContentType()).toString());
+      }
+
+      @Test
+      @DisplayName("should select response matching wildcard Accept type")
+      void shouldSelectResponseMatchingWildcardAccept() {
+         // Arrange
+         var context = createMockContext("GET /pastries/name", "GET", "/pastries/name");
+         var xmlResponse = createMockResponse("application/xml", "<pastry>XML</pastry>");
+         var jsonResponse = createMockResponse("application/json", "{\"pastry\":\"JSON\"}");
+
+         when(request.getRequestURL()).thenReturn(new StringBuffer("http://localhost/pastries/name"));
+         when(request.getHeader("Accept")).thenReturn("application/*");
+         when(responseRepo.findNonCallbackByOperationIdAndDispatchCriteria(any(), any()))
+               .thenReturn(List.of(xmlResponse, jsonResponse));
+
+         // Act
+         var result = processor.processInvocation(context, System.currentTimeMillis(), null, null, Map.of(), request);
+
+         // Assert
+         assertEquals(HttpStatus.OK, result.status());
+         assertEquals("<pastry>XML</pastry>", new String(result.content()));
+         assertEquals("application/xml;charset=UTF-8",
+               Objects.requireNonNull(result.headers().getContentType()).toString());
+      }
+
+      @Test
       @DisplayName("should match QUERY_HEADER criteria whatever the request header name casing")
       void shouldDispatchOnHeaderIgnoringNameCasing() {
          // Arrange
