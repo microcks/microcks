@@ -64,6 +64,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
@@ -310,8 +311,31 @@ public class RestInvocationProcessor {
    private Response getResponseByMediaType(List<Response> responses, HttpServletRequest request) {
       if (!responses.isEmpty()) {
          String accept = request.getHeader("Accept");
-         return responses.stream().filter(r -> !StringUtils.isNotEmpty(accept) || accept.equals(r.getMediaType()))
-               .findFirst().orElse(responses.getFirst());
+         if (StringUtils.isNotEmpty(accept)) {
+            List<MediaType> acceptedMediaTypes;
+            try {
+               acceptedMediaTypes = MediaType.parseMediaTypes(accept);
+               MediaType.sortBySpecificityAndQuality(acceptedMediaTypes);
+            } catch (InvalidMediaTypeException e) {
+               log.debug("Unable to parse Accept header: {}", accept);
+               acceptedMediaTypes = Collections.emptyList();
+            }
+            for (MediaType acceptedMediaType : acceptedMediaTypes) {
+               for (Response response : responses) {
+                  if (StringUtils.isNotEmpty(response.getMediaType())) {
+                     try {
+                        MediaType responseMediaType = MediaType.parseMediaType(response.getMediaType());
+                        if (acceptedMediaType.isCompatibleWith(responseMediaType)) {
+                           return response;
+                        }
+                     } catch (InvalidMediaTypeException e) {
+                        log.debug("Unable to parse response media type: {}", response.getMediaType());
+                     }
+                  }
+               }
+            }
+         }
+         return responses.getFirst();
       }
       return null;
    }
